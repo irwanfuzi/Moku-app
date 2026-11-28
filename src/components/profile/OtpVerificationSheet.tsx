@@ -411,185 +411,187 @@ export default function OtpVerificationSheet({
         style={{ minHeight: "calc(320 * var(--u))" }}
         className="relative flex flex-col justify-center"
       >
-        {/* LAYER 1: Form Input OTP */}
+        {/* LAYER 1: Form Input OTP (dipisah dari moku-otp-content-in agar opacity-0 berfungsi penuh) */}
         <div
           aria-hidden={showMorphView}
-          className={`moku-otp-content-in transition-[opacity,transform] duration-500 ease-out ${
+          className={`transition-[opacity,transform] duration-400 ease-out ${
             showMorphView
-              ? "pointer-events-none scale-[0.97] opacity-0"
+              ? "pointer-events-none scale-[0.96] opacity-0"
               : "scale-100 opacity-100"
           }`}
         >
-          {/* Header: Ikon + Judul + Deskripsi */}
-          <div
-            style={{ marginBottom: "calc(22 * var(--u))" }}
-            className="flex items-start gap-[calc(14*var(--u))] pt-[calc(4*var(--u))]"
-          >
+          <div className="moku-otp-content-in">
+            {/* Header: Ikon + Judul + Deskripsi */}
+            <div
+              style={{ marginBottom: "calc(22 * var(--u))" }}
+              className="flex items-start gap-[calc(14*var(--u))] pt-[calc(4*var(--u))]"
+            >
+              <div
+                style={{
+                  width: "calc(48 * var(--u))",
+                  height: "calc(48 * var(--u))",
+                }}
+                className="flex shrink-0 items-center justify-center rounded-[calc(12*var(--u))] bg-[#FCECEF] text-[#740319]"
+              >
+                {isEmail ? (
+                  <EnvelopeSimple
+                    weight="regular"
+                    className="h-[calc(24*var(--u))] w-[calc(24*var(--u))]"
+                  />
+                ) : (
+                  <Phone
+                    weight="regular"
+                    className="h-[calc(24*var(--u))] w-[calc(24*var(--u))]"
+                  />
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1 text-left">
+                <h3
+                  id={!showMorphView ? "moku-otp-sheet-title" : undefined}
+                  style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
+                  className="font-display text-[calc(19*var(--u))] font-bold leading-tight tracking-[-0.015em] text-[#171717]"
+                >
+                  {isEmail ? "Verifikasi Email" : "Verifikasi Nomor Telepon"}
+                </h3>
+                <p
+                  style={{ margin: 0 }}
+                  className="text-[calc(13.5*var(--u))] font-normal leading-[1.45] text-[#4B4B55]"
+                >
+                  Masukkan 6 digit kode OTP yang telah dikirim ke{" "}
+                  {isEmail ? "email" : "nomor"}{" "}
+                  <span className="font-semibold text-[#171717]">
+                    {formattedDestination}.
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            {/* 6 Kotak Input OTP */}
+            <div
+              className={`grid grid-cols-6 gap-[calc(8*var(--u))] px-[calc(6*var(--u))] ${
+                isShaking ? "moku-otp-shake" : ""
+              }`}
+            >
+              {digits.map((digit, idx) => {
+                const isFocused = activeIndex === idx && phase === "input";
+                const hasValue = digit !== "";
+                const isPopping = poppedIndex === idx && phase === "input";
+
+                return (
+                  <input
+                    key={idx}
+                    ref={(el) => {
+                      inputRefs.current[idx] = el;
+                    }}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete={idx === 0 ? "one-time-code" : "off"}
+                    maxLength={OTP_LENGTH}
+                    value={digit}
+                    readOnly={isLocked}
+                    aria-label={`Digit OTP ke-${idx + 1}`}
+                    onFocus={() => setActiveIndex(idx)}
+                    onChange={(e) => handleDigitChange(idx, e.target.value)}
+                    onKeyDown={(e) => handleKeyDown(idx, e)}
+                    onPaste={handlePaste}
+                    style={getOtpBoxStyle(isFocused, hasValue)}
+                    className={`moku-otp-input w-full rounded-[calc(12*var(--u))] text-center font-display font-bold leading-none caret-[#740319] transition-[border-color,background-color,box-shadow,color] duration-350 ease-out ${
+                      isPopping && hasValue ? "moku-otp-pop" : ""
+                    }`}
+                  />
+                );
+              })}
+            </div>
+
+            {/* Pesan Error Validasi OTP */}
+            {error && phase === "input" && (
+              <p
+                role="alert"
+                style={{ margin: 0, marginTop: "calc(10 * var(--u))" }}
+                className="moku-otp-fade-in flex items-center justify-center gap-[calc(5*var(--u))] text-[calc(12*var(--u))] font-medium text-[#C8102E]"
+              >
+                <WarningCircle
+                  weight="fill"
+                  className="h-[calc(14*var(--u))] w-[calc(14*var(--u))] shrink-0"
+                />
+                <span>{error}</span>
+              </p>
+            )}
+
+            {/* Tombol Verifikasi */}
+            <button
+              type="button"
+              onClick={() => executeVerify(digits.join(""))}
+              disabled={isLocked || !isComplete}
+              style={{ marginTop: "calc(22 * var(--u))" }}
+              className={`flex min-h-[calc(48*var(--u))] w-full cursor-pointer items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(18*var(--u))] py-[calc(12*var(--u))] font-display text-[calc(15*var(--u))] font-semibold text-white transition-[transform,background-color,opacity] duration-400 ease-out active:scale-[0.985] disabled:cursor-not-allowed ${
+                phase === "verifying"
+                  ? "bg-[#15803D]"
+                  : isComplete
+                  ? "bg-[#740319] active:bg-[#5B0213]"
+                  : "bg-[#740319]/45"
+              }`}
+            >
+              {phase === "verifying" ? (
+                <>
+                  <CircleNotch
+                    weight="bold"
+                    className="moku-spin-smooth h-[calc(18*var(--u))] w-[calc(18*var(--u))] text-white"
+                  />
+                  <span>Memverifikasi...</span>
+                </>
+              ) : (
+                <span>Verifikasi</span>
+              )}
+            </button>
+
+            {/* Kirim Ulang OTP */}
             <div
               style={{
-                width: "calc(48 * var(--u))",
-                height: "calc(48 * var(--u))",
+                marginTop: "calc(16 * var(--u))",
+                marginBottom: "calc(18 * var(--u))",
               }}
-              className="flex shrink-0 items-center justify-center rounded-[calc(12*var(--u))] bg-[#FCECEF] text-[#740319]"
+              className="text-center text-[calc(13*var(--u))] text-[#3F3F46]"
             >
-              {isEmail ? (
-                <EnvelopeSimple
-                  weight="regular"
-                  className="h-[calc(24*var(--u))] w-[calc(24*var(--u))]"
-                />
+              <span>Belum menerima kode? </span>
+              {resendCooldown > 0 ? (
+                <>
+                  <span>Kirim ulang dalam </span>
+                  <span className="font-semibold text-[#740319] underline underline-offset-2">
+                    {resendCooldown} detik
+                  </span>
+                </>
               ) : (
-                <Phone
-                  weight="regular"
-                  className="h-[calc(24*var(--u))] w-[calc(24*var(--u))]"
-                />
+                <button
+                  type="button"
+                  disabled={isLocked}
+                  onClick={onResend}
+                  className="cursor-pointer font-semibold text-[#740319] underline underline-offset-2 active:opacity-75 disabled:opacity-50"
+                >
+                  Kirim ulang
+                </button>
               )}
             </div>
 
-            <div className="min-w-0 flex-1 text-left">
-              <h3
-                id={!showMorphView ? "moku-otp-sheet-title" : undefined}
-                style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
-                className="font-display text-[calc(19*var(--u))] font-bold leading-tight tracking-[-0.015em] text-[#171717]"
-              >
-                {isEmail ? "Verifikasi Email" : "Verifikasi Nomor Telepon"}
-              </h3>
-              <p
-                style={{ margin: 0 }}
-                className="text-[calc(13.5*var(--u))] font-normal leading-[1.45] text-[#4B4B55]"
-              >
-                Masukkan 6 digit kode OTP yang telah dikirim ke{" "}
-                {isEmail ? "email" : "nomor"}{" "}
-                <span className="font-semibold text-[#171717]">
-                  {formattedDestination}.
-                </span>
-              </p>
-            </div>
-          </div>
-
-          {/* 6 Kotak Input OTP */}
-          <div
-            className={`grid grid-cols-6 gap-[calc(8*var(--u))] px-[calc(6*var(--u))] ${
-              isShaking ? "moku-otp-shake" : ""
-            }`}
-          >
-            {digits.map((digit, idx) => {
-              const isFocused = activeIndex === idx && phase === "input";
-              const hasValue = digit !== "";
-              const isPopping = poppedIndex === idx && phase === "input";
-
-              return (
-                <input
-                  key={idx}
-                  ref={(el) => {
-                    inputRefs.current[idx] = el;
-                  }}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete={idx === 0 ? "one-time-code" : "off"}
-                  maxLength={OTP_LENGTH}
-                  value={digit}
-                  readOnly={isLocked}
-                  aria-label={`Digit OTP ke-${idx + 1}`}
-                  onFocus={() => setActiveIndex(idx)}
-                  onChange={(e) => handleDigitChange(idx, e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(idx, e)}
-                  onPaste={handlePaste}
-                  style={getOtpBoxStyle(isFocused, hasValue)}
-                  className={`moku-otp-input w-full rounded-[calc(12*var(--u))] text-center font-display font-bold leading-none caret-[#740319] transition-[border-color,background-color,box-shadow,color] duration-350 ease-out ${
-                    isPopping && hasValue ? "moku-otp-pop" : ""
-                  }`}
-                />
-              );
-            })}
-          </div>
-
-          {/* Pesan Error Validasi OTP */}
-          {error && phase === "input" && (
-            <p
-              role="alert"
-              style={{ margin: 0, marginTop: "calc(10 * var(--u))" }}
-              className="moku-otp-fade-in flex items-center justify-center gap-[calc(5*var(--u))] text-[calc(12*var(--u))] font-medium text-[#C8102E]"
+            {/* Garis Pemisah + Aksi Ubah Email / Nomor */}
+            <div
+              style={{ paddingTop: "calc(14 * var(--u))" }}
+              className="border-t border-[#EFEFF3] text-center"
             >
-              <WarningCircle
-                weight="fill"
-                className="h-[calc(14*var(--u))] w-[calc(14*var(--u))] shrink-0"
-              />
-              <span>{error}</span>
-            </p>
-          )}
-
-          {/* Tombol Verifikasi */}
-          <button
-            type="button"
-            onClick={() => executeVerify(digits.join(""))}
-            disabled={isLocked || !isComplete}
-            style={{ marginTop: "calc(22 * var(--u))" }}
-            className={`flex min-h-[calc(48*var(--u))] w-full cursor-pointer items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(18*var(--u))] py-[calc(12*var(--u))] font-display text-[calc(15*var(--u))] font-semibold text-white transition-[transform,background-color,opacity] duration-400 ease-out active:scale-[0.985] disabled:cursor-not-allowed ${
-              phase === "verifying"
-                ? "bg-[#15803D]"
-                : isComplete
-                ? "bg-[#740319] active:bg-[#5B0213]"
-                : "bg-[#740319]/45"
-            }`}
-          >
-            {phase === "verifying" ? (
-              <>
-                <CircleNotch
-                  weight="bold"
-                  className="moku-spin-smooth h-[calc(18*var(--u))] w-[calc(18*var(--u))] text-white"
-                />
-                <span>Memverifikasi...</span>
-              </>
-            ) : (
-              <span>Verifikasi</span>
-            )}
-          </button>
-
-          {/* Kirim Ulang OTP */}
-          <div
-            style={{
-              marginTop: "calc(16 * var(--u))",
-              marginBottom: "calc(18 * var(--u))",
-            }}
-            className="text-center text-[calc(13*var(--u))] text-[#3F3F46]"
-          >
-            <span>Belum menerima kode? </span>
-            {resendCooldown > 0 ? (
-              <>
-                <span>Kirim ulang dalam </span>
-                <span className="font-semibold text-[#740319] underline underline-offset-2">
-                  {resendCooldown} detik
-                </span>
-              </>
-            ) : (
               <button
                 type="button"
                 disabled={isLocked}
-                onClick={onResend}
-                className="cursor-pointer font-semibold text-[#740319] underline underline-offset-2 active:opacity-75 disabled:opacity-50"
+                onClick={handleChangeDestination}
+                className="inline-flex cursor-pointer items-center justify-center gap-[calc(8*var(--u))] py-[calc(4*var(--u))] font-display text-[calc(14*var(--u))] font-semibold text-[#740319] underline underline-offset-4 transition-opacity duration-200 active:opacity-75 disabled:opacity-50"
               >
-                Kirim ulang
+                <PencilSimpleLine
+                  weight="regular"
+                  className="h-[calc(17*var(--u))] w-[calc(17*var(--u))]"
+                />
+                <span>{isEmail ? "Ubah Email" : "Ubah Nomor Telepon"}</span>
               </button>
-            )}
-          </div>
-
-          {/* Garis Pemisah + Aksi Ubah Email / Nomor */}
-          <div
-            style={{ paddingTop: "calc(14 * var(--u))" }}
-            className="border-t border-[#EFEFF3] text-center"
-          >
-            <button
-              type="button"
-              disabled={isLocked}
-              onClick={handleChangeDestination}
-              className="inline-flex cursor-pointer items-center justify-center gap-[calc(8*var(--u))] py-[calc(4*var(--u))] font-display text-[calc(14*var(--u))] font-semibold text-[#740319] underline underline-offset-4 transition-opacity duration-200 active:opacity-75 disabled:opacity-50"
-            >
-              <PencilSimpleLine
-                weight="regular"
-                className="h-[calc(17*var(--u))] w-[calc(17*var(--u))]"
-              />
-              <span>{isEmail ? "Ubah Email" : "Ubah Nomor Telepon"}</span>
-            </button>
+            </div>
           </div>
         </div>
 
@@ -942,4 +944,4 @@ export default function OtpVerificationSheet({
       `}</style>
     </MokuBottomSheet>
   );
-          }
+                     }
