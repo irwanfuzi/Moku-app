@@ -11,9 +11,9 @@ import Lottie, { type LottieRefCurrentProps } from "lottie-react";
 import {
   CircleNotch,
   EnvelopeSimple,
-  PencilSimpleLine,
   Phone,
   WarningCircle,
+  X,
 } from "@phosphor-icons/react";
 import MokuBottomSheet, {
   type MokuBottomSheetRef,
@@ -30,7 +30,7 @@ interface OtpVerificationSheetProps {
   resendCooldown: number;
   error?: string;
   onClose: () => void;
-  onChangeDestination: () => void;
+  onChangeDestination?: () => void;
   /** Kembalikan true jika kode valid, false jika tidak valid */
   onVerify: (code: string) => boolean;
   /** Dipanggil setelah bottom sheet selesai meluncur turun saat verifikasi berhasil */
@@ -65,7 +65,6 @@ export default function OtpVerificationSheet({
   resendCooldown,
   error,
   onClose,
-  onChangeDestination,
   onVerify,
   onVerifySuccess,
   onResend,
@@ -165,6 +164,14 @@ export default function OtpVerificationSheet({
     }, POST_LOTTIE_HOLD_MS);
   }, [onVerifySuccess]);
 
+  const handleCancelClose = useCallback(() => {
+    if (isVerifyingRef.current || phase !== "input") return;
+    triggerLightHaptic(4);
+    clearAllTimers();
+    inputRefs.current.forEach((el) => el?.blur());
+    sheetRef.current?.closeSheet();
+  }, [clearAllTimers, phase]);
+
   const triggerBoxPop = useCallback((idx: number) => {
     if (popTimerRef.current !== null) {
       window.clearTimeout(popTimerRef.current);
@@ -192,7 +199,6 @@ export default function OtpVerificationSheet({
 
   const executeVerify = useCallback(
     (codeToVerify: string) => {
-      // Kunci sinkron agar tombol tidak bisa dipencet 2x dalam 1 frame
       if (isVerifyingRef.current || phase !== "input") return;
       if (autoVerifyTimerRef.current !== null) {
         window.clearTimeout(autoVerifyTimerRef.current);
@@ -357,15 +363,6 @@ export default function OtpVerificationSheet({
     scheduleAutoVerifyIfComplete(next);
   };
 
-  const handleChangeDestination = () => {
-    if (isVerifyingRef.current || phase !== "input") return;
-    clearAllTimers();
-    inputRefs.current.forEach((el) => el?.blur());
-    sheetRef.current?.closeSheet(() => {
-      onChangeDestination();
-    });
-  };
-
   const getOtpBoxStyle = (
     idx: number,
     isFocused: boolean,
@@ -472,7 +469,7 @@ export default function OtpVerificationSheet({
       bottomPaddingUnits={18}
     >
       <div
-        style={{ minHeight: "calc(300 * var(--u))" }}
+        style={{ minHeight: "calc(272 * var(--u))" }}
         className="relative flex flex-col justify-center"
       >
         {/* LAYER 1: Form Input OTP */}
@@ -485,10 +482,13 @@ export default function OtpVerificationSheet({
           className={showLottieStage ? "pointer-events-none" : ""}
         >
           <div className="moku-otp-content-in">
-            {/* Header */}
+            {/* Header + Tombol Silang Batal (jarak lega dari drag handle) */}
             <div
-              style={{ marginBottom: "calc(22 * var(--u))" }}
-              className={`flex items-start gap-[calc(14*var(--u))] pt-[calc(4*var(--u))] transition-[opacity,transform] duration-500 ease-out ${
+              style={{
+                paddingTop: "calc(10 * var(--u))",
+                marginBottom: "calc(22 * var(--u))",
+              }}
+              className={`flex items-start gap-[calc(12*var(--u))] transition-[opacity,transform] duration-500 ease-out ${
                 isCollapsing
                   ? "-translate-y-[calc(8*var(--u))] opacity-0"
                   : "translate-y-0 opacity-100"
@@ -533,6 +533,20 @@ export default function OtpVerificationSheet({
                   </span>
                 </p>
               </div>
+
+              {/* Tombol Silang (X) untuk Batal */}
+              <button
+                type="button"
+                onClick={handleCancelClose}
+                disabled={isLocked}
+                aria-label="Batal verifikasi"
+                className="flex h-[calc(32*var(--u))] w-[calc(32*var(--u))] shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#F4F4F6] text-[#52525B] transition-[transform,background-color,opacity] duration-200 active:scale-90 active:bg-[#E4E4EA] disabled:pointer-events-none disabled:opacity-40"
+              >
+                <X
+                  weight="bold"
+                  className="h-[calc(15*var(--u))] w-[calc(15*var(--u))]"
+                />
+              </button>
             </div>
 
             {/* 6 Kotak Input OTP + 3 Garis Burst Marun di kanan atas kotak ke-6 */}
@@ -669,7 +683,7 @@ export default function OtpVerificationSheet({
               <div
                 style={{
                   marginTop: "calc(16 * var(--u))",
-                  marginBottom: "calc(18 * var(--u))",
+                  marginBottom: "calc(6 * var(--u))",
                 }}
                 className="text-center text-[calc(13*var(--u))] text-[#3F3F46]"
               >
@@ -692,29 +706,11 @@ export default function OtpVerificationSheet({
                   </button>
                 )}
               </div>
-
-              <div
-                style={{ paddingTop: "calc(14 * var(--u))" }}
-                className="border-t border-[#EFEFF3] text-center"
-              >
-                <button
-                  type="button"
-                  disabled={isLocked}
-                  onClick={handleChangeDestination}
-                  className="inline-flex cursor-pointer items-center justify-center gap-[calc(8*var(--u))] py-[calc(4*var(--u))] font-display text-[calc(14*var(--u))] font-semibold text-[#740319] underline underline-offset-4 transition-opacity duration-200 active:opacity-75 disabled:opacity-50"
-                >
-                  <PencilSimpleLine
-                    weight="regular"
-                    className="h-[calc(17*var(--u))] w-[calc(17*var(--u))]"
-                  />
-                  <span>{isEmail ? "Ubah Email" : "Ubah Nomor Telepon"}</span>
-                </button>
-              </div>
             </div>
           </div>
         </div>
 
-        {/* LAYER 2: Center Stage — Lottie Diperbesar & Rapat ke Teks */}
+        {/* LAYER 2: Center Stage — Lottie Proporsional & Jarak Lega dari Drag Handle */}
         <div
           aria-hidden={!showLottieStage}
           style={{
@@ -728,13 +724,12 @@ export default function OtpVerificationSheet({
             showLottieStage ? "pointer-events-auto" : "pointer-events-none"
           }`}
         >
-          {/* Container Lottie lebih besar + margin negatif untuk memangkas padding kosong internal Lottie */}
           <div
             style={{
-              width: "calc(220 * var(--u))",
-              height: "calc(200 * var(--u))",
-              marginTop: "calc(-12 * var(--u))",
-              marginBottom: "calc(-14 * var(--u))",
+              width: "calc(200 * var(--u))",
+              height: "calc(170 * var(--u))",
+              marginTop: "calc(4 * var(--u))",
+              marginBottom: "calc(-20 * var(--u))",
             }}
             className="flex items-center justify-center overflow-visible"
           >
@@ -748,7 +743,7 @@ export default function OtpVerificationSheet({
                 style={{
                   width: "100%",
                   height: "100%",
-                  transform: "scale(1.15)",
+                  transform: "scale(1.12)",
                 }}
               />
             )}
@@ -870,4 +865,4 @@ export default function OtpVerificationSheet({
       `}</style>
     </MokuBottomSheet>
   );
-            }
+    }
