@@ -39,15 +39,16 @@ interface OtpVerificationSheetProps {
 
 const OTP_LENGTH = 6;
 const AUTO_VERIFY_DELAY_MS = 260;
-const KEYBOARD_SETTLE_MS = 380;
-// Sengaja overlap (340ms) agar amplop langsung mekar pas kotak bertemu di tengah (tanpa frame kosong)
-const COLLAPSE_OVERLAP_MS = 340;
-const ENVELOPE_STAGE_MS = 820;
-const VERIFIED_HOLD_MS = 1650;
+const KEYBOARD_SETTLE_MS = 420;
+const COLLAPSE_STAGE_MS = 560;
+const ENVELOPE_STAGE_MS = 1250;
+const VERIFIED_HOLD_MS = 1750;
 const SHAKE_DURATION_MS = 460;
 
-// Offset horizontal tiap kotak (indeks 0..5) agar menyatu tepat ke titik tengah grid
+// Offset horizontal tiap kotak (indeks 0..5) agar menyatu tepat ke titik tengah
 const COLLAPSE_OFFSETS = ["260%", "156%", "52%", "-52%", "-156%", "-260%"];
+// Jeda mikro dari luar ke dalam agar gerakan menyatu terasa organik
+const COLLAPSE_DELAYS_MS = [0, 35, 70, 70, 35, 0];
 
 function triggerLightHaptic(pattern: number | number[] = 4) {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
@@ -174,18 +175,18 @@ export default function OtpVerificationSheet({
       setPhase("verifying");
       triggerLightHaptic(8);
 
-      // Tahap 2: Semua kotak OTP meluncur menyatu ke tengah
+      // Tahap 2: Kotak OTP melunak jadi titik bulat & meluncur menyatu ke tengah
       settleTimerRef.current = window.setTimeout(() => {
         settleTimerRef.current = null;
         setPhase("collapsing");
 
-        // Tahap 3 (Overlap): Tepat saat kotak bertemu di tengah, ilustrasi amplop langsung mekar
+        // Tahap 3: Ilustrasi amplop muncul perlahan di tengah
         collapseTimerRef.current = window.setTimeout(() => {
           collapseTimerRef.current = null;
           setPhase("envelope");
           triggerLightHaptic(6);
 
-          // Tahap 4: GPU Crossfade ke lingkaran hijau + centang + burst
+          // Tahap 4: Crossfade pelan ke lingkaran hijau + centang
           envelopeTimerRef.current = window.setTimeout(() => {
             envelopeTimerRef.current = null;
             setPhase("verified");
@@ -199,7 +200,7 @@ export default function OtpVerificationSheet({
               });
             }, VERIFIED_HOLD_MS);
           }, ENVELOPE_STAGE_MS);
-        }, COLLAPSE_OVERLAP_MS);
+        }, COLLAPSE_STAGE_MS);
       }, KEYBOARD_SETTLE_MS);
     },
     [focusBox, onVerify, onVerifySuccess, phase, triggerErrorShake]
@@ -345,6 +346,7 @@ export default function OtpVerificationSheet({
       height: "calc(54 * var(--u))",
       fontSize: "clamp(24px, calc(28 * var(--u)), 30px)",
       borderStyle: "solid",
+      borderRadius: "calc(12 * var(--u))",
       outline: "none",
       WebkitTapHighlightColor: "transparent",
       appearance: "none",
@@ -352,17 +354,18 @@ export default function OtpVerificationSheet({
     };
 
     if (phase === "collapsing" || phase === "envelope" || phase === "verified") {
+      const delay = COLLAPSE_DELAYS_MS[idx];
       return {
         ...base,
-        borderWidth: "1.5px",
-        borderColor: "#740319",
-        backgroundColor: "#FCECEF",
+        borderWidth: "0px",
+        borderColor: "transparent",
+        borderRadius: "9999px",
+        backgroundColor: "#F5CBD3",
         color: "transparent",
         boxShadow: "none",
-        transform: `translate3d(${COLLAPSE_OFFSETS[idx]}, 0, 0) scale(0.65)`,
+        transform: `translate3d(${COLLAPSE_OFFSETS[idx]}, 0, 0) scale(0.32)`,
         opacity: 0,
-        transition:
-          "transform 420ms cubic-bezier(0.32, 0.72, 0, 1), opacity 300ms ease-in 80ms, background-color 220ms ease, border-color 220ms ease, color 160ms ease",
+        transition: `transform 520ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, border-radius 360ms ease ${delay}ms, opacity 340ms ease-in ${delay + 180}ms, background-color 240ms ease, color 140ms ease`,
       };
     }
 
@@ -427,7 +430,8 @@ export default function OtpVerificationSheet({
   const isCollapsing = phase === "collapsing";
   const showCenterStage = phase === "envelope" || phase === "verified";
   const isVerified = phase === "verified";
-  const showSixDigitBurst = isComplete && !error && (phase === "input" || phase === "verifying");
+  const showSixDigitBurst =
+    isComplete && !error && (phase === "input" || phase === "verifying");
 
   return (
     <MokuBottomSheet
@@ -441,22 +445,22 @@ export default function OtpVerificationSheet({
     >
       <div
         style={{ minHeight: "calc(300 * var(--u))" }}
-        className="relative flex flex-col justify-center overflow-hidden"
+        className="relative flex flex-col justify-center"
       >
         {/* LAYER 1: Form Input OTP */}
         <div
           aria-hidden={showCenterStage}
           style={{
             opacity: showCenterStage ? 0 : 1,
-            transition: "opacity 280ms ease-out",
+            transition: "opacity 320ms ease-out",
           }}
           className={showCenterStage ? "pointer-events-none" : ""}
         >
           <div className="moku-otp-content-in">
-            {/* Header */}
+            {/* Header (Ikon Phosphor EnvelopeSimple / Phone) */}
             <div
               style={{ marginBottom: "calc(22 * var(--u))" }}
-              className={`flex items-start gap-[calc(14*var(--u))] pt-[calc(4*var(--u))] transition-[opacity,transform] duration-350 ease-out ${
+              className={`flex items-start gap-[calc(14*var(--u))] pt-[calc(4*var(--u))] transition-[opacity,transform] duration-400 ease-out ${
                 isCollapsing
                   ? "-translate-y-[calc(8*var(--u))] opacity-0"
                   : "translate-y-0 opacity-100"
@@ -503,7 +507,7 @@ export default function OtpVerificationSheet({
               </div>
             </div>
 
-            {/* 6 Kotak Input OTP + 3 Garis Burst Marun di kanan atas kotak ke-6 (ala Storyboard GIF) */}
+            {/* 6 Kotak Input OTP + 3 Garis Burst Marun di kanan atas kotak ke-6 */}
             <div className="relative px-[calc(6*var(--u))]">
               {showSixDigitBurst && (
                 <svg
@@ -576,7 +580,7 @@ export default function OtpVerificationSheet({
                       onKeyDown={(e) => handleKeyDown(idx, e)}
                       onPaste={handlePaste}
                       style={getOtpBoxStyle(idx, isFocused, hasValue)}
-                      className={`moku-otp-input w-full rounded-[calc(12*var(--u))] text-center font-display font-bold leading-none caret-[#740319] transition-[border-color,background-color,box-shadow,color] duration-250 ease-out ${
+                      className={`moku-otp-input w-full text-center font-display font-bold leading-none caret-[#740319] transition-[border-color,background-color,box-shadow,color] duration-250 ease-out ${
                         isPopping && hasValue ? "moku-otp-pop" : ""
                       }`}
                     />
@@ -602,7 +606,7 @@ export default function OtpVerificationSheet({
 
             {/* Bagian Bawah Form */}
             <div
-              className={`transition-[opacity,transform] duration-350 ease-out ${
+              className={`transition-[opacity,transform] duration-400 ease-out ${
                 isCollapsing
                   ? "translate-y-[calc(8*var(--u))] opacity-0"
                   : "translate-y-0 opacity-100"
@@ -682,46 +686,20 @@ export default function OtpVerificationSheet({
           </div>
         </div>
 
-        {/* LAYER 2: Center Stage — Ilustrasi Bergaya Storyboard GIF (100% GPU Transform + Opacity) */}
+        {/* LAYER 2: Center Stage — Bersih Tanpa Background Gelombang */}
         <div
           aria-hidden={!showCenterStage}
           style={{
             opacity: showCenterStage ? 1 : 0,
             transform: showCenterStage ? "scale(1)" : "scale(0.84)",
             transition:
-              "opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
+              "opacity 560ms cubic-bezier(0.22, 1, 0.36, 1), transform 640ms cubic-bezier(0.22, 1, 0.36, 1)",
             willChange: "transform, opacity",
           }}
           className={`absolute inset-0 flex flex-col items-center justify-center text-center ${
             showCenterStage ? "pointer-events-auto" : "pointer-events-none"
           }`}
         >
-          {/* Dekorasi Gelombang Soft Pink / Hijau Halus di Latar (ala Storyboard GIF) */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 360 280"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-0 h-full w-full"
-            fill="none"
-          >
-            <path
-              d="M0 0 H148 C118 46 68 62 0 84 Z"
-              fill={isVerified ? "#DCFCE7" : "#FCECEF"}
-              style={{
-                opacity: 0.72,
-                transition: "fill 600ms ease-out",
-              }}
-            />
-            <path
-              d="M360 280 H195 C235 232 292 222 360 198 Z"
-              fill={isVerified ? "#DCFCE7" : "#FCECEF"}
-              style={{
-                opacity: 0.72,
-                transition: "fill 600ms ease-out",
-              }}
-            />
-          </svg>
-
           {/* Container Aset Utama 136u */}
           <div
             style={{
@@ -731,7 +709,7 @@ export default function OtpVerificationSheet({
             }}
             className="relative z-10 flex items-center justify-center"
           >
-            {/* Halo Luar Pink (memudar keluar saat verified) */}
+            {/* Halo Luar Pink */}
             <span
               aria-hidden="true"
               style={{
@@ -739,19 +717,19 @@ export default function OtpVerificationSheet({
                 transform:
                   showCenterStage && !isVerified ? "scale(1)" : "scale(0.85)",
                 transition:
-                  "opacity 500ms ease-out, transform 500ms cubic-bezier(0.22, 1, 0.36, 1)",
+                  "opacity 650ms ease-out, transform 650ms cubic-bezier(0.22, 1, 0.36, 1)",
               }}
               className="absolute inset-0 rounded-full bg-[#FCECEF]/80"
             />
 
-            {/* Halo Luar Hijau (memudar masuk saat verified — terpisah agar tidak snap) */}
+            {/* Halo Luar Hijau */}
             <span
               aria-hidden="true"
               style={{
                 opacity: isVerified ? 1 : 0,
                 transform: isVerified ? "scale(1)" : "scale(0.75)",
                 transition:
-                  "opacity 550ms ease-out, transform 650ms cubic-bezier(0.22, 1, 0.36, 1)",
+                  "opacity 700ms ease-out, transform 750ms cubic-bezier(0.22, 1, 0.36, 1)",
               }}
               className="absolute inset-0 rounded-full bg-[#22C55E]/14"
             />
@@ -764,7 +742,7 @@ export default function OtpVerificationSheet({
               />
             )}
 
-            {/* 3 Garis Burst Hijau di kanan atas (konsisten dengan burst marun di Storyboard GIF) */}
+            {/* 3 Garis Burst Hijau di kanan atas */}
             {isVerified && (
               <svg
                 aria-hidden="true"
@@ -808,7 +786,7 @@ export default function OtpVerificationSheet({
               </svg>
             )}
 
-            {/* LAYER A: Ilustrasi Amplop/Telepon (GPU opacity + scale keluar saat verified) */}
+            {/* LAYER A: Ilustrasi Amplop / Telepon */}
             <div
               style={{
                 width: "calc(108 * var(--u))",
@@ -818,7 +796,7 @@ export default function OtpVerificationSheet({
                   ? "scale(0.68) rotate(-8deg)"
                   : "scale(1) rotate(0deg)",
                 transition:
-                  "opacity 450ms cubic-bezier(0.22, 1, 0.36, 1), transform 500ms cubic-bezier(0.22, 1, 0.36, 1)",
+                  "opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), transform 650ms cubic-bezier(0.22, 1, 0.36, 1)",
                 willChange: "transform, opacity",
               }}
               className={`absolute flex items-center justify-center rounded-[calc(28*var(--u))] border border-[#F5CBD3] bg-[#FFF5F7] shadow-[0_12px_26px_-10px_rgba(116,3,25,0.18)] ${
@@ -826,7 +804,6 @@ export default function OtpVerificationSheet({
               }`}
             >
               {isEmail ? (
-                /* Custom SVG Amplop bersih bergaya ilustrasi Storyboard */
                 <svg
                   viewBox="0 0 80 80"
                   className="h-[calc(62*var(--u))] w-[calc(62*var(--u))]"
@@ -849,7 +826,14 @@ export default function OtpVerificationSheet({
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
-                  <circle cx="40" cy="43" r="4.5" fill="#FCECEF" stroke="#740319" strokeWidth="2.5" />
+                  <circle
+                    cx="40"
+                    cy="43"
+                    r="4.5"
+                    fill="#FCECEF"
+                    stroke="#740319"
+                    strokeWidth="2.5"
+                  />
                 </svg>
               ) : (
                 <Phone
@@ -859,7 +843,7 @@ export default function OtpVerificationSheet({
               )}
             </div>
 
-            {/* LAYER B: Lingkaran Hijau Gradasi + Centang (Layer terpisah -> GPU opacity + spring scale, ZERO SNAP!) */}
+            {/* LAYER B: Lingkaran Hijau Gradasi + Centang */}
             <div
               style={{
                 width: "calc(108 * var(--u))",
@@ -871,7 +855,7 @@ export default function OtpVerificationSheet({
                 opacity: isVerified ? 1 : 0,
                 transform: isVerified ? "scale(1)" : "scale(0.62)",
                 transition:
-                  "opacity 420ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, transform 680ms cubic-bezier(0.34, 1.56, 0.64, 1) 60ms",
+                  "opacity 560ms cubic-bezier(0.22, 1, 0.36, 1) 120ms, transform 780ms cubic-bezier(0.34, 1.56, 0.64, 1) 100ms",
                 willChange: "transform, opacity",
               }}
               className="absolute flex items-center justify-center rounded-full"
@@ -943,18 +927,18 @@ export default function OtpVerificationSheet({
           animation: moku-burst-enter 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
         }
         .moku-verified-burst {
-          animation: moku-burst-enter 480ms cubic-bezier(0.34, 1.56, 0.64, 1) 260ms both;
+          animation: moku-burst-enter 520ms cubic-bezier(0.34, 1.56, 0.64, 1) 320ms both;
         }
         .moku-badge-float {
-          animation: moku-float-gentle 1400ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+          animation: moku-float-gentle 1600ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
         }
         .moku-morph-ring {
-          animation: moku-ring-pulse 1300ms cubic-bezier(0.22, 1, 0.36, 1) 140ms forwards;
+          animation: moku-ring-pulse 1500ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
         }
         .moku-morph-check {
           stroke-dasharray: 56;
           stroke-dashoffset: 56;
-          animation: moku-draw-stroke 620ms cubic-bezier(0.22, 1, 0.36, 1) 220ms forwards;
+          animation: moku-draw-stroke 720ms cubic-bezier(0.22, 1, 0.36, 1) 280ms forwards;
         }
         @keyframes moku-spin {
           from {
@@ -1048,4 +1032,4 @@ export default function OtpVerificationSheet({
       `}</style>
     </MokuBottomSheet>
   );
-}
+            }
