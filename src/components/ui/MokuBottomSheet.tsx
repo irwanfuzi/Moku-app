@@ -10,44 +10,29 @@ import {
   type TouchEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { registerOpenBottomSheet } from "@/lib/bottom-sheet-lock";
+
+export interface MokuBottomSheetRef {
+  closeSheet: (onAfterClose?: () => void) => void;
+}
+
+interface MokuBottomSheetProps {
+  isOpen: boolean;
+  onClose: () => void;
+  children: ReactNode;
+  ariaLabelledBy?: string;
+  backButtonPriority?: number;
+  zIndexClassName?: string;
+  bottomPaddingUnits?: number;
+}
 
 const MOBILE_SCALE_VARS = {
   "--u": "clamp(0.72px, min(0.2427vw, 0.1094dvh), 1.06px)",
 } as CSSProperties;
 
-const SHEET_ANIMATION_MS = 400;
-const SHEET_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
-const DISMISS_DRAG_Y_PX = 56;
-const DISMISS_VELOCITY_Y = 0.28;
-const EDGE_BACK_ZONE_PX = 40;
-const EDGE_BACK_TRIGGER_PX = 32;
-
-export interface MokuBottomSheetRef {
-  closeSheet: (afterClose?: () => void) => void;
-}
-
-export interface MokuBottomSheetProps {
-  isOpen: boolean;
-  onClose: () => void;
-  children: ReactNode;
-  ariaLabel?: string;
-  ariaLabelledBy?: string;
-  showHandle?: boolean;
-  closeOnBackdropClick?: boolean;
-  enableDragToDismiss?: boolean;
-  backButtonPriority?: number;
-  zIndexClassName?: string;
-  sheetClassName?: string;
-  contentClassName?: string;
-  bottomPaddingUnits?: number;
-}
-
-function triggerHaptic(duration = 6) {
-  if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-    navigator.vibrate(duration);
-  }
-}
+const OPEN_DURATION_MS = 420;
+const CLOSE_DURATION_MS = 500;
+const SWIPE_CLOSE_DISTANCE_PX = 90;
+const SWIPE_CLOSE_VELOCITY_PX_MS = 0.4;
 
 const MokuBottomSheet = forwardRef<MokuBottomSheetRef, MokuBottomSheetProps>(
   function MokuBottomSheet(
@@ -55,403 +40,275 @@ const MokuBottomSheet = forwardRef<MokuBottomSheetRef, MokuBottomSheetProps>(
       isOpen,
       onClose,
       children,
-      ariaLabel,
       ariaLabelledBy,
-      showHandle = true,
-      closeOnBackdropClick = true,
-      enableDragToDismiss = true,
-      backButtonPriority = 9998,
-      zIndexClassName = "z-[9998]",
-      sheetClassName = "",
-      contentClassName = "",
+      backButtonPriority = 9990,
+      zIndexClassName = "z-[9995]",
       bottomPaddingUnits = 18,
     },
     ref
   ) {
-    const closeTimerRef = useRef<number | null>(null);
-    const enterRafRef = useRef<number | null>(null);
-    const releaseLockRef = useRef<(() => void) | null>(null);
+    const [shouldRender, setShouldRender] = useState(isOpen);
+    const [isVisible, setIsVisible] = useState(false);
+    const [keyboardOffset, setKeyboardOffset] = useState(0);
+    const [dragY, setDragY] = useState(0);
+    const [isDragging, setIsDragging] = useState(false);
+
     const isClosingRef = useRef(false);
-    const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-    const onCloseRef = useRef(onClose);
-
-    useEffect(() => {
-      onCloseRef.current = onClose;
-    }, [onClose]);
-
-    const dragRef = useRef<{
+    const closeTimerRef = useRef<number | null>(null);
+    const openRafRef = useRef<number | null>(null);
+    const swipeRef = useRef<{
       startY: number;
       startTime: number;
-      tracking: boolean;
+      active: boolean;
     }>({
       startY: 0,
       startTime: 0,
-      tracking: false,
+      active: false,
     });
 
-    const [isEntered, setIsEntered] = useState(false);
-    const [dragY, setDragY] = useState(0);
-    const [isDragging, setIsDragging] = useState(false);
-    const [viewportBox, setViewportBox] = useState<{
-      top: number;
-      height: number;
-      keyboardOpen: boolean;
-    } | null>(null);
-
-    // Kunci overlay tepat ke visualViewport (tanpa animasi padding-bottom yang bikin loncat)
-    useEffect(() => {
-      if (!isOpen || typeof window === "undefined") {
-        setViewportBox(null);
-        return;
-      }
-
-      const vv = window.visualViewport;
-      if (!vv) return;
-
-      const updateViewport = () => {
-        const height = Math.round(vv.height);
-        const top = Math.max(0, Math.round(vv.offsetTop));
-        const keyboardOpen = window.innerHeight - height > 120;
-        setViewportBox((prev) => {
-          if (
-            prev &&
-            prev.top === top &&
-            prev.height === height &&
-            prev.keyboardOpen === keyboardOpen
-          ) {
-            return prev;
-          }
-          return { top, height, keyboardOpen };
-        });
-      };
-
-      updateViewport();
-      vv.addEventListener("resize", updateViewport);
-      vv.addEventListener("scroll", updateViewport);
-
-      return () => {
-        vv.removeEventListener("resize", updateViewport);
-        vv.removeEventListener("scroll", updateViewport);
-      };
-    }, [isOpen]);
-
-    const dismissSheet = useCallback((afterClose?: () => void) => {
-      if (isClosingRef.current) return;
-      isClosingRef.current = true;
-      triggerHaptic(6);
-
-      if (enterRafRef.current !== null) {
-        window.cancelAnimationFrame(enterRafRef.current);
-        enterRafRef.current = null;
-      }
-
-      setIsDragging(false);
-      setIsEntered(false);
-
+    const clearTimers = useCallback(() => {
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current);
-      }
-      closeTimerRef.current = window.setTimeout(() => {
         closeTimerRef.current = null;
-        isClosingRef.current = false;
-        setDragY(0);
-        releaseLockRef.current?.();
-        releaseLockRef.current = null;
-        onCloseRef.current();
-        afterClose?.();
-      }, SHEET_ANIMATION_MS);
+      }
+      if (openRafRef.current !== null) {
+        window.cancelAnimationFrame(openRafRef.current);
+        openRafRef.current = null;
+      }
     }, []);
+
+    const closeSheet = useCallback(
+      (onAfterClose?: () => void) => {
+        if (isClosingRef.current) return;
+        isClosingRef.current = true;
+        clearTimers();
+
+        setIsDragging(false);
+        setDragY(0);
+        setIsVisible(false);
+
+        closeTimerRef.current = window.setTimeout(() => {
+          closeTimerRef.current = null;
+          setShouldRender(false);
+          setKeyboardOffset(0);
+          isClosingRef.current = false;
+          onClose();
+          onAfterClose?.();
+        }, CLOSE_DURATION_MS);
+      },
+      [clearTimers, onClose]
+    );
 
     useImperativeHandle(
       ref,
       () => ({
-        closeSheet: dismissSheet,
+        closeSheet,
       }),
-      [dismissSheet]
+      [closeSheet]
     );
 
+    // Sinkronkan mount/unmount dengan prop isOpen
     useEffect(() => {
-      if (!isOpen) {
+      if (isOpen) {
+        clearTimers();
         isClosingRef.current = false;
-        setIsEntered(false);
-        setIsDragging(false);
+        setShouldRender(true);
         setDragY(0);
-        releaseLockRef.current?.();
-        releaseLockRef.current = null;
-        return;
-      }
+        setIsDragging(false);
 
-      if (!releaseLockRef.current) {
-        releaseLockRef.current = registerOpenBottomSheet(() => {
-          dismissSheet();
+        openRafRef.current = window.requestAnimationFrame(() => {
+          openRafRef.current = window.requestAnimationFrame(() => {
+            setIsVisible(true);
+            openRafRef.current = null;
+          });
         });
+      } else if (shouldRender && !isClosingRef.current) {
+        clearTimers();
+        setIsVisible(false);
+        closeTimerRef.current = window.setTimeout(() => {
+          closeTimerRef.current = null;
+          setShouldRender(false);
+          setKeyboardOffset(0);
+        }, CLOSE_DURATION_MS);
       }
-
-      isClosingRef.current = false;
-      setIsEntered(false);
-      setIsDragging(false);
-      setDragY(0);
-
-      enterRafRef.current = window.requestAnimationFrame(() => {
-        enterRafRef.current = window.requestAnimationFrame(() => {
-          enterRafRef.current = null;
-          setIsEntered(true);
-        });
-      });
 
       return () => {
-        if (enterRafRef.current !== null) {
-          window.cancelAnimationFrame(enterRafRef.current);
-          enterRafRef.current = null;
-        }
-        if (closeTimerRef.current !== null) {
-          window.clearTimeout(closeTimerRef.current);
-          closeTimerRef.current = null;
-        }
-        releaseLockRef.current?.();
-        releaseLockRef.current = null;
+        clearTimers();
       };
-    }, [dismissSheet, isOpen]);
+    }, [clearTimers, isOpen, shouldRender]);
 
+    // Kunci scroll body saat bottom sheet aktif
     useEffect(() => {
-      if (!isOpen) return;
+      if (!shouldRender) return;
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = prevOverflow;
+      };
+    }, [shouldRender]);
 
-      let edgeStartX = 0;
-      let edgeStartY = 0;
-      let edgeDir: 1 | -1 = 1;
-      let edgeTracking = false;
+    // Stabilkan posisi sheet di atas keyboard mobile menggunakan visualViewport
+    useEffect(() => {
+      if (!shouldRender || typeof window === "undefined") return;
+      const vv = window.visualViewport;
+      if (!vv) return;
 
-      const onCaptureTouchStart = (e: globalThis.TouchEvent) => {
-        if (isClosingRef.current || e.touches.length !== 1) return;
-        const t = e.touches[0];
-        const vw = window.innerWidth;
-        const fromLeft = t.clientX <= EDGE_BACK_ZONE_PX;
-        const fromRight = t.clientX >= vw - EDGE_BACK_ZONE_PX;
-        if (fromLeft || fromRight) {
-          edgeStartX = t.clientX;
-          edgeStartY = t.clientY;
-          edgeDir = fromLeft ? 1 : -1;
-          edgeTracking = true;
-          e.stopPropagation();
-        } else {
-          edgeTracking = false;
-        }
+      const updateKeyboardOffset = () => {
+        const offset = Math.max(
+          0,
+          window.innerHeight - vv.height - vv.offsetTop
+        );
+        setKeyboardOffset(offset > 40 ? offset : 0);
       };
 
-      const onCaptureTouchMove = (e: globalThis.TouchEvent) => {
-        if (!edgeTracking || isClosingRef.current || e.touches.length !== 1) {
-          return;
-        }
-        const t = e.touches[0];
-        const inwardDx = (t.clientX - edgeStartX) * edgeDir;
-        const dy = Math.abs(t.clientY - edgeStartY);
+      updateKeyboardOffset();
+      vv.addEventListener("resize", updateKeyboardOffset);
+      vv.addEventListener("scroll", updateKeyboardOffset);
 
-        if (dy > Math.abs(inwardDx) && dy > 12) {
-          edgeTracking = false;
-          return;
-        }
-
-        e.stopPropagation();
-        if (inwardDx >= EDGE_BACK_TRIGGER_PX) {
-          edgeTracking = false;
-          dismissSheet();
-        }
+      return () => {
+        vv.removeEventListener("resize", updateKeyboardOffset);
+        vv.removeEventListener("scroll", updateKeyboardOffset);
       };
+    }, [shouldRender]);
 
-      const onCaptureTouchEnd = () => {
-        edgeTracking = false;
-      };
+    // Tangani tombol back hardware Android (Ionic) & Escape di desktop
+    useEffect(() => {
+      if (!shouldRender) return;
 
       const handleIonBack = (ev: Event) => {
-        if (isClosingRef.current) return;
-        ev.stopImmediatePropagation();
         const customEv = ev as CustomEvent<{
           register: (priority: number, handler: () => void) => void;
         }>;
         if (customEv.detail?.register) {
           customEv.detail.register(backButtonPriority, () => {
-            dismissSheet();
+            closeSheet();
           });
-        } else {
-          dismissSheet();
         }
       };
 
-      const handleHardwareBack = (ev: Event) => {
-        if (isClosingRef.current) return;
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-        dismissSheet();
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          closeSheet();
+        }
       };
 
-      window.addEventListener("touchstart", onCaptureTouchStart, {
-        capture: true,
-        passive: false,
-      });
-      window.addEventListener("touchmove", onCaptureTouchMove, {
-        capture: true,
-        passive: false,
-      });
-      window.addEventListener("touchend", onCaptureTouchEnd, true);
-      document.addEventListener("ionBackButton", handleIonBack, true);
-      document.addEventListener("backbutton", handleHardwareBack, true);
-
+      document.addEventListener("ionBackButton", handleIonBack);
+      window.addEventListener("keydown", handleKeyDown);
       return () => {
-        window.removeEventListener("touchstart", onCaptureTouchStart, true);
-        window.removeEventListener("touchmove", onCaptureTouchMove, true);
-        window.removeEventListener("touchend", onCaptureTouchEnd, true);
-        document.removeEventListener("ionBackButton", handleIonBack, true);
-        document.removeEventListener("backbutton", handleHardwareBack, true);
+        document.removeEventListener("ionBackButton", handleIonBack);
+        window.removeEventListener("keydown", handleKeyDown);
       };
-    }, [backButtonPriority, dismissSheet, isOpen]);
+    }, [backButtonPriority, closeSheet, shouldRender]);
 
-    if (!isOpen || typeof document === "undefined") return null;
-
-    const handlePanelTouchStart = (e: TouchEvent<HTMLDivElement>) => {
-      if (!enableDragToDismiss || isClosingRef.current || e.touches.length !== 1) {
-        return;
-      }
-
-      const scrollEl = scrollContainerRef.current;
-      if (scrollEl && scrollEl.scrollTop > 0) {
-        dragRef.current.tracking = false;
-        return;
-      }
-
-      dragRef.current = {
+    const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+      if (isClosingRef.current || e.touches.length !== 1) return;
+      swipeRef.current = {
         startY: e.touches[0].clientY,
         startTime: performance.now(),
-        tracking: true,
+        active: true,
       };
     };
 
-    const handlePanelTouchMove = (e: TouchEvent<HTMLDivElement>) => {
-      const state = dragRef.current;
-      if (
-        !enableDragToDismiss ||
-        !state.tracking ||
-        isClosingRef.current ||
-        e.touches.length !== 1
-      ) {
+    const handleTouchMove = (e: TouchEvent<HTMLDivElement>) => {
+      const state = swipeRef.current;
+      if (!state.active || isClosingRef.current || e.touches.length !== 1) {
         return;
       }
 
       const dy = e.touches[0].clientY - state.startY;
-      if (dy <= 0) {
-        setDragY(0);
-        return;
-      }
-
-      if (!isDragging && dy > 4) {
+      if (dy > 6) {
         setIsDragging(true);
+        setDragY(dy);
+      } else {
+        setDragY(0);
       }
-      setDragY(dy);
     };
 
-    const handlePanelTouchEnd = () => {
-      const state = dragRef.current;
-      if (!state.tracking) return;
-      state.tracking = false;
+    const handleTouchEnd = () => {
+      const state = swipeRef.current;
+      if (!state.active) return;
+      state.active = false;
 
-      if (!isDragging && dragY === 0) return;
+      if (!isDragging) return;
 
       const elapsed = Math.max(1, performance.now() - state.startTime);
       const velocity = dragY / elapsed;
 
-      if (dragY >= DISMISS_DRAG_Y_PX || velocity >= DISMISS_VELOCITY_Y) {
-        dismissSheet();
+      if (
+        dragY >= SWIPE_CLOSE_DISTANCE_PX ||
+        velocity >= SWIPE_CLOSE_VELOCITY_PX_MS
+      ) {
+        closeSheet();
       } else {
         setIsDragging(false);
         setDragY(0);
       }
     };
 
-    const sheetTranslateY = !isEntered
-      ? "100%"
-      : dragY > 0
-      ? `${dragY}px`
-      : "0px";
+    if (!shouldRender || typeof document === "undefined") {
+      return null;
+    }
 
-    const backdropOpacity = !isEntered
-      ? 0
+    const sheetTransform = !isVisible
+      ? "translate3d(0, 105%, 0)"
       : dragY > 0
-      ? Math.max(0.2, 1 - dragY / 340)
-      : 1;
+      ? `translate3d(0, ${dragY}px, 0)`
+      : "translate3d(0, 0, 0)";
 
-    const isKeyboardOpen = viewportBox?.keyboardOpen ?? false;
+    const transitionDuration = isVisible ? OPEN_DURATION_MS : CLOSE_DURATION_MS;
 
     return createPortal(
       <div
-        style={{
-          ...MOBILE_SCALE_VARS,
-          touchAction: "none",
-          top: viewportBox ? `${viewportBox.top}px` : 0,
-          height: viewportBox ? `${viewportBox.height}px` : "100dvh",
-          left: 0,
-          right: 0,
-        }}
-        onContextMenu={(e) => e.preventDefault()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={ariaLabel}
-        aria-labelledby={ariaLabelledBy}
-        className={`fixed ${zIndexClassName} flex flex-col justify-end select-none`}
+        style={MOBILE_SCALE_VARS}
+        className={`fixed inset-0 ${zIndexClassName} flex items-end justify-center`}
       >
+        {/* Backdrop */}
         <div
-          onClick={() => {
-            if (closeOnBackdropClick) dismissSheet();
-          }}
           aria-hidden="true"
+          onClick={() => closeSheet()}
           style={{
-            opacity: backdropOpacity,
-            transition: isDragging
-              ? "none"
-              : `opacity ${SHEET_ANIMATION_MS}ms ${SHEET_EASING}`,
+            opacity: isVisible ? 1 : 0,
+            transition: isVisible
+              ? `opacity ${OPEN_DURATION_MS}ms ease-out`
+              : `opacity ${CLOSE_DURATION_MS - 40}ms ease-out`,
           }}
-          className="fixed inset-0 bg-black/48"
+          className="fixed inset-0 bg-black/45 backdrop-blur-[1.5px]"
         />
 
+        {/* Sheet Container */}
         <div
-          onTouchStart={handlePanelTouchStart}
-          onTouchMove={handlePanelTouchMove}
-          onTouchEnd={handlePanelTouchEnd}
-          onTouchCancel={handlePanelTouchEnd}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={ariaLabelledBy}
           style={{
-            touchAction: "none",
-            maxHeight: viewportBox
-              ? `${Math.max(240, viewportBox.height - 16)}px`
-              : "88dvh",
-            paddingTop: "calc(10 * var(--u))",
-            paddingBottom: isKeyboardOpen
-              ? "calc(12 * var(--u))"
-              : `calc(env(safe-area-inset-bottom) + ${bottomPaddingUnits} * var(--u))`,
-            transform: `translate3d(0, ${sheetTranslateY}, 0)`,
+            transform: sheetTransform,
+            marginBottom: `${keyboardOffset}px`,
+            paddingBottom:
+              keyboardOffset > 0
+                ? `calc(${bottomPaddingUnits} * var(--u))`
+                : `calc(${bottomPaddingUnits} * var(--u) + env(safe-area-inset-bottom))`,
             transition: isDragging
               ? "none"
-              : `transform ${SHEET_ANIMATION_MS}ms ${SHEET_EASING}`,
+              : `transform ${transitionDuration}ms cubic-bezier(0.32, 0.72, 0, 1), margin-bottom 240ms cubic-bezier(0.22, 1, 0.36, 1)`,
             willChange: "transform",
           }}
-          className={`relative z-10 mx-auto flex w-full max-w-[680px] flex-col rounded-t-[calc(24*var(--u))] border-t border-[#EFEFF3] bg-white px-[calc(18*var(--u))] ${sheetClassName}`}
+          className="relative w-full max-w-[680px] rounded-t-[calc(24*var(--u))] bg-white px-[calc(20*var(--u))] pt-[calc(10*var(--u))] shadow-[0_-12px_36px_-12px_rgba(0,0,0,0.2)]"
         >
-          {showHandle && (
-            <div
-              aria-hidden="true"
-              style={{
-                width: "calc(40 * var(--u))",
-                height: "calc(4 * var(--u))",
-                marginBottom: "calc(12 * var(--u))",
-              }}
-              className="mx-auto shrink-0 rounded-full bg-[#D4D4DC]"
-            />
-          )}
-
+          {/* Area Handle untuk Swipe-Down-to-Close */}
           <div
-            ref={scrollContainerRef}
-            style={{ touchAction: "pan-y" }}
-            className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${contentClassName}`}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchEnd}
+            className="flex w-full cursor-grab justify-center pb-[calc(14*var(--u))] pt-[calc(2*var(--u))] active:cursor-grabbing"
           >
-            {children}
+            <span
+              aria-hidden="true"
+              className="h-[calc(4.5*var(--u))] w-[calc(42*var(--u))] rounded-full bg-[#DCDCE4]"
+            />
           </div>
+
+          {children}
         </div>
       </div>,
       document.body
