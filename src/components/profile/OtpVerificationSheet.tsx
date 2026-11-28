@@ -18,7 +18,7 @@ import MokuBottomSheet, {
 } from "@/components/ui/MokuBottomSheet";
 
 export type OtpTarget = "email" | "phone";
-type VerifyPhase = "input" | "wave" | "verified";
+type VerifyPhase = "input" | "morphing" | "verified";
 
 interface OtpVerificationSheetProps {
   isOpen: boolean;
@@ -37,9 +37,10 @@ interface OtpVerificationSheetProps {
 }
 
 const OTP_LENGTH = 6;
-const AUTO_VERIFY_DELAY_MS = 180;
-const WAVE_DURATION_MS = 460;
-const VERIFIED_HOLD_MS = 950;
+const AUTO_VERIFY_DELAY_MS = 260;
+const MORPH_STAGE_MS = 420;
+const VERIFIED_HOLD_MS = 1600;
+const SHAKE_DURATION_MS = 460;
 
 function triggerLightHaptic(pattern: number | number[] = 4) {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
@@ -63,14 +64,15 @@ export default function OtpVerificationSheet({
   const sheetRef = useRef<MokuBottomSheetRef>(null);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const autoVerifyTimerRef = useRef<number | null>(null);
-  const waveTimerRef = useRef<number | null>(null);
+  const morphTimerRef = useRef<number | null>(null);
   const closeHoldTimerRef = useRef<number | null>(null);
+  const shakeTimerRef = useRef<number | null>(null);
+  const popTimerRef = useRef<number | null>(null);
 
   const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const [activeIndex, setActiveIndex] = useState(0);
   const [poppedIndex, setPoppedIndex] = useState<number | null>(null);
-  const [popNonce, setPopNonce] = useState(0);
-  const [shakeNonce, setShakeNonce] = useState(0);
+  const [isShaking, setIsShaking] = useState(false);
   const [phase, setPhase] = useState<VerifyPhase>("input");
 
   const focusBox = useCallback((idx: number) => {
@@ -82,13 +84,21 @@ export default function OtpVerificationSheet({
       window.clearTimeout(autoVerifyTimerRef.current);
       autoVerifyTimerRef.current = null;
     }
-    if (waveTimerRef.current !== null) {
-      window.clearTimeout(waveTimerRef.current);
-      waveTimerRef.current = null;
+    if (morphTimerRef.current !== null) {
+      window.clearTimeout(morphTimerRef.current);
+      morphTimerRef.current = null;
     }
     if (closeHoldTimerRef.current !== null) {
       window.clearTimeout(closeHoldTimerRef.current);
       closeHoldTimerRef.current = null;
+    }
+    if (shakeTimerRef.current !== null) {
+      window.clearTimeout(shakeTimerRef.current);
+      shakeTimerRef.current = null;
+    }
+    if (popTimerRef.current !== null) {
+      window.clearTimeout(popTimerRef.current);
+      popTimerRef.current = null;
     }
   }, []);
 
@@ -101,11 +111,12 @@ export default function OtpVerificationSheet({
     setDigits(Array(OTP_LENGTH).fill(""));
     setActiveIndex(0);
     setPoppedIndex(null);
+    setIsShaking(false);
     setPhase("input");
 
     const focusTimer = window.setTimeout(() => {
       focusBox(0);
-    }, 420);
+    }, 450);
 
     return () => {
       window.clearTimeout(focusTimer);
@@ -113,10 +124,30 @@ export default function OtpVerificationSheet({
     };
   }, [clearAllTimers, focusBox, isOpen, destination, target]);
 
-  const triggerBoxPop = (idx: number) => {
+  const triggerBoxPop = useCallback((idx: number) => {
+    if (popTimerRef.current !== null) {
+      window.clearTimeout(popTimerRef.current);
+    }
     setPoppedIndex(idx);
-    setPopNonce((n) => n + 1);
-  };
+    popTimerRef.current = window.setTimeout(() => {
+      setPoppedIndex(null);
+      popTimerRef.current = null;
+    }, 280);
+  }, []);
+
+  const triggerErrorShake = useCallback(() => {
+    if (shakeTimerRef.current !== null) {
+      window.clearTimeout(shakeTimerRef.current);
+    }
+    setIsShaking(false);
+    window.requestAnimationFrame(() => {
+      setIsShaking(true);
+      shakeTimerRef.current = window.setTimeout(() => {
+        setIsShaking(false);
+        shakeTimerRef.current = null;
+      }, SHAKE_DURATION_MS);
+    });
+  }, []);
 
   const executeVerify = useCallback(
     (codeToVerify: string) => {
@@ -129,31 +160,33 @@ export default function OtpVerificationSheet({
       const valid = onVerify(codeToVerify);
       if (!valid) {
         triggerLightHaptic([12, 24, 12]);
-        setShakeNonce((n) => n + 1);
+        triggerErrorShake();
+        // Pertahankan fokus agar keyboard tidak turun saat OTP salah
+        focusBox(OTP_LENGTH - 1);
         return;
       }
 
-      // Tahap 1: Gelombang hijau kiri-ke-kanan pada 6 kotak OTP
+      // Tahap 1: Tutup keyboard & mulai fase morphing (konten form memudar halus, amplop bergeser ke tengah)
       inputRefs.current.forEach((el) => el?.blur());
-      setPhase("wave");
+      setPhase("morphing");
       triggerLightHaptic([8, 25, 10]);
 
-      // Tahap 2: Transisi halus ke tampilan centang SVG terverifikasi
-      waveTimerRef.current = window.setTimeout(() => {
-        waveTimerRef.current = null;
+      // Tahap 2: Ikon amplop berubah (morph) jadi centang hijau slow-motion
+      morphTimerRef.current = window.setTimeout(() => {
+        morphTimerRef.current = null;
         setPhase("verified");
         triggerLightHaptic(10);
 
-        // Tahap 3: Tutup bottom sheet meluncur turun
+        // Tahap 3: Tahan sebentar agar terbaca nyaman, lalu sheet meluncur turun
         closeHoldTimerRef.current = window.setTimeout(() => {
           closeHoldTimerRef.current = null;
           sheetRef.current?.closeSheet(() => {
             onVerifySuccess();
           });
         }, VERIFIED_HOLD_MS);
-      }, WAVE_DURATION_MS);
+      }, MORPH_STAGE_MS);
     },
-    [onVerify, onVerifySuccess, phase]
+    [focusBox, onVerify, onVerifySuccess, phase, triggerErrorShake]
   );
 
   const scheduleAutoVerifyIfComplete = useCallback(
@@ -288,7 +321,6 @@ export default function OtpVerificationSheet({
   };
 
   const getOtpBoxStyle = (
-    idx: number,
     isFocused: boolean,
     hasValue: boolean
   ): CSSProperties => {
@@ -300,18 +332,6 @@ export default function OtpVerificationSheet({
       WebkitTapHighlightColor: "transparent",
       appearance: "none",
     };
-
-    if (phase === "wave") {
-      return {
-        ...base,
-        borderWidth: "1.5px",
-        borderColor: "#16A34A",
-        backgroundColor: "#ECFDF5",
-        color: "#15803D",
-        boxShadow: "0 0 0 3px rgba(22, 163, 74, 0.14)",
-        animationDelay: `${idx * 55}ms`,
-      };
-    }
 
     if (error) {
       return {
@@ -359,7 +379,8 @@ export default function OtpVerificationSheet({
   const isEmail = target === "email";
   const formattedDestination = isEmail ? destination : `+62 ${destination}`;
   const isComplete = digits.every((d) => d !== "");
-  const isLocked = phase !== "input";
+  const isMorphingOrVerified = phase === "morphing" || phase === "verified";
+  const isVerified = phase === "verified";
 
   return (
     <MokuBottomSheet
@@ -371,69 +392,112 @@ export default function OtpVerificationSheet({
       zIndexClassName="z-[9998]"
       bottomPaddingUnits={18}
     >
-      {phase === "verified" ? (
-        /* Tahap 2: Tampilan Terverifikasi (SVG Checkmark Draw-In + Pulse Ring) */
+      {isMorphingOrVerified ? (
+        /* Fase Morphing -> Verified: Ikon Amplop/Telepon membesar di tengah, berubah hijau & morph jadi centang */
         <div
           style={{
-            paddingTop: "calc(22 * var(--u))",
-            paddingBottom: "calc(24 * var(--u))",
+            paddingTop: "calc(26 * var(--u))",
+            paddingBottom: "calc(28 * var(--u))",
           }}
-          className="moku-verified-in flex flex-col items-center justify-center text-center"
+          className="flex flex-col items-center justify-center text-center"
         >
           <div
             style={{
-              width: "calc(76 * var(--u))",
-              height: "calc(76 * var(--u))",
-              marginBottom: "calc(18 * var(--u))",
+              width: "calc(82 * var(--u))",
+              height: "calc(82 * var(--u))",
+              marginBottom: "calc(20 * var(--u))",
             }}
             className="relative flex items-center justify-center"
           >
-            <span
-              aria-hidden="true"
-              className="moku-verified-ring absolute inset-0 rounded-full bg-[#16A34A]/15"
-            />
-            <span className="relative flex h-full w-full items-center justify-center rounded-full bg-[#ECFDF5] ring-2 ring-[#16A34A]/25">
-              <svg
-                viewBox="0 0 52 52"
-                className="h-[calc(42*var(--u))] w-[calc(42*var(--u))]"
-                fill="none"
+            {isVerified && (
+              <span
+                aria-hidden="true"
+                className="moku-morph-ring absolute inset-0 rounded-full bg-[#16A34A]/18"
+              />
+            )}
+
+            <div
+              style={{
+                borderRadius: isVerified ? "9999px" : "calc(20 * var(--u))",
+                backgroundColor: isVerified ? "#ECFDF5" : "#FCECEF",
+                color: isVerified ? "#15803D" : "#740319",
+                boxShadow: isVerified
+                  ? "0 0 0 2px rgba(22, 163, 74, 0.24)"
+                  : "0 0 0 1px rgba(116, 3, 25, 0.10)",
+              }}
+              className="moku-morph-badge relative flex h-full w-full items-center justify-center transition-[border-radius,background-color,color,box-shadow,transform] duration-600 ease-out"
+            >
+              {/* Layer Ikon Amplop / Telepon (memudar & mengecil saat morph ke centang) */}
+              <span
+                className={`absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-500 ease-out ${
+                  isVerified
+                    ? "scale-50 -rotate-12 opacity-0"
+                    : "scale-100 rotate-0 opacity-100"
+                }`}
               >
-                <circle
-                  cx="26"
-                  cy="26"
-                  r="22"
-                  stroke="#16A34A"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  className="moku-check-circle"
-                />
-                <path
-                  d="M16.5 26.8L23 33.2L36 19.5"
-                  stroke="#15803D"
-                  strokeWidth="3.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="moku-check-mark"
-                />
-              </svg>
-            </span>
+                {isEmail ? (
+                  <EnvelopeSimple
+                    weight="regular"
+                    className="h-[calc(38*var(--u))] w-[calc(38*var(--u))]"
+                  />
+                ) : (
+                  <Phone
+                    weight="regular"
+                    className="h-[calc(38*var(--u))] w-[calc(38*var(--u))]"
+                  />
+                )}
+              </span>
+
+              {/* Layer Centang SVG (menggambar perlahan saat isVerified) */}
+              <span
+                className={`absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-500 ease-out ${
+                  isVerified
+                    ? "scale-100 rotate-0 opacity-100"
+                    : "scale-50 rotate-12 opacity-0"
+                }`}
+              >
+                {isVerified && (
+                  <svg
+                    viewBox="0 0 52 52"
+                    className="h-[calc(44*var(--u))] w-[calc(44*var(--u))]"
+                    fill="none"
+                  >
+                    <path
+                      d="M14.5 27.2L22.2 34.8L37.5 18.2"
+                      stroke="#15803D"
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="moku-morph-check"
+                    />
+                  </svg>
+                )}
+              </span>
+            </div>
           </div>
 
           <h3
             id="moku-otp-sheet-title"
             style={{ margin: 0, marginBottom: "calc(6 * var(--u))" }}
-            className="font-display text-[calc(20*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+            className="font-display text-[calc(20*var(--u))] font-bold tracking-[-0.015em] text-[#171717] transition-opacity duration-500"
           >
-            {isEmail ? "Email Terverifikasi" : "Nomor Terverifikasi"}
+            {isVerified
+              ? isEmail
+                ? "Email Terverifikasi"
+                : "Nomor Terverifikasi"
+              : "Memverifikasi..."}
           </h3>
+
           <p
             style={{ margin: 0 }}
-            className="text-[calc(13.5*var(--u))] font-normal leading-[1.45] text-[#52525B]"
+            className={`text-[calc(13.5*var(--u))] font-normal leading-[1.45] text-[#52525B] transition-opacity duration-500 ${
+              isVerified ? "opacity-100" : "opacity-60"
+            }`}
           >
             <span className="font-semibold text-[#171717]">
               {formattedDestination}
             </span>{" "}
-            berhasil divalidasi.
+            {isVerified ? "berhasil divalidasi." : "sedang diperiksa..."}
           </p>
         </div>
       ) : (
@@ -484,21 +548,20 @@ export default function OtpVerificationSheet({
             </div>
           </div>
 
-          {/* 6 Kotak Input OTP */}
+          {/* 6 Kotak Input OTP (tanpa key dinamis agar keyboard tidak turun saat error) */}
           <div
-            key={shakeNonce}
             className={`grid grid-cols-6 gap-[calc(8*var(--u))] px-[calc(6*var(--u))] ${
-              shakeNonce > 0 && error ? "moku-otp-shake" : ""
+              isShaking ? "moku-otp-shake" : ""
             }`}
           >
             {digits.map((digit, idx) => {
-              const isFocused = activeIndex === idx && phase === "input";
+              const isFocused = activeIndex === idx;
               const hasValue = digit !== "";
-              const isPopping = poppedIndex === idx && phase === "input";
+              const isPopping = poppedIndex === idx;
 
               return (
                 <input
-                  key={`${idx}-${isPopping ? popNonce : 0}`}
+                  key={idx}
                   ref={(el) => {
                     inputRefs.current[idx] = el;
                   }}
@@ -507,19 +570,14 @@ export default function OtpVerificationSheet({
                   autoComplete={idx === 0 ? "one-time-code" : "off"}
                   maxLength={OTP_LENGTH}
                   value={digit}
-                  readOnly={isLocked}
                   aria-label={`Digit OTP ke-${idx + 1}`}
                   onFocus={() => setActiveIndex(idx)}
                   onChange={(e) => handleDigitChange(idx, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(idx, e)}
                   onPaste={handlePaste}
-                  style={getOtpBoxStyle(idx, isFocused, hasValue)}
-                  className={`moku-otp-input w-full rounded-[calc(12*var(--u))] text-center font-display font-bold leading-none caret-[#740319] transition-[border-color,background-color,box-shadow,color] duration-250 ease-out ${
-                    phase === "wave"
-                      ? "moku-otp-wave"
-                      : isPopping && hasValue
-                      ? "moku-otp-pop"
-                      : ""
+                  style={getOtpBoxStyle(isFocused, hasValue)}
+                  className={`moku-otp-input w-full rounded-[calc(12*var(--u))] text-center font-display font-bold leading-none caret-[#740319] transition-[border-color,background-color,box-shadow,color] duration-300 ease-out ${
+                    isPopping && hasValue ? "moku-otp-pop" : ""
                   }`}
                 />
               );
@@ -527,7 +585,7 @@ export default function OtpVerificationSheet({
           </div>
 
           {/* Pesan Error Validasi OTP */}
-          {error && phase === "input" && (
+          {error && (
             <p
               role="alert"
               style={{ margin: 0, marginTop: "calc(10 * var(--u))" }}
@@ -545,17 +603,15 @@ export default function OtpVerificationSheet({
           <button
             type="button"
             onClick={() => executeVerify(digits.join(""))}
-            disabled={isLocked || !isComplete}
+            disabled={!isComplete}
             style={{ marginTop: "calc(22 * var(--u))" }}
-            className={`flex min-h-[calc(48*var(--u))] w-full cursor-pointer items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(18*var(--u))] py-[calc(12*var(--u))] font-display text-[calc(15*var(--u))] font-semibold text-white transition-[transform,background-color,opacity] duration-300 ease-out active:scale-[0.985] disabled:cursor-not-allowed ${
-              phase === "wave"
-                ? "bg-[#15803D]"
-                : isComplete
+            className={`flex min-h-[calc(48*var(--u))] w-full cursor-pointer items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(18*var(--u))] py-[calc(12*var(--u))] font-display text-[calc(15*var(--u))] font-semibold text-white transition-[transform,background-color,opacity] duration-350 ease-out active:scale-[0.985] disabled:cursor-not-allowed ${
+              isComplete
                 ? "bg-[#740319] active:bg-[#5B0213]"
                 : "bg-[#740319]/45"
             }`}
           >
-            <span>{phase === "wave" ? "Memverifikasi..." : "Verifikasi"}</span>
+            <span>Verifikasi</span>
           </button>
 
           {/* Kirim Ulang OTP */}
@@ -577,9 +633,8 @@ export default function OtpVerificationSheet({
             ) : (
               <button
                 type="button"
-                disabled={isLocked}
                 onClick={onResend}
-                className="cursor-pointer font-semibold text-[#740319] underline underline-offset-2 active:opacity-75 disabled:opacity-50"
+                className="cursor-pointer font-semibold text-[#740319] underline underline-offset-2 active:opacity-75"
               >
                 Kirim ulang
               </button>
@@ -593,9 +648,8 @@ export default function OtpVerificationSheet({
           >
             <button
               type="button"
-              disabled={isLocked}
               onClick={handleChangeDestination}
-              className="inline-flex cursor-pointer items-center justify-center gap-[calc(8*var(--u))] py-[calc(4*var(--u))] font-display text-[calc(14*var(--u))] font-semibold text-[#740319] underline underline-offset-4 transition-opacity duration-200 active:opacity-75 disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center justify-center gap-[calc(8*var(--u))] py-[calc(4*var(--u))] font-display text-[calc(14*var(--u))] font-semibold text-[#740319] underline underline-offset-4 transition-opacity duration-200 active:opacity-75"
             >
               <PencilSimpleLine
                 weight="regular"
@@ -613,35 +667,27 @@ export default function OtpVerificationSheet({
           outline: none !important;
         }
         .moku-otp-content-in {
-          animation: moku-otp-rise 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation: moku-otp-rise 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
         .moku-otp-pop {
-          animation: moku-otp-box-pop 240ms cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        .moku-otp-wave {
-          animation: moku-otp-box-wave 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation: moku-otp-box-pop 280ms cubic-bezier(0.22, 1, 0.36, 1);
         }
         .moku-otp-shake {
-          animation: moku-otp-box-shake 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+          animation: moku-otp-box-shake 440ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
         }
         .moku-otp-fade-in {
-          animation: moku-otp-fade 260ms ease-out both;
+          animation: moku-otp-fade 320ms ease-out both;
         }
-        .moku-verified-in {
-          animation: moku-verified-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        .moku-morph-badge {
+          animation: moku-badge-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
-        .moku-verified-ring {
-          animation: moku-ring-pulse 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        .moku-morph-ring {
+          animation: moku-ring-pulse 1350ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
-        .moku-check-circle {
-          stroke-dasharray: 140;
-          stroke-dashoffset: 140;
-          animation: moku-draw-stroke 420ms cubic-bezier(0.22, 1, 0.36, 1) 60ms forwards;
-        }
-        .moku-check-mark {
-          stroke-dasharray: 44;
-          stroke-dashoffset: 44;
-          animation: moku-draw-stroke 320ms cubic-bezier(0.22, 1, 0.36, 1) 240ms forwards;
+        .moku-morph-check {
+          stroke-dasharray: 48;
+          stroke-dashoffset: 48;
+          animation: moku-draw-stroke 560ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
         }
         @keyframes moku-otp-rise {
           from {
@@ -662,17 +708,6 @@ export default function OtpVerificationSheet({
           }
           100% {
             transform: scale(1);
-          }
-        }
-        @keyframes moku-otp-box-wave {
-          0% {
-            transform: translate3d(0, 0, 0) scale(1);
-          }
-          45% {
-            transform: translate3d(0, -5px, 0) scale(1.06);
-          }
-          100% {
-            transform: translate3d(0, 0, 0) scale(1);
           }
         }
         @keyframes moku-otp-box-shake {
@@ -702,24 +737,24 @@ export default function OtpVerificationSheet({
             transform: translate3d(0, 0, 0);
           }
         }
-        @keyframes moku-verified-enter {
+        @keyframes moku-badge-rise {
           from {
             opacity: 0;
-            transform: scale(0.94);
+            transform: scale(0.84) translate3d(0, 10px, 0);
           }
           to {
             opacity: 1;
-            transform: scale(1);
+            transform: scale(1) translate3d(0, 0, 0);
           }
         }
         @keyframes moku-ring-pulse {
           0% {
-            opacity: 0.7;
-            transform: scale(0.9);
+            opacity: 0.72;
+            transform: scale(0.88);
           }
           100% {
             opacity: 0;
-            transform: scale(1.38);
+            transform: scale(1.48);
           }
         }
         @keyframes moku-draw-stroke {
@@ -730,4 +765,4 @@ export default function OtpVerificationSheet({
       `}</style>
     </MokuBottomSheet>
   );
-          }
+            }
