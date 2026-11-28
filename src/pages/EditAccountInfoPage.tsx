@@ -273,6 +273,7 @@ export default function EditAccountInfoPage() {
   const toastDelayRef = useRef<number | null>(null);
   const toastAutoRef = useRef<number | null>(null);
   const toastExitRef = useRef<number | null>(null);
+  const otpOpenDelayRef = useRef<number | null>(null);
   const usernameCheckRef = useRef<number | null>(null);
   const emailTypingRef = useRef<number | null>(null);
   const emailOtpNoticeRef = useRef<number | null>(null);
@@ -444,6 +445,9 @@ export default function EditAccountInfoPage() {
       if (toastExitRef.current !== null) {
         window.clearTimeout(toastExitRef.current);
       }
+      if (otpOpenDelayRef.current !== null) {
+        window.clearTimeout(otpOpenDelayRef.current);
+      }
       if (usernameCheckRef.current !== null) {
         window.clearTimeout(usernameCheckRef.current);
       }
@@ -464,20 +468,33 @@ export default function EditAccountInfoPage() {
 
   const openOtpVerification = useCallback(
     (target: OtpTarget, destination: string) => {
+      if (otpOpenDelayRef.current !== null) {
+        window.clearTimeout(otpOpenDelayRef.current);
+        otpOpenDelayRef.current = null;
+      }
+
       triggerHaptic(8);
-      setOtpModal({
-        target,
-        destination,
-        resendCooldown: 30,
-      });
       triggerToast(
         target === "email"
           ? `Kode OTP dikirim ke ${destination}`
           : `Kode OTP dikirim ke +62 ${destination}`,
         "success"
       );
+
+      // Tutup snackbar lebih cepat (~1.15 detik), lalu naikkan bottom sheet setelah snackbar menghilang
+      otpOpenDelayRef.current = window.setTimeout(() => {
+        dismissToast();
+        otpOpenDelayRef.current = window.setTimeout(() => {
+          otpOpenDelayRef.current = null;
+          setOtpModal({
+            target,
+            destination,
+            resendCooldown: 30,
+          });
+        }, SNACKBAR_EXIT_MS);
+      }, 1150);
     },
-    [triggerToast]
+    [dismissToast, triggerToast]
   );
 
   const validateField = useCallback(
@@ -1738,4 +1755,4 @@ export default function EditAccountInfoPage() {
       `}</style>
     </main>
   );
-}
+      }
