@@ -245,6 +245,10 @@ export default function EditAccountInfoPage() {
     initialProfile.current.phone.trim()
   );
   const [otpModal, setOtpModal] = useState<OtpVerificationState | null>(null);
+  const [sendingOtpTarget, setSendingOtpTarget] = useState<OtpTarget | null>(
+    null
+  );
+  const isSendingOtpRef = useRef(false);
 
   const [toast, setToast] = useState<{
     id: number;
@@ -468,11 +472,16 @@ export default function EditAccountInfoPage() {
 
   const openOtpVerification = useCallback(
     (target: OtpTarget, destination: string) => {
+      // Cegah klik kedua selama snackbar tampil atau sheet sudah terbuka
+      if (isSendingOtpRef.current || otpModal) return;
+
       if (otpOpenDelayRef.current !== null) {
         window.clearTimeout(otpOpenDelayRef.current);
         otpOpenDelayRef.current = null;
       }
 
+      isSendingOtpRef.current = true;
+      setSendingOtpTarget(target);
       triggerHaptic(8);
       triggerToast(
         target === "email"
@@ -486,6 +495,8 @@ export default function EditAccountInfoPage() {
         dismissToast();
         otpOpenDelayRef.current = window.setTimeout(() => {
           otpOpenDelayRef.current = null;
+          isSendingOtpRef.current = false;
+          setSendingOtpTarget(null);
           setOtpModal({
             target,
             destination,
@@ -494,7 +505,7 @@ export default function EditAccountInfoPage() {
         }, SNACKBAR_EXIT_MS);
       }, 1150);
     },
-    [dismissToast, triggerToast]
+    [dismissToast, otpModal, triggerToast]
   );
 
   const validateField = useCallback(
@@ -1124,17 +1135,20 @@ export default function EditAccountInfoPage() {
                     className={`${getInputClass(
                       Boolean(errors.email),
                       showEmailOtpNotice
-                    )} ${showEmailOtpNotice ? "pr-[calc(76*var(--u))]" : ""}`}
+                    )} ${showEmailOtpNotice ? "pr-[calc(88*var(--u))]" : ""}`}
                   />
                   {showEmailOtpNotice && (
                     <button
                       type="button"
+                      disabled={sendingOtpTarget !== null || Boolean(otpModal)}
                       onClick={() =>
                         openOtpVerification("email", normalizedEmail)
                       }
-                      className="moku-smooth-swap absolute right-[calc(6*var(--u))] flex h-[calc(30*var(--u))] cursor-pointer items-center justify-center rounded-[calc(7*var(--u))] bg-[#FDF2F4] px-[calc(8*var(--u))] text-[calc(11*var(--u))] font-semibold text-[#740319] transition-colors duration-250 active:bg-[#F9DCE2]"
+                      className="moku-smooth-swap absolute right-[calc(6*var(--u))] flex h-[calc(30*var(--u))] cursor-pointer items-center justify-center rounded-[calc(7*var(--u))] bg-[#FDF2F4] px-[calc(8*var(--u))] text-[calc(11*var(--u))] font-semibold text-[#740319] transition-colors duration-250 active:bg-[#F9DCE2] disabled:pointer-events-none disabled:opacity-55"
                     >
-                      Verifikasi
+                      {sendingOtpTarget === "email"
+                        ? "Mengirim..."
+                        : "Verifikasi"}
                     </button>
                   )}
                 </div>
@@ -1242,17 +1256,22 @@ export default function EditAccountInfoPage() {
                       className={`${getInputClass(
                         Boolean(errors.phone),
                         needsPhoneOtp
-                      )} ${needsPhoneOtp ? "pr-[calc(76*var(--u))]" : ""}`}
+                      )} ${needsPhoneOtp ? "pr-[calc(88*var(--u))]" : ""}`}
                     />
                     {needsPhoneOtp && (
                       <button
                         type="button"
+                        disabled={
+                          sendingOtpTarget !== null || Boolean(otpModal)
+                        }
                         onClick={() =>
                           openOtpVerification("phone", normalizedPhone)
                         }
-                        className="moku-smooth-swap absolute right-[calc(6*var(--u))] flex h-[calc(30*var(--u))] cursor-pointer items-center justify-center rounded-[calc(7*var(--u))] bg-[#FDF2F4] px-[calc(8*var(--u))] text-[calc(11*var(--u))] font-semibold text-[#740319] transition-colors duration-250 active:bg-[#F9DCE2]"
+                        className="moku-smooth-swap absolute right-[calc(6*var(--u))] flex h-[calc(30*var(--u))] cursor-pointer items-center justify-center rounded-[calc(7*var(--u))] bg-[#FDF2F4] px-[calc(8*var(--u))] text-[calc(11*var(--u))] font-semibold text-[#740319] transition-colors duration-250 active:bg-[#F9DCE2] disabled:pointer-events-none disabled:opacity-55"
                       >
-                        Verifikasi
+                        {sendingOtpTarget === "phone"
+                          ? "Mengirim..."
+                          : "Verifikasi"}
                       </button>
                     )}
                   </div>
@@ -1755,4 +1774,4 @@ export default function EditAccountInfoPage() {
       `}</style>
     </main>
   );
-      }
+          }
