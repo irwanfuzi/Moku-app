@@ -7,6 +7,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from "react";
+import Lottie from "lottie-react";
 import {
   CircleNotch,
   EnvelopeSimple,
@@ -17,9 +18,10 @@ import {
 import MokuBottomSheet, {
   type MokuBottomSheetRef,
 } from "@/components/ui/MokuBottomSheet";
+import otpVerifiedAnim from "@/assets/animations/otp-verified.json";
 
 export type OtpTarget = "email" | "phone";
-type VerifyPhase = "input" | "verifying" | "collapsing" | "envelope" | "verified";
+type VerifyPhase = "input" | "verifying" | "collapsing" | "lottie";
 
 interface OtpVerificationSheetProps {
   isOpen: boolean;
@@ -40,14 +42,13 @@ interface OtpVerificationSheetProps {
 const OTP_LENGTH = 6;
 const AUTO_VERIFY_DELAY_MS = 260;
 const KEYBOARD_SETTLE_MS = 420;
-const COLLAPSE_STAGE_MS = 560;
-const ENVELOPE_STAGE_MS = 1250;
-const VERIFIED_HOLD_MS = 1750;
+const COLLAPSE_STAGE_MS = 520;
+const POST_LOTTIE_HOLD_MS = 650;
+const LOTTIE_FALLBACK_TIMEOUT_MS = 4000;
 const SHAKE_DURATION_MS = 460;
 
 // Offset horizontal tiap kotak (indeks 0..5) agar menyatu tepat ke titik tengah
 const COLLAPSE_OFFSETS = ["260%", "156%", "52%", "-52%", "-156%", "-260%"];
-// Jeda mikro dari luar ke dalam agar gerakan menyatu terasa organik
 const COLLAPSE_DELAYS_MS = [0, 35, 70, 70, 35, 0];
 
 function triggerLightHaptic(pattern: number | number[] = 4) {
@@ -74,16 +75,18 @@ export default function OtpVerificationSheet({
   const autoVerifyTimerRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
   const collapseTimerRef = useRef<number | null>(null);
-  const envelopeTimerRef = useRef<number | null>(null);
   const closeHoldTimerRef = useRef<number | null>(null);
+  const fallbackCloseTimerRef = useRef<number | null>(null);
   const shakeTimerRef = useRef<number | null>(null);
   const popTimerRef = useRef<number | null>(null);
+  const hasTriggeredCloseRef = useRef(false);
 
   const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const [activeIndex, setActiveIndex] = useState(0);
   const [poppedIndex, setPoppedIndex] = useState<number | null>(null);
   const [isShaking, setIsShaking] = useState(false);
   const [phase, setPhase] = useState<VerifyPhase>("input");
+  const [isLottieDone, setIsLottieDone] = useState(false);
 
   const focusBox = useCallback((idx: number) => {
     inputRefs.current[idx]?.focus({ preventScroll: true });
@@ -94,8 +97,8 @@ export default function OtpVerificationSheet({
       autoVerifyTimerRef,
       settleTimerRef,
       collapseTimerRef,
-      envelopeTimerRef,
       closeHoldTimerRef,
+      fallbackCloseTimerRef,
       shakeTimerRef,
       popTimerRef,
     ];
@@ -113,10 +116,12 @@ export default function OtpVerificationSheet({
       return;
     }
 
+    hasTriggeredCloseRef.current = false;
     setDigits(Array(OTP_LENGTH).fill(""));
     setActiveIndex(0);
     setPoppedIndex(null);
     setIsShaking(false);
+    setIsLottieDone(false);
     setPhase("input");
 
     const focusTimer = window.setTimeout(() => {
@@ -128,6 +133,26 @@ export default function OtpVerificationSheet({
       clearAllTimers();
     };
   }, [clearAllTimers, focusBox, isOpen, destination, target]);
+
+  const finishAndCloseSheet = useCallback(() => {
+    if (hasTriggeredCloseRef.current) return;
+    hasTriggeredCloseRef.current = true;
+
+    if (fallbackCloseTimerRef.current !== null) {
+      window.clearTimeout(fallbackCloseTimerRef.current);
+      fallbackCloseTimerRef.current = null;
+    }
+
+    setIsLottieDone(true);
+    triggerLightHaptic([8, 30, 12]);
+
+    closeHoldTimerRef.current = window.setTimeout(() => {
+      closeHoldTimerRef.current = null;
+      sheetRef.current?.closeSheet(() => {
+        onVerifySuccess();
+      });
+    }, POST_LOTTIE_HOLD_MS);
+  }, [onVerifySuccess]);
 
   const triggerBoxPop = useCallback((idx: number) => {
     if (popTimerRef.current !== null) {
@@ -180,30 +205,21 @@ export default function OtpVerificationSheet({
         settleTimerRef.current = null;
         setPhase("collapsing");
 
-        // Tahap 3: Ilustrasi amplop muncul perlahan di tengah
+        // Tahap 3: Putar animasi Lottie (.json) di tengah
         collapseTimerRef.current = window.setTimeout(() => {
           collapseTimerRef.current = null;
-          setPhase("envelope");
+          setPhase("lottie");
           triggerLightHaptic(6);
 
-          // Tahap 4: Crossfade pelan ke lingkaran hijau + centang
-          envelopeTimerRef.current = window.setTimeout(() => {
-            envelopeTimerRef.current = null;
-            setPhase("verified");
-            triggerLightHaptic([8, 30, 12]);
-
-            // Tahap 5: Tahan nyaman sebelum sheet turun
-            closeHoldTimerRef.current = window.setTimeout(() => {
-              closeHoldTimerRef.current = null;
-              sheetRef.current?.closeSheet(() => {
-                onVerifySuccess();
-              });
-            }, VERIFIED_HOLD_MS);
-          }, ENVELOPE_STAGE_MS);
+          // Pengaman jika callback onComplete Lottie tidak terpanggil
+          fallbackCloseTimerRef.current = window.setTimeout(() => {
+            fallbackCloseTimerRef.current = null;
+            finishAndCloseSheet();
+          }, LOTTIE_FALLBACK_TIMEOUT_MS);
         }, COLLAPSE_STAGE_MS);
       }, KEYBOARD_SETTLE_MS);
     },
-    [focusBox, onVerify, onVerifySuccess, phase, triggerErrorShake]
+    [finishAndCloseSheet, focusBox, onVerify, phase, triggerErrorShake]
   );
 
   const scheduleAutoVerifyIfComplete = useCallback(
@@ -353,7 +369,7 @@ export default function OtpVerificationSheet({
       willChange: "transform, opacity",
     };
 
-    if (phase === "collapsing" || phase === "envelope" || phase === "verified") {
+    if (phase === "collapsing" || phase === "lottie") {
       const delay = COLLAPSE_DELAYS_MS[idx];
       return {
         ...base,
@@ -365,7 +381,7 @@ export default function OtpVerificationSheet({
         boxShadow: "none",
         transform: `translate3d(${COLLAPSE_OFFSETS[idx]}, 0, 0) scale(0.32)`,
         opacity: 0,
-        transition: `transform 520ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, border-radius 360ms ease ${delay}ms, opacity 340ms ease-in ${delay + 180}ms, background-color 240ms ease, color 140ms ease`,
+        transition: `transform 480ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, border-radius 340ms ease ${delay}ms, opacity 320ms ease-in ${delay + 160}ms, background-color 240ms ease, color 140ms ease`,
       };
     }
 
@@ -428,8 +444,7 @@ export default function OtpVerificationSheet({
   const isComplete = digits.every((d) => d !== "");
   const isLocked = phase !== "input";
   const isCollapsing = phase === "collapsing";
-  const showCenterStage = phase === "envelope" || phase === "verified";
-  const isVerified = phase === "verified";
+  const showLottieStage = phase === "lottie";
   const showSixDigitBurst =
     isComplete && !error && (phase === "input" || phase === "verifying");
 
@@ -449,15 +464,15 @@ export default function OtpVerificationSheet({
       >
         {/* LAYER 1: Form Input OTP */}
         <div
-          aria-hidden={showCenterStage}
+          aria-hidden={showLottieStage}
           style={{
-            opacity: showCenterStage ? 0 : 1,
-            transition: "opacity 320ms ease-out",
+            opacity: showLottieStage ? 0 : 1,
+            transition: "opacity 300ms ease-out",
           }}
-          className={showCenterStage ? "pointer-events-none" : ""}
+          className={showLottieStage ? "pointer-events-none" : ""}
         >
           <div className="moku-otp-content-in">
-            {/* Header (Ikon Phosphor EnvelopeSimple / Phone) */}
+            {/* Header */}
             <div
               style={{ marginBottom: "calc(22 * var(--u))" }}
               className={`flex items-start gap-[calc(14*var(--u))] pt-[calc(4*var(--u))] transition-[opacity,transform] duration-400 ease-out ${
@@ -488,7 +503,7 @@ export default function OtpVerificationSheet({
 
               <div className="min-w-0 flex-1 text-left">
                 <h3
-                  id={!showCenterStage ? "moku-otp-sheet-title" : undefined}
+                  id={!showLottieStage ? "moku-otp-sheet-title" : undefined}
                   style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
                   className="font-display text-[calc(19*var(--u))] font-bold leading-tight tracking-[-0.015em] text-[#171717]"
                 >
@@ -686,205 +701,45 @@ export default function OtpVerificationSheet({
           </div>
         </div>
 
-        {/* LAYER 2: Center Stage — Bersih Tanpa Background Gelombang */}
+        {/* LAYER 2: Center Stage — Lottie JSON Animation */}
         <div
-          aria-hidden={!showCenterStage}
+          aria-hidden={!showLottieStage}
           style={{
-            opacity: showCenterStage ? 1 : 0,
-            transform: showCenterStage ? "scale(1)" : "scale(0.84)",
+            opacity: showLottieStage ? 1 : 0,
+            transform: showLottieStage ? "scale(1)" : "scale(0.88)",
             transition:
-              "opacity 560ms cubic-bezier(0.22, 1, 0.36, 1), transform 640ms cubic-bezier(0.22, 1, 0.36, 1)",
+              "opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
             willChange: "transform, opacity",
           }}
           className={`absolute inset-0 flex flex-col items-center justify-center text-center ${
-            showCenterStage ? "pointer-events-auto" : "pointer-events-none"
+            showLottieStage ? "pointer-events-auto" : "pointer-events-none"
           }`}
         >
-          {/* Container Aset Utama 136u */}
           <div
             style={{
-              width: "calc(136 * var(--u))",
-              height: "calc(136 * var(--u))",
-              marginBottom: "calc(20 * var(--u))",
+              width: "calc(168 * var(--u))",
+              height: "calc(168 * var(--u))",
+              marginBottom: "calc(12 * var(--u))",
             }}
-            className="relative z-10 flex items-center justify-center"
+            className="flex items-center justify-center"
           >
-            {/* Halo Luar Pink */}
-            <span
-              aria-hidden="true"
-              style={{
-                opacity: showCenterStage && !isVerified ? 1 : 0,
-                transform:
-                  showCenterStage && !isVerified ? "scale(1)" : "scale(0.85)",
-                transition:
-                  "opacity 650ms ease-out, transform 650ms cubic-bezier(0.22, 1, 0.36, 1)",
-              }}
-              className="absolute inset-0 rounded-full bg-[#FCECEF]/80"
-            />
-
-            {/* Halo Luar Hijau */}
-            <span
-              aria-hidden="true"
-              style={{
-                opacity: isVerified ? 1 : 0,
-                transform: isVerified ? "scale(1)" : "scale(0.75)",
-                transition:
-                  "opacity 700ms ease-out, transform 750ms cubic-bezier(0.22, 1, 0.36, 1)",
-              }}
-              className="absolute inset-0 rounded-full bg-[#22C55E]/14"
-            />
-
-            {/* Ripple Pulse Hijau */}
-            {isVerified && (
-              <span
-                aria-hidden="true"
-                className="moku-morph-ring absolute inset-[calc(12*var(--u))] rounded-full border-2 border-[#22C55E]/40"
+            {showLottieStage && (
+              <Lottie
+                animationData={otpVerifiedAnim}
+                loop={false}
+                autoplay
+                onComplete={finishAndCloseSheet}
+                style={{ width: "100%", height: "100%" }}
               />
             )}
-
-            {/* 3 Garis Burst Hijau di kanan atas */}
-            {isVerified && (
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 40 40"
-                style={{
-                  width: "calc(36 * var(--u))",
-                  height: "calc(36 * var(--u))",
-                  top: "calc(-2 * var(--u))",
-                  right: "calc(-2 * var(--u))",
-                }}
-                className="moku-verified-burst pointer-events-none absolute z-30"
-                fill="none"
-              >
-                <line
-                  x1="10"
-                  y1="16"
-                  x2="13"
-                  y2="4"
-                  stroke="#16A34A"
-                  strokeWidth="3.6"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1="18"
-                  y1="21"
-                  x2="29"
-                  y2="12"
-                  stroke="#22C55E"
-                  strokeWidth="3.6"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1="22"
-                  y1="29"
-                  x2="35"
-                  y2="27"
-                  stroke="#16A34A"
-                  strokeWidth="3.6"
-                  strokeLinecap="round"
-                />
-              </svg>
-            )}
-
-            {/* LAYER A: Ilustrasi Amplop / Telepon */}
-            <div
-              style={{
-                width: "calc(108 * var(--u))",
-                height: "calc(108 * var(--u))",
-                opacity: isVerified ? 0 : 1,
-                transform: isVerified
-                  ? "scale(0.68) rotate(-8deg)"
-                  : "scale(1) rotate(0deg)",
-                transition:
-                  "opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), transform 650ms cubic-bezier(0.22, 1, 0.36, 1)",
-                willChange: "transform, opacity",
-              }}
-              className={`absolute flex items-center justify-center rounded-[calc(28*var(--u))] border border-[#F5CBD3] bg-[#FFF5F7] shadow-[0_12px_26px_-10px_rgba(116,3,25,0.18)] ${
-                showCenterStage && !isVerified ? "moku-badge-float" : ""
-              }`}
-            >
-              {isEmail ? (
-                <svg
-                  viewBox="0 0 80 80"
-                  className="h-[calc(62*var(--u))] w-[calc(62*var(--u))]"
-                  fill="none"
-                >
-                  <rect
-                    x="10"
-                    y="19"
-                    width="60"
-                    height="42"
-                    rx="9"
-                    fill="#FFFFFF"
-                    stroke="#740319"
-                    strokeWidth="3.5"
-                  />
-                  <path
-                    d="M13 24 L40 44 L67 24"
-                    stroke="#740319"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <circle
-                    cx="40"
-                    cy="43"
-                    r="4.5"
-                    fill="#FCECEF"
-                    stroke="#740319"
-                    strokeWidth="2.5"
-                  />
-                </svg>
-              ) : (
-                <Phone
-                  weight="duotone"
-                  className="h-[calc(52*var(--u))] w-[calc(52*var(--u))] text-[#740319]"
-                />
-              )}
-            </div>
-
-            {/* LAYER B: Lingkaran Hijau Gradasi + Centang */}
-            <div
-              style={{
-                width: "calc(108 * var(--u))",
-                height: "calc(108 * var(--u))",
-                background:
-                  "linear-gradient(145deg, #22C55E 0%, #15803D 100%)",
-                boxShadow:
-                  "0 16px 34px -10px rgba(22, 163, 74, 0.45), inset 0 1.5px 2px rgba(255, 255, 255, 0.35)",
-                opacity: isVerified ? 1 : 0,
-                transform: isVerified ? "scale(1)" : "scale(0.62)",
-                transition:
-                  "opacity 560ms cubic-bezier(0.22, 1, 0.36, 1) 120ms, transform 780ms cubic-bezier(0.34, 1.56, 0.64, 1) 100ms",
-                willChange: "transform, opacity",
-              }}
-              className="absolute flex items-center justify-center rounded-full"
-            >
-              {isVerified && (
-                <svg
-                  viewBox="0 0 56 56"
-                  className="h-[calc(58*var(--u))] w-[calc(58*var(--u))]"
-                  fill="none"
-                >
-                  <path
-                    d="M14.5 29.2 C18 32.8 21.4 36.2 23.8 38.4 C29.6 32 35.8 24.4 42 17.8"
-                    stroke="#FFFFFF"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="moku-morph-check"
-                  />
-                </svg>
-              )}
-            </div>
           </div>
 
           <h3
-            id={showCenterStage ? "moku-otp-sheet-title" : undefined}
+            id={showLottieStage ? "moku-otp-sheet-title" : undefined}
             style={{ margin: 0, marginBottom: "calc(6 * var(--u))" }}
-            className="relative z-10 font-display text-[calc(21*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+            className="font-display text-[calc(21*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
           >
-            {isVerified
+            {isLottieDone
               ? isEmail
                 ? "Email Terverifikasi"
                 : "Nomor Terverifikasi"
@@ -893,12 +748,12 @@ export default function OtpVerificationSheet({
 
           <p
             style={{ margin: 0 }}
-            className="relative z-10 max-w-[85%] text-[calc(14*var(--u))] font-normal leading-[1.5] text-[#52525B]"
+            className="max-w-[85%] text-[calc(14*var(--u))] font-normal leading-[1.5] text-[#52525B]"
           >
             <span className="font-semibold text-[#171717]">
               {formattedDestination}
             </span>{" "}
-            {isVerified ? "berhasil divalidasi." : "sedang diperiksa..."}
+            {isLottieDone ? "berhasil divalidasi." : "sedang diperiksa..."}
           </p>
         </div>
       </div>
@@ -925,20 +780,6 @@ export default function OtpVerificationSheet({
         }
         .moku-burst-pop {
           animation: moku-burst-enter 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-        }
-        .moku-verified-burst {
-          animation: moku-burst-enter 520ms cubic-bezier(0.34, 1.56, 0.64, 1) 320ms both;
-        }
-        .moku-badge-float {
-          animation: moku-float-gentle 1600ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
-        }
-        .moku-morph-ring {
-          animation: moku-ring-pulse 1500ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
-        }
-        .moku-morph-check {
-          stroke-dasharray: 56;
-          stroke-dashoffset: 56;
-          animation: moku-draw-stroke 720ms cubic-bezier(0.22, 1, 0.36, 1) 280ms forwards;
         }
         @keyframes moku-spin {
           from {
@@ -1006,30 +847,7 @@ export default function OtpVerificationSheet({
             transform: scale(1) translate3d(0, 0, 0);
           }
         }
-        @keyframes moku-float-gentle {
-          0%, 100% {
-            transform: translate3d(0, 0, 0) scale(1);
-          }
-          50% {
-            transform: translate3d(0, -5px, 0) scale(1.03);
-          }
-        }
-        @keyframes moku-ring-pulse {
-          0% {
-            opacity: 0.85;
-            transform: scale(0.9);
-          }
-          100% {
-            opacity: 0;
-            transform: scale(1.48);
-          }
-        }
-        @keyframes moku-draw-stroke {
-          to {
-            stroke-dashoffset: 0;
-          }
-        }
       `}</style>
     </MokuBottomSheet>
   );
-            }
+                      }
