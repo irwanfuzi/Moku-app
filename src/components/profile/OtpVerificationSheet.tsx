@@ -39,19 +39,19 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
-// Timing terpisah untuk Email & Nomor agar presisi dengan durasi masing-masing file Lottie
-const EMAIL_CHECK_APPEAR_DELAY_MS = 750;
-const PHONE_CHECK_APPEAR_DELAY_MS = 320;
+// Timing terpisah untuk Email & Nomor agar centang + tulisan muncul sinkron
+const EMAIL_CHECK_APPEAR_DELAY_MS = 1350;
+const PHONE_CHECK_APPEAR_DELAY_MS = 650;
 
+// Jeda tahan setelah centang & tulisan terverifikasi muncul sebelum bottom sheet meluncur turun
 const EMAIL_POST_HOLD_MS = 2800;
-const PHONE_POST_HOLD_MS = 2800;
+const PHONE_POST_HOLD_MS = 3000;
 
-const LOTTIE_FALLBACK_TIMEOUT_MS = 5600;
-const EMAIL_PLAYBACK_SPEED = 0.88;
-const PHONE_PLAYBACK_SPEED = 0.75;
+const EMAIL_PLAYBACK_SPEED = 0.82;
+const PHONE_PLAYBACK_SPEED = 0.72;
 const SHAKE_DURATION_MS = 460;
 
-// Skala Lottie saat di tengah sheet (Nomor dibuat sedikit lebih konservatif agar centang tidak terpotong)
+// Skala Lottie saat di tengah sheet
 const EMAIL_STAGE_SCALE = 1.62;
 const PHONE_STAGE_SCALE = 1.45;
 
@@ -88,11 +88,14 @@ export default function OtpVerificationSheet({
   const collapseTimerRef = useRef<number | null>(null);
   const revealTextTimerRef = useRef<number | null>(null);
   const closeHoldTimerRef = useRef<number | null>(null);
-  const fallbackCloseTimerRef = useRef<number | null>(null);
   const shakeTimerRef = useRef<number | null>(null);
   const popTimerRef = useRef<number | null>(null);
+  const focusTimerRef = useRef<number | null>(null);
+  const idleFrameTimerRef = useRef<number | null>(null);
+
   const isVerifyingRef = useRef(false);
-  const hasTriggeredCloseRef = useRef(false);
+  const isCheckRevealedRef = useRef(false);
+  const hasScheduledCloseRef = useRef(false);
 
   const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const [activeIndex, setActiveIndex] = useState(0);
@@ -124,9 +127,10 @@ export default function OtpVerificationSheet({
       collapseTimerRef,
       revealTextTimerRef,
       closeHoldTimerRef,
-      fallbackCloseTimerRef,
       shakeTimerRef,
       popTimerRef,
+      focusTimerRef,
+      idleFrameTimerRef,
     ];
     timers.forEach((ref) => {
       if (ref.current !== null) {
@@ -136,15 +140,28 @@ export default function OtpVerificationSheet({
     });
   }, []);
 
+  const pauseAtIdleFrame = useCallback(() => {
+    try {
+      heroLottieRef.current?.stop();
+      heroLottieRef.current?.goToAndStop(idleFrame, true);
+    } catch {
+      // ignore if animation instance not ready yet
+    }
+  }, [idleFrame]);
+
   useEffect(() => {
+    clearAllTimers();
+
     if (!isOpen) {
-      clearAllTimers();
       isVerifyingRef.current = false;
+      isCheckRevealedRef.current = false;
+      hasScheduledCloseRef.current = false;
       return;
     }
 
     isVerifyingRef.current = false;
-    hasTriggeredCloseRef.current = false;
+    isCheckRevealedRef.current = false;
+    hasScheduledCloseRef.current = false;
     setDigits(Array(OTP_LENGTH).fill(""));
     setActiveIndex(0);
     setPoppedIndex(null);
@@ -152,28 +169,28 @@ export default function OtpVerificationSheet({
     setShowVerifiedText(false);
     setPhase("input");
 
-    // Pastikan Lottie berhenti rapi di frame diam saat sheet baru dibuka
-    window.requestAnimationFrame(() => {
-      heroLottieRef.current?.goToAndStop(idleFrame, true);
-    });
+    idleFrameTimerRef.current = window.setTimeout(() => {
+      idleFrameTimerRef.current = null;
+      pauseAtIdleFrame();
+    }, 60);
 
-    const focusTimer = window.setTimeout(() => {
+    focusTimerRef.current = window.setTimeout(() => {
+      focusTimerRef.current = null;
       focusBox(0);
     }, 460);
 
     return () => {
-      window.clearTimeout(focusTimer);
       clearAllTimers();
     };
-  }, [clearAllTimers, focusBox, idleFrame, isOpen, destination, target]);
+  }, [clearAllTimers, focusBox, isOpen, destination, target, pauseAtIdleFrame]);
 
   const scheduleCloseAfterVerified = useCallback(() => {
-    if (hasTriggeredCloseRef.current) return;
-    hasTriggeredCloseRef.current = true;
+    if (!isCheckRevealedRef.current || hasScheduledCloseRef.current) return;
+    hasScheduledCloseRef.current = true;
 
-    if (fallbackCloseTimerRef.current !== null) {
-      window.clearTimeout(fallbackCloseTimerRef.current);
-      fallbackCloseTimerRef.current = null;
+    if (closeHoldTimerRef.current !== null) {
+      window.clearTimeout(closeHoldTimerRef.current);
+      closeHoldTimerRef.current = null;
     }
 
     closeHoldTimerRef.current = window.setTimeout(() => {
@@ -185,25 +202,32 @@ export default function OtpVerificationSheet({
   }, [onVerifySuccess, postHoldMs]);
 
   const handleLottieComplete = useCallback(() => {
-    // Pastikan tulisan terverifikasi tetap tampil lalu tahan sesuai postHoldMs sebelum tutup
-    setShowVerifiedText(true);
-    scheduleCloseAfterVerified();
+    // Jika centang sudah muncul, pastikan penutupan terjadwal setelah jeda penuh
+    if (isCheckRevealedRef.current) {
+      scheduleCloseAfterVerified();
+    }
   }, [scheduleCloseAfterVerified]);
 
   // Putar animasi Lottie & tampilkan tulisan terverifikasi bersamaan saat centang muncul
   useEffect(() => {
     if (phase !== "lottie") return;
 
-    heroLottieRef.current?.setSpeed(playbackSpeed);
-    heroLottieRef.current?.play();
-
     if (revealTextTimerRef.current !== null) {
       window.clearTimeout(revealTextTimerRef.current);
       revealTextTimerRef.current = null;
     }
 
+    try {
+      heroLottieRef.current?.setSpeed(playbackSpeed);
+      heroLottieRef.current?.goToAndPlay(0, true);
+    } catch {
+      // ignore
+    }
+
     revealTextTimerRef.current = window.setTimeout(() => {
       revealTextTimerRef.current = null;
+      if (isCheckRevealedRef.current) return;
+      isCheckRevealedRef.current = true;
       // Tanpa getar/haptic saat status berhasil muncul
       setShowVerifiedText(true);
       scheduleCloseAfterVerified();
@@ -275,16 +299,10 @@ export default function OtpVerificationSheet({
         collapseTimerRef.current = window.setTimeout(() => {
           collapseTimerRef.current = null;
           setPhase("lottie");
-
-          fallbackCloseTimerRef.current = window.setTimeout(() => {
-            fallbackCloseTimerRef.current = null;
-            setShowVerifiedText(true);
-            scheduleCloseAfterVerified();
-          }, LOTTIE_FALLBACK_TIMEOUT_MS);
         }, COLLAPSE_STAGE_MS);
       }, KEYBOARD_SETTLE_MS);
     },
-    [focusBox, onVerify, phase, scheduleCloseAfterVerified, triggerErrorShake]
+    [focusBox, onVerify, phase, triggerErrorShake]
   );
 
   const scheduleAutoVerifyIfComplete = useCallback(
@@ -570,14 +588,13 @@ export default function OtpVerificationSheet({
                 className="relative z-20 flex items-center justify-center overflow-visible"
               >
                 <Lottie
-                  key={target}
                   lottieRef={heroLottieRef}
                   animationData={lottieAnimationData}
                   loop={false}
                   autoplay={false}
                   onDOMLoaded={() => {
                     if (phase === "input") {
-                      heroLottieRef.current?.goToAndStop(idleFrame, true);
+                      pauseAtIdleFrame();
                     }
                   }}
                   onComplete={handleLottieComplete}
