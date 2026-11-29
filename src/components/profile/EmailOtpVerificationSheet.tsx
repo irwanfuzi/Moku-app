@@ -34,7 +34,7 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
-// Disesuaikan agar tulisan muncul setelah amplop menutup & centang tampil (bisa digeser sesuai durasi file JSON)
+// Disesuaikan agar tulisan "Email Terverifikasi" muncul saat centang tampil (bisa digeser sesuai durasi file JSON)
 const EMAIL_CHECK_APPEAR_DELAY_MS = 1950;
 const EMAIL_POST_HOLD_MS = 2800;
 const EMAIL_PLAYBACK_SPEED = 0.85;
@@ -206,6 +206,7 @@ export default function EmailOtpVerificationSheet({
       revealTextTimerRef.current = null;
       if (isCheckRevealedRef.current) return;
       isCheckRevealedRef.current = true;
+      // Tanpa getar/haptic saat status berhasil muncul
       setShowVerifiedText(true);
       scheduleCloseAfterVerified();
     }, EMAIL_CHECK_APPEAR_DELAY_MS);
@@ -710,8 +711,13 @@ export default function EmailOtpVerificationSheet({
           </div>
         </div>
 
+        {/* LAYER 2: Teks "Memverifikasi..." dulu, lalu berganti "Email Terverifikasi" bersamaan centang */}
         <div
           aria-hidden={!showLottieStage}
+          style={{
+            opacity: showLottieStage ? 1 : 0,
+            transition: "opacity 360ms cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
           className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
         >
           <div
@@ -725,35 +731,82 @@ export default function EmailOtpVerificationSheet({
           />
 
           <div
-            style={{
-              minHeight: "calc(58 * var(--u))",
-              opacity: showLottieStage && showVerifiedText ? 1 : 0,
-              transform:
-                showLottieStage && showVerifiedText
-                  ? "translate3d(0, 0, 0)"
-                  : "translate3d(0, calc(10 * var(--u)), 0)",
-              transition:
-                "opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
-              willChange: "transform, opacity",
-            }}
-            className="relative z-10 flex w-full flex-col items-center"
+            style={{ minHeight: "calc(58 * var(--u))" }}
+            className="relative flex w-full items-start justify-center"
           >
-            <h3
-              id={showLottieStage ? "moku-email-otp-sheet-title" : undefined}
-              style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
-              className="font-display text-[calc(18.5*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+            {/* Status 1: Memverifikasi... */}
+            <div
+              aria-hidden={showVerifiedText}
+              style={{
+                opacity: showLottieStage && !showVerifiedText ? 1 : 0,
+                transform:
+                  showLottieStage && !showVerifiedText
+                    ? "translate3d(0, 0, 0)"
+                    : "translate3d(0, calc(-8 * var(--u)), 0)",
+                transition:
+                  "opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), transform 380ms cubic-bezier(0.22, 1, 0.36, 1)",
+                willChange: "transform, opacity",
+              }}
+              className="absolute inset-x-0 top-0 flex flex-col items-center"
             >
-              Email Terverifikasi
-            </h3>
-            <p
-              style={{ margin: 0 }}
-              className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
+              <h3
+                id={
+                  showLottieStage && !showVerifiedText
+                    ? "moku-email-otp-sheet-title"
+                    : undefined
+                }
+                style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
+                className="font-display text-[calc(18.5*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+              >
+                Memverifikasi...
+              </h3>
+              <p
+                style={{ margin: 0 }}
+                className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
+              >
+                <span className="font-semibold text-[#171717]">
+                  {destination}
+                </span>{" "}
+                sedang diperiksa...
+              </p>
+            </div>
+
+            {/* Status 2: Email Terverifikasi (muncul bersamaan tanda centang) */}
+            <div
+              aria-hidden={!showVerifiedText}
+              style={{
+                opacity: showLottieStage && showVerifiedText ? 1 : 0,
+                transform:
+                  showLottieStage && showVerifiedText
+                    ? "translate3d(0, 0, 0)"
+                    : "translate3d(0, calc(10 * var(--u)), 0)",
+                transition:
+                  "opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
+                willChange: "transform, opacity",
+              }}
+              className="absolute inset-x-0 top-0 flex flex-col items-center"
             >
-              <span className="font-semibold text-[#171717]">
-                {destination}
-              </span>{" "}
-              berhasil divalidasi.
-            </p>
+              <h3
+                id={
+                  showLottieStage && showVerifiedText
+                    ? "moku-email-otp-sheet-title"
+                    : undefined
+                }
+                style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
+                className="font-display text-[calc(18.5*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+              >
+                Email Terverifikasi
+              </h3>
+              <p
+                style={{ margin: 0 }}
+                className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
+              >
+                <span className="font-semibold text-[#171717]">
+                  {destination}
+                </span>{" "}
+                berhasil divalidasi.
+              </p>
+            </div>
           </div>
         </div>
       </div>
