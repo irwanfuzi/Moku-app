@@ -19,6 +19,7 @@ import EditVisitPage from "@/pages/EditVisitPage";
 import ProfilePage from "@/pages/ProfilePage";
 import AccountInfoPage from "@/pages/AccountInfoPage";
 import EditAccountInfoPage from "@/pages/EditAccountInfoPage";
+import ChangePasswordPage from "@/pages/ChangePasswordPage";
 import {
   bindAutoUpdateOnResume,
   enforceLatestBuildCache,
@@ -193,6 +194,18 @@ function EditAccountInfoRoute() {
   );
 }
 
+function ChangePasswordRoute() {
+  return (
+    <IonPage>
+      <IonContent fullscreen scrollEvents={true}>
+        <AppShell>
+          <ChangePasswordPage />
+        </AppShell>
+      </IonContent>
+    </IonPage>
+  );
+}
+
 export default function App() {
   const [isSheetLocked, setIsSheetLocked] = useState(false);
   const unlockTimerRef = useRef<number | null>(null);
@@ -294,6 +307,11 @@ export default function App() {
             exact
             path="/profile/account-info/edit"
             component={EditAccountInfoRoute}
+          />
+          <Route
+            exact
+            path="/profile/change-password"
+            component={ChangePasswordRoute}
           />
         </IonRouterOutlet>
       </IonReactRouter>
