@@ -34,11 +34,10 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
-// Dinaikkan agar tulisan "Email Terverifikasi" muncul pas centang kelihatan (bisa digeser sesuai durasi file JSON)
-const EMAIL_CHECK_APPEAR_DELAY_MS = 2450;
-// Jeda tahan setelah centang & tulisan terverifikasi muncul sebelum bottom sheet meluncur turun
-const EMAIL_POST_HOLD_MS = 3600;
-const EMAIL_PLAYBACK_SPEED = 0.78;
+// Disesuaikan agar tulisan "Email Terverifikasi" muncul setelah amplop menutup & centang hijau tampil
+const EMAIL_CHECK_APPEAR_DELAY_MS = 3400;
+const EMAIL_POST_HOLD_MS = 2800;
+const EMAIL_PLAYBACK_SPEED = 0.75;
 const EMAIL_STAGE_SCALE = 1.42;
 const EMAIL_IDLE_FRAME = 0;
 
@@ -82,6 +81,7 @@ export default function EmailOtpVerificationSheet({
   const hasStartedLottieRef = useRef(false);
   const isCheckRevealedRef = useRef(false);
   const hasScheduledCloseRef = useRef(false);
+  const sessionIdRef = useRef(0);
 
   const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const [activeIndex, setActiveIndex] = useState(0);
@@ -127,6 +127,7 @@ export default function EmailOtpVerificationSheet({
 
   useEffect(() => {
     clearAllTimers();
+    sessionIdRef.current += 1;
 
     if (!isOpen) {
       isVerifyingRef.current = false;
@@ -139,7 +140,7 @@ export default function EmailOtpVerificationSheet({
     isVerifyingRef.current = false;
     hasStartedLottieRef.current = false;
     isCheckRevealedRef.current = false;
-    hasScheduledCloseRef.current = false;
+    hasScheduledCloseRef.current = false
     setDigits(Array(OTP_LENGTH).fill(""));
     setActiveIndex(0);
     setPoppedIndex(null);
@@ -162,34 +163,40 @@ export default function EmailOtpVerificationSheet({
     };
   }, [clearAllTimers, destination, focusBox, isOpen, pauseAtIdleFrame]);
 
-  const scheduleCloseAfterVerified = useCallback(() => {
-    if (!isCheckRevealedRef.current || hasScheduledCloseRef.current) return;
-    hasScheduledCloseRef.current = true;
+  const scheduleCloseAfterVerified = useCallback(
+    (activeSession: number) => {
+      if (
+        sessionIdRef.current !== activeSession ||
+        !isCheckRevealedRef.current ||
+        hasScheduledCloseRef.current
+      ) {
+        return;
+      }
+      hasScheduledCloseRef.current = true;
 
-    if (closeHoldTimerRef.current !== null) {
-      window.clearTimeout(closeHoldTimerRef.current);
-      closeHoldTimerRef.current = null;
-    }
+      if (closeHoldTimerRef.current !== null) {
+        window.clearTimeout(closeHoldTimerRef.current);
+        closeHoldTimerRef.current = null;
+      }
 
-    closeHoldTimerRef.current = window.setTimeout(() => {
-      closeHoldTimerRef.current = null;
-      sheetRef.current?.closeSheet(() => {
-        onVerifySuccess();
-      });
-    }, EMAIL_POST_HOLD_MS);
-  }, [onVerifySuccess]);
-
-  const handleLottieComplete = useCallback(() => {
-    if (!isCheckRevealedRef.current) {
-      isCheckRevealedRef.current = true;
-      setShowVerifiedText(true);
-    }
-    scheduleCloseAfterVerified();
-  }, [scheduleCloseAfterVerified]);
+      closeHoldTimerRef.current = window.setTimeout(() => {
+        closeHoldTimerRef.current = null;
+        if (sessionIdRef.current !== activeSession) return;
+        sheetRef.current?.closeSheet(() => {
+          onVerifySuccess();
+        });
+      }, EMAIL_POST_HOLD_MS);
+    },
+    [onVerifySuccess]
+  );
 
   useEffect(() => {
     if (phase !== "lottie" || hasStartedLottieRef.current) return;
     hasStartedLottieRef.current = true;
+    const activeSession = sessionIdRef.current;
+
+    setShowVerifiedText(false);
+    isCheckRevealedRef.current = false;
 
     try {
       emailLottieRef.current?.setSpeed(EMAIL_PLAYBACK_SPEED);
@@ -205,11 +212,12 @@ export default function EmailOtpVerificationSheet({
 
     revealTextTimerRef.current = window.setTimeout(() => {
       revealTextTimerRef.current = null;
-      if (isCheckRevealedRef.current) return;
+      if (sessionIdRef.current !== activeSession || isCheckRevealedRef.current) {
+        return;
+      }
       isCheckRevealedRef.current = true;
-      // Tanpa getar/haptic saat status berhasil muncul
       setShowVerifiedText(true);
-      scheduleCloseAfterVerified();
+      scheduleCloseAfterVerified(activeSession);
     }, EMAIL_CHECK_APPEAR_DELAY_MS);
   }, [phase, scheduleCloseAfterVerified]);
 
@@ -264,16 +272,21 @@ export default function EmailOtpVerificationSheet({
         return;
       }
 
+      const activeSession = sessionIdRef.current;
       inputRefs.current.forEach((el) => el?.blur());
+      setShowVerifiedText(false);
+      isCheckRevealedRef.current = false;
       setPhase("verifying");
       triggerLightHaptic(6);
 
       settleTimerRef.current = window.setTimeout(() => {
         settleTimerRef.current = null;
+        if (sessionIdRef.current !== activeSession) return;
         setPhase("collapsing");
 
         collapseTimerRef.current = window.setTimeout(() => {
           collapseTimerRef.current = null;
+          if (sessionIdRef.current !== activeSession) return;
           setPhase("lottie");
         }, COLLAPSE_STAGE_MS);
       }, KEYBOARD_SETTLE_MS);
@@ -567,7 +580,6 @@ export default function EmailOtpVerificationSheet({
                       pauseAtIdleFrame();
                     }
                   }}
-                  onComplete={handleLottieComplete}
                   style={{
                     width: "100%",
                     height: "100%",
@@ -771,7 +783,7 @@ export default function EmailOtpVerificationSheet({
               </p>
             </div>
 
-            {/* Status 2: Email Terverifikasi (muncul bersamaan tanda centang) */}
+            {/* Status 2: Email Terverifikasi */}
             <div
               aria-hidden={!showVerifiedText}
               style={{
