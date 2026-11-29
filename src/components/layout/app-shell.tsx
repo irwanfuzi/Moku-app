@@ -144,7 +144,6 @@ const MOBILE_ROOT_TAB_PATHS = new Set([
   "/",
   "/dashboard",
   "/monitoring",
-  "/visits",
   "/visit-history",
   "/reports",
   "/profile",
