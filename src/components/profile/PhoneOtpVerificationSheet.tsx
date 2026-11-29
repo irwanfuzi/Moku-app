@@ -38,11 +38,13 @@ const COLLAPSE_STAGE_MS = 540;
 const PHONE_CHECK_APPEAR_DELAY_MS = 5100;
 // Rasio progres animasi Lottie tepat setelah 5 bintang merah penuh
 const PHONE_CHECK_PROGRESS_THRESHOLD = 0.80;
-// Jeda tahan setelah teks muncul (mencakup animasi centang hijau + jeda diam ~2.4 detik sebelum sheet turun)
+// Jeda tahan setelah teks muncul (mencakup animasi centang hijau + jeda diam sebelum sheet turun)
 const PHONE_POST_HOLD_MS = 3800;
 const PHONE_PLAYBACK_SPEED = 0.75;
-// Ukuran pas di tengah bottom sheet agar tidak kegedean atau menempel tepi atas
+// Skala saat ilustrasi HP tampil di tengah
 const PHONE_STAGE_SCALE = 1.82;
+// Skala saat berubah jadi centang hijau agar ukurannya seimbang dengan ilustrasi HP
+const PHONE_CHECK_SCALE = 2.15;
 // Frame diam saat ikon ponsel sudah terlihat utuh
 const PHONE_IDLE_FRAME = 20;
 
@@ -582,17 +584,21 @@ export default function PhoneOtpVerificationSheet({
   const showLottieStage = phase === "lottie";
   const isTransitioningOut = isCollapsing || showLottieStage;
 
+  const activeLottieScale = showVerifiedText
+    ? PHONE_CHECK_SCALE
+    : PHONE_STAGE_SCALE;
+
   const heroLottieStyle: CSSProperties = {
     width: "calc(192 * var(--u))",
     height: "calc(132 * var(--u))",
     marginTop: "calc(-8 * var(--u))",
     marginBottom: "calc(2 * var(--u))",
     transform: showLottieStage
-      ? `translate3d(0, calc(48 * var(--u)), 0) scale(${PHONE_STAGE_SCALE})`
+      ? `translate3d(0, calc(66 * var(--u)), 0) scale(${activeLottieScale})`
       : isCollapsing
       ? "translate3d(0, calc(-6 * var(--u)), 0) scale(1.06)"
       : "translate3d(0, 0, 0) scale(1)",
-    transition: "transform 640ms cubic-bezier(0.22, 1, 0.36, 1)",
+    transition: "transform 580ms cubic-bezier(0.22, 1, 0.36, 1)",
     willChange: "transform",
   };
 
@@ -813,9 +819,9 @@ export default function PhoneOtpVerificationSheet({
           <div
             style={{
               width: "calc(240 * var(--u))",
-              height: "calc(206 * var(--u))",
-              marginTop: "calc(0 * var(--u))",
-              marginBottom: "calc(16 * var(--u))",
+              height: "calc(216 * var(--u))",
+              marginTop: "calc(12 * var(--u))",
+              marginBottom: "calc(14 * var(--u))",
             }}
             aria-hidden="true"
           />
