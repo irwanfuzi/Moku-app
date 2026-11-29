@@ -8,13 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import Lottie, { type LottieRefCurrentProps } from "lottie-react";
-import {
-  CircleNotch,
-  EnvelopeSimple,
-  Phone,
-  WarningCircle,
-  X,
-} from "@phosphor-icons/react";
+import { CircleNotch, WarningCircle, X } from "@phosphor-icons/react";
 import MokuBottomSheet, {
   type MokuBottomSheetRef,
 } from "@/components/ui/MokuBottomSheet";
@@ -56,6 +50,152 @@ function triggerLightHaptic(pattern: number | number[] = 4) {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
     navigator.vibrate(pattern);
   }
+}
+
+/** Ilustrasi Amplop Oranye + Kartu ***** (Verifikasi Email) */
+function EmailOtpIllustration() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 180 116"
+      style={{
+        width: "calc(168 * var(--u))",
+        height: "calc(108 * var(--u))",
+      }}
+      fill="none"
+    >
+      <defs>
+        <linearGradient id="mokuEnvBack" x1="90" y1="36" x2="90" y2="104" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#F97316" />
+          <stop offset="100%" stopColor="#EA580C" />
+        </linearGradient>
+        <linearGradient id="mokuEnvFront" x1="90" y1="56" x2="90" y2="104" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FBBF24" />
+          <stop offset="100%" stopColor="#F59E0B" />
+        </linearGradient>
+        <linearGradient id="mokuEnvSide" x1="48" y1="54" x2="132" y2="102" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FB923C" />
+          <stop offset="100%" stopColor="#F59E0B" />
+        </linearGradient>
+      </defs>
+
+      {/* Soft Pink Blob */}
+      <path
+        d="M36 58 C28 34 50 18 82 22 C114 26 146 32 146 60 C146 86 122 104 86 102 C50 100 44 82 36 58 Z"
+        fill="#FCECEF"
+      />
+
+      {/* 3 Garis Burst Kuning di Kanan Atas */}
+      <line x1="138" y1="26" x2="138" y2="14" stroke="#F59E0B" strokeWidth="4.2" strokeLinecap="round" />
+      <line x1="146" y1="31" x2="155" y2="21" stroke="#FBBF24" strokeWidth="4.2" strokeLinecap="round" />
+      <line x1="150" y1="40" x2="162" y2="39" stroke="#F59E0B" strokeWidth="4.2" strokeLinecap="round" />
+
+      {/* Tutup Belakang Amplop */}
+      <path
+        d="M46 56 L90 28 L134 56 V96 C134 100.4 130.4 104 126 104 H54 C49.6 104 46 100.4 46 96 V56 Z"
+        fill="url(#mokuEnvBack)"
+      />
+
+      {/* Kartu Putih berisi ***** */}
+      <rect
+        x="56"
+        y="34"
+        width="68"
+        height="48"
+        rx="7"
+        fill="#FFFFFF"
+        stroke="#F3E8EA"
+        strokeWidth="1"
+      />
+      <text
+        x="90"
+        y="61"
+        textAnchor="middle"
+        fill="#740319"
+        fontSize="19"
+        fontWeight="800"
+        letterSpacing="2.5"
+        fontFamily="system-ui, -apple-system, sans-serif"
+      >
+        *****
+      </text>
+
+      {/* Lipatan Samping Amplop */}
+      <path d="M46 56 L90 83 L46 100 V56 Z" fill="url(#mokuEnvSide)" />
+      <path d="M134 56 L90 83 L134 100 V56 Z" fill="url(#mokuEnvSide)" />
+
+      {/* Lipatan Bawah Depan Amplop */}
+      <path
+        d="M46 98 L85 73 C88 71 92 71 95 73 L134 98 C133 101.6 129.8 104 126 104 H54 C50.2 104 47 101.6 46 98 Z"
+        fill="url(#mokuEnvFront)"
+      />
+    </svg>
+  );
+}
+
+/** Ilustrasi Ponsel Marun + Bubble ***** (Verifikasi Nomor Telepon) */
+function PhoneOtpIllustration() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 180 116"
+      style={{
+        width: "calc(168 * var(--u))",
+        height: "calc(108 * var(--u))",
+      }}
+      fill="none"
+    >
+      {/* Soft Pink Blob */}
+      <path
+        d="M34 62 C26 36 52 20 86 24 C120 28 148 38 146 66 C144 92 120 106 84 104 C48 102 42 88 34 62 Z"
+        fill="#FCECEF"
+      />
+
+      {/* 3 Garis Burst Kuning di Kanan Atas */}
+      <line x1="132" y1="24" x2="132" y2="12" stroke="#F59E0B" strokeWidth="4.2" strokeLinecap="round" />
+      <line x1="140" y1="29" x2="149" y2="19" stroke="#FBBF24" strokeWidth="4.2" strokeLinecap="round" />
+      <line x1="144" y1="38" x2="156" y2="37" stroke="#F59E0B" strokeWidth="4.2" strokeLinecap="round" />
+
+      {/* Body Ponsel Marun */}
+      <path
+        d="M60 104 V28 C60 22.5 64.5 18 70 18 H106 C111.5 18 116 22.5 116 28 V104"
+        fill="#FFF5F7"
+        stroke="#740319"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+      />
+      {/* Notch Atas Ponsel */}
+      <rect x="76" y="18" width="24" height="7" rx="3.5" fill="#740319" />
+
+      {/* Ikon Gagang Telepon di Dalam Layar */}
+      <path
+        d="M80.5 76.5 C79.5 78 79.5 80 80.7 81.8 C82.5 84.7 85.4 87.6 88.3 89.4 C90.1 90.6 92.1 90.6 93.6 89.6 L95.4 88.2 C96.2 87.5 96.2 86.2 95.4 85.4 L93 83.2 C92.3 82.6 91.3 82.6 90.6 83.2 L89.5 84.1 C87.8 83.2 86.2 81.6 85.3 79.9 L86.2 78.8 C86.8 78.1 86.8 77.1 86.2 76.4 L84 74 C83.2 73.2 81.9 73.2 81.2 74 L80.5 76.5 Z"
+        fill="#740319"
+      />
+
+      {/* Speech Bubble Putih berisi ***** */}
+      <g>
+        <path
+          d="M84 42 C84 38.7 86.7 36 90 36 H134 C137.3 36 140 38.7 140 42 V62 C140 65.3 137.3 68 134 68 H101 L93 75 V68 H90 C86.7 68 84 65.3 84 62 V42 Z"
+          fill="#FFFFFF"
+          stroke="#F3E5E8"
+          strokeWidth="1.2"
+        />
+        <text
+          x="112"
+          y="58"
+          textAnchor="middle"
+          fill="#740319"
+          fontSize="18"
+          fontWeight="800"
+          letterSpacing="2.2"
+          fontFamily="system-ui, -apple-system, sans-serif"
+        >
+          *****
+        </text>
+      </g>
+    </svg>
+  );
 }
 
 export default function OtpVerificationSheet({
@@ -369,8 +509,8 @@ export default function OtpVerificationSheet({
     hasValue: boolean
   ): CSSProperties => {
     const base: CSSProperties = {
-      height: "calc(54 * var(--u))",
-      fontSize: "clamp(24px, calc(28 * var(--u)), 30px)",
+      height: "calc(52 * var(--u))",
+      fontSize: "clamp(22px, calc(26 * var(--u)), 28px)",
       borderStyle: "solid",
       borderRadius: "calc(12 * var(--u))",
       outline: "none",
@@ -420,11 +560,11 @@ export default function OtpVerificationSheet({
     if (isFocused) {
       return {
         ...base,
-        borderWidth: "2px",
+        borderWidth: "1.8px",
         borderColor: "#740319",
         backgroundColor: "#FFFFFF",
         color: "#171717",
-        boxShadow: "0 0 0 3px rgba(116, 3, 25, 0.10)",
+        boxShadow: "0 0 0 3px rgba(116, 3, 25, 0.08)",
       };
     }
 
@@ -432,8 +572,8 @@ export default function OtpVerificationSheet({
       return {
         ...base,
         borderWidth: "1.5px",
-        borderColor: "rgba(116, 3, 25, 0.42)",
-        backgroundColor: "#FDF8F9",
+        borderColor: "#D4D4DC",
+        backgroundColor: "#FFFFFF",
         color: "#171717",
         boxShadow: "none",
       };
@@ -455,8 +595,6 @@ export default function OtpVerificationSheet({
   const isLocked = phase !== "input";
   const isCollapsing = phase === "collapsing";
   const showLottieStage = phase === "lottie";
-  const showSixDigitBurst =
-    isComplete && !error && (phase === "input" || phase === "verifying");
 
   return (
     <MokuBottomSheet
@@ -466,13 +604,13 @@ export default function OtpVerificationSheet({
       ariaLabelledBy="moku-otp-sheet-title"
       backButtonPriority={9999}
       zIndexClassName="z-[9998]"
-      bottomPaddingUnits={18}
+      bottomPaddingUnits={20}
     >
       <div
-        style={{ minHeight: "calc(272 * var(--u))" }}
+        style={{ minHeight: "calc(368 * var(--u))" }}
         className="relative flex flex-col justify-center"
       >
-        {/* LAYER 1: Form Input OTP */}
+        {/* LAYER 1: Form Input OTP (Centered Layout) */}
         <div
           aria-hidden={showLottieStage}
           style={{
@@ -481,119 +619,65 @@ export default function OtpVerificationSheet({
           }}
           className={showLottieStage ? "pointer-events-none" : ""}
         >
-          <div className="moku-otp-content-in">
-            {/* Header + Tombol Silang Batal (jarak lega dari drag handle) */}
+          <div className="moku-otp-content-in relative">
+            {/* Tombol Silang (X) di Pojok Kanan Atas */}
+            <button
+              type="button"
+              onClick={handleCancelClose}
+              disabled={isLocked}
+              aria-label="Batal verifikasi"
+              style={{
+                top: "calc(0 * var(--u))",
+                right: "calc(0 * var(--u))",
+              }}
+              className={`absolute z-20 flex h-[calc(34*var(--u))] w-[calc(34*var(--u))] cursor-pointer items-center justify-center rounded-full bg-[#F2F2F5] text-[#27272A] transition-[transform,background-color,opacity] duration-250 active:scale-90 active:bg-[#E4E4EA] disabled:pointer-events-none ${
+                isCollapsing ? "opacity-0" : "opacity-100"
+              }`}
+            >
+              <X
+                weight="bold"
+                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))]"
+              />
+            </button>
+
+            {/* Ilustrasi + Judul + Deskripsi (Rata Tengah) */}
             <div
               style={{
-                paddingTop: "calc(10 * var(--u))",
+                paddingTop: "calc(6 * var(--u))",
                 marginBottom: "calc(22 * var(--u))",
               }}
-              className={`flex items-start gap-[calc(12*var(--u))] transition-[opacity,transform] duration-500 ease-out ${
+              className={`flex flex-col items-center text-center transition-[opacity,transform] duration-500 ease-out ${
                 isCollapsing
                   ? "-translate-y-[calc(8*var(--u))] opacity-0"
                   : "translate-y-0 opacity-100"
               }`}
             >
-              <div
-                style={{
-                  width: "calc(48 * var(--u))",
-                  height: "calc(48 * var(--u))",
-                }}
-                className="flex shrink-0 items-center justify-center rounded-[calc(12*var(--u))] bg-[#FCECEF] text-[#740319]"
-              >
-                {isEmail ? (
-                  <EnvelopeSimple
-                    weight="regular"
-                    className="h-[calc(24*var(--u))] w-[calc(24*var(--u))]"
-                  />
-                ) : (
-                  <Phone
-                    weight="regular"
-                    className="h-[calc(24*var(--u))] w-[calc(24*var(--u))]"
-                  />
-                )}
+              <div style={{ marginBottom: "calc(10 * var(--u))" }}>
+                {isEmail ? <EmailOtpIllustration /> : <PhoneOtpIllustration />}
               </div>
 
-              <div className="min-w-0 flex-1 text-left">
-                <h3
-                  id={!showLottieStage ? "moku-otp-sheet-title" : undefined}
-                  style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
-                  className="font-display text-[calc(19*var(--u))] font-bold leading-tight tracking-[-0.015em] text-[#171717]"
-                >
-                  {isEmail ? "Verifikasi Email" : "Verifikasi Nomor Telepon"}
-                </h3>
-                <p
-                  style={{ margin: 0 }}
-                  className="text-[calc(13.5*var(--u))] font-normal leading-[1.45] text-[#4B4B55]"
-                >
-                  Masukkan 6 digit kode OTP yang telah dikirim ke{" "}
-                  {isEmail ? "email" : "nomor"}{" "}
-                  <span className="font-semibold text-[#171717]">
-                    {formattedDestination}.
-                  </span>
-                </p>
-              </div>
-
-              {/* Tombol Silang (X) untuk Batal */}
-              <button
-                type="button"
-                onClick={handleCancelClose}
-                disabled={isLocked}
-                aria-label="Batal verifikasi"
-                className="flex h-[calc(32*var(--u))] w-[calc(32*var(--u))] shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#F4F4F6] text-[#52525B] transition-[transform,background-color,opacity] duration-200 active:scale-90 active:bg-[#E4E4EA] disabled:pointer-events-none disabled:opacity-40"
+              <h3
+                id={!showLottieStage ? "moku-otp-sheet-title" : undefined}
+                style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
+                className="font-display text-[calc(22*var(--u))] font-bold leading-tight tracking-[-0.02em] text-[#171717]"
               >
-                <X
-                  weight="bold"
-                  className="h-[calc(15*var(--u))] w-[calc(15*var(--u))]"
-                />
-              </button>
+                {isEmail ? "Verifikasi Email" : "Verifikasi Nomor Telepon"}
+              </h3>
+
+              <p
+                style={{ margin: 0 }}
+                className="max-w-[90%] text-[calc(14*var(--u))] font-normal leading-[1.45] text-[#27272A]"
+              >
+                Masukkan kode OTP 6 digit yang telah dikirim ke{" "}
+                {isEmail ? "email" : "nomor"}{" "}
+                <span className="font-bold text-[#171717]">
+                  {formattedDestination}.
+                </span>
+              </p>
             </div>
 
-            {/* 6 Kotak Input OTP + 3 Garis Burst Marun di kanan atas kotak ke-6 */}
-            <div className="relative px-[calc(6*var(--u))]">
-              {showSixDigitBurst && (
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 36 36"
-                  style={{
-                    width: "calc(28 * var(--u))",
-                    height: "calc(28 * var(--u))",
-                    top: "calc(-16 * var(--u))",
-                    right: "calc(-4 * var(--u))",
-                  }}
-                  className="moku-burst-pop pointer-events-none absolute z-20"
-                  fill="none"
-                >
-                  <line
-                    x1="8"
-                    y1="15"
-                    x2="11"
-                    y2="4"
-                    stroke="#740319"
-                    strokeWidth="3.2"
-                    strokeLinecap="round"
-                  />
-                  <line
-                    x1="15"
-                    y1="19"
-                    x2="25"
-                    y2="11"
-                    stroke="#740319"
-                    strokeWidth="3.2"
-                    strokeLinecap="round"
-                  />
-                  <line
-                    x1="19"
-                    y1="26"
-                    x2="31"
-                    y2="24"
-                    stroke="#740319"
-                    strokeWidth="3.2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              )}
-
+            {/* 6 Kotak Input OTP */}
+            <div className="px-[calc(4*var(--u))]">
               <div
                 className={`grid grid-cols-6 gap-[calc(8*var(--u))] ${
                   isShaking ? "moku-otp-shake" : ""
@@ -646,7 +730,7 @@ export default function OtpVerificationSheet({
               </p>
             )}
 
-            {/* Bagian Bawah Form */}
+            {/* Bagian Bawah Form: Kirim Ulang di ATAS tombol Verifikasi */}
             <div
               className={`transition-[opacity,transform] duration-500 ease-out ${
                 isCollapsing
@@ -654,12 +738,35 @@ export default function OtpVerificationSheet({
                   : "translate-y-0 opacity-100"
               }`}
             >
+              <div
+                style={{
+                  marginTop: "calc(18 * var(--u))",
+                  marginBottom: "calc(18 * var(--u))",
+                }}
+                className="text-center text-[calc(13.5*var(--u))] text-[#27272A]"
+              >
+                <span>Belum menerima kode? </span>
+                {resendCooldown > 0 ? (
+                  <span className="font-semibold text-[#740319]">
+                    Kirim Ulang ({resendCooldown} detik)
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isLocked}
+                    onClick={onResend}
+                    className="cursor-pointer font-semibold text-[#740319] active:opacity-75 disabled:opacity-50"
+                  >
+                    Kirim Ulang
+                  </button>
+                )}
+              </div>
+
               <button
                 type="button"
                 onClick={() => executeVerify(digits.join(""))}
                 disabled={isLocked || !isComplete}
-                style={{ marginTop: "calc(22 * var(--u))" }}
-                className={`flex min-h-[calc(48*var(--u))] w-full cursor-pointer items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(18*var(--u))] py-[calc(12*var(--u))] font-display text-[calc(15*var(--u))] font-semibold text-white transition-[transform,background-color,opacity] duration-300 ease-out active:scale-[0.985] disabled:pointer-events-none disabled:cursor-not-allowed ${
+                className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(14*var(--u))] px-[calc(18*var(--u))] py-[calc(13*var(--u))] font-display text-[calc(15.5*var(--u))] font-semibold text-white transition-[transform,background-color,opacity] duration-300 ease-out active:scale-[0.985] disabled:pointer-events-none disabled:cursor-not-allowed ${
                   phase === "verifying"
                     ? "bg-[#5B0213]"
                     : isComplete
@@ -679,38 +786,11 @@ export default function OtpVerificationSheet({
                   <span>Verifikasi</span>
                 )}
               </button>
-
-              <div
-                style={{
-                  marginTop: "calc(16 * var(--u))",
-                  marginBottom: "calc(6 * var(--u))",
-                }}
-                className="text-center text-[calc(13*var(--u))] text-[#3F3F46]"
-              >
-                <span>Belum menerima kode? </span>
-                {resendCooldown > 0 ? (
-                  <>
-                    <span>Kirim ulang dalam </span>
-                    <span className="font-semibold text-[#740319] underline underline-offset-2">
-                      {resendCooldown} detik
-                    </span>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={isLocked}
-                    onClick={onResend}
-                    className="cursor-pointer font-semibold text-[#740319] underline underline-offset-2 active:opacity-75 disabled:opacity-50"
-                  >
-                    Kirim ulang
-                  </button>
-                )}
-              </div>
             </div>
           </div>
         </div>
 
-        {/* LAYER 2: Center Stage — Lottie Proporsional & Jarak Lega dari Drag Handle */}
+        {/* LAYER 2: Center Stage — Lottie Animasi Sukses */}
         <div
           aria-hidden={!showLottieStage}
           style={{
@@ -793,9 +873,6 @@ export default function OtpVerificationSheet({
         .moku-otp-fade-in {
           animation: moku-otp-fade 300ms ease-out both;
         }
-        .moku-burst-pop {
-          animation: moku-burst-enter 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-        }
         @keyframes moku-spin {
           from {
             transform: rotate(0deg);
@@ -852,17 +929,7 @@ export default function OtpVerificationSheet({
             transform: translate3d(0, 0, 0);
           }
         }
-        @keyframes moku-burst-enter {
-          0% {
-            opacity: 0;
-            transform: scale(0.35) translate3d(-4px, 4px, 0);
-          }
-          100% {
-            opacity: 1;
-            transform: scale(1) translate3d(0, 0, 0);
-          }
-        }
       `}</style>
     </MokuBottomSheet>
   );
-    }
+}
