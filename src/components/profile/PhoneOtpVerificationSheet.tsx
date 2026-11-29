@@ -14,14 +14,13 @@ import MokuBottomSheet, {
 } from "@/components/ui/MokuBottomSheet";
 import otpNomorAnim from "@/assets/animations/otp-nomor.json";
 
-type VerifyPhase = "input" | "verifying" | "collapsing" | "lottie";
-
 interface PhoneOtpVerificationSheetProps {
   isOpen: boolean;
-  phoneNumber: string;
+  destination: string;
   resendCooldown: number;
   error?: string;
   onClose: () => void;
+  onChangeDestination?: () => void;
   /** Kembalikan true jika kode valid, false jika tidak valid */
   onVerify: (code: string) => boolean;
   /** Dipanggil setelah bottom sheet selesai meluncur turun saat verifikasi berhasil */
@@ -35,15 +34,17 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
-// Pengaturan khusus OTP Nomor Telepon (silakan adjust angkanya sesuai feel animasi nomor)
-const PHONE_IDLE_FRAME = 20;
-const PHONE_PLAYBACK_SPEED = 0.72;
-const PHONE_STAGE_SCALE = 1.42;
+// Khusus animasi otp-nomor.json: sesuaikan angka ini bila teks terverifikasi ingin lebih cepat/lambat dari centang
 const PHONE_CHECK_APPEAR_DELAY_MS = 650;
 const PHONE_POST_HOLD_MS = 3000;
+const PHONE_PLAYBACK_SPEED = 0.72;
+const PHONE_STAGE_SCALE = 1.42;
+// Frame diam saat ikon ponsel sudah terlihat utuh (bisa digeser ke 15, 25, 30 jika perlu)
+const PHONE_IDLE_FRAME = 20;
+
 const SHAKE_DURATION_MS = 460;
 
-// Offset horizontal tiap kotak (indeks 0..5) agar tersedot mengarah tepat ke tengah ilustrasi
+// Offset horizontal tiap kotak (indeks 0..5) agar tersedot mengarah tepat ke tengah ilustrasi nomor
 const SUCTION_X_OFFSETS = ["210%", "126%", "42%", "-42%", "-126%", "-210%"];
 const SUCTION_DELAYS_MS = [50, 25, 0, 0, 25, 50];
 
@@ -55,7 +56,7 @@ function triggerLightHaptic(pattern: number | number[] = 4) {
 
 export default function PhoneOtpVerificationSheet({
   isOpen,
-  phoneNumber,
+  destination,
   resendCooldown,
   error,
   onClose,
@@ -65,7 +66,7 @@ export default function PhoneOtpVerificationSheet({
   onClearError,
 }: PhoneOtpVerificationSheetProps) {
   const sheetRef = useRef<MokuBottomSheetRef>(null);
-  const heroLottieRef = useRef<LottieRefCurrentProps>(null);
+  const phoneLottieRef = useRef<LottieRefCurrentProps>(null);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const autoVerifyTimerRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
@@ -86,7 +87,7 @@ export default function PhoneOtpVerificationSheet({
   const [activeIndex, setActiveIndex] = useState(0);
   const [poppedIndex, setPoppedIndex] = useState<number | null>(null);
   const [isShaking, setIsShaking] = useState(false);
-  const [phase, setPhase] = useState<VerifyPhase>("input");
+  const [phase, setPhase] = useState<"input" | "verifying" | "collapsing" | "lottie">("input");
   const [showVerifiedText, setShowVerifiedText] = useState(false);
 
   const focusBox = useCallback((idx: number) => {
@@ -115,10 +116,10 @@ export default function PhoneOtpVerificationSheet({
 
   const pauseAtIdleFrame = useCallback(() => {
     try {
-      heroLottieRef.current?.stop();
-      heroLottieRef.current?.goToAndStop(PHONE_IDLE_FRAME, true);
+      phoneLottieRef.current?.stop();
+      phoneLottieRef.current?.goToAndStop(PHONE_IDLE_FRAME, true);
     } catch {
-      // ignore
+      // ignore if animation instance not ready yet
     }
   }, []);
 
@@ -157,7 +158,7 @@ export default function PhoneOtpVerificationSheet({
     return () => {
       clearAllTimers();
     };
-  }, [clearAllTimers, focusBox, isOpen, phoneNumber, pauseAtIdleFrame]);
+  }, [clearAllTimers, destination, focusBox, isOpen, pauseAtIdleFrame]);
 
   const scheduleCloseAfterVerified = useCallback(() => {
     if (!isCheckRevealedRef.current || hasScheduledCloseRef.current) return;
@@ -189,8 +190,8 @@ export default function PhoneOtpVerificationSheet({
     hasStartedLottieRef.current = true;
 
     try {
-      heroLottieRef.current?.setSpeed(PHONE_PLAYBACK_SPEED);
-      heroLottieRef.current?.goToAndPlay(0, true);
+      phoneLottieRef.current?.setSpeed(PHONE_PLAYBACK_SPEED);
+      phoneLottieRef.current?.goToAndPlay(0, true);
     } catch {
       // ignore
     }
@@ -204,6 +205,7 @@ export default function PhoneOtpVerificationSheet({
       revealTextTimerRef.current = null;
       if (isCheckRevealedRef.current) return;
       isCheckRevealedRef.current = true;
+      // Tanpa getar/haptic saat status berhasil muncul
       setShowVerifiedText(true);
       scheduleCloseAfterVerified();
     }, PHONE_CHECK_APPEAR_DELAY_MS);
@@ -484,7 +486,7 @@ export default function PhoneOtpVerificationSheet({
     };
   };
 
-  const formattedDestination = `+62 ${phoneNumber}`;
+  const formattedDestination = `+62 ${destination}`;
   const isComplete = digits.every((d) => d !== "");
   const isLocked = phase !== "input";
   const isCollapsing = phase === "collapsing";
@@ -519,7 +521,6 @@ export default function PhoneOtpVerificationSheet({
         style={{ minHeight: "calc(340 * var(--u))" }}
         className="relative flex flex-col justify-center"
       >
-        {/* LAYER 1: Form Input OTP Nomor */}
         <div
           aria-hidden={showLottieStage}
           className={showLottieStage ? "pointer-events-none" : ""}
@@ -556,7 +557,7 @@ export default function PhoneOtpVerificationSheet({
                 className="relative z-20 flex items-center justify-center overflow-visible"
               >
                 <Lottie
-                  lottieRef={heroLottieRef}
+                  lottieRef={phoneLottieRef}
                   animationData={otpNomorAnim}
                   loop={false}
                   autoplay={false}
@@ -710,7 +711,6 @@ export default function PhoneOtpVerificationSheet({
           </div>
         </div>
 
-        {/* LAYER 2: Tulisan Nomor Terverifikasi */}
         <div
           aria-hidden={!showLottieStage}
           className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
