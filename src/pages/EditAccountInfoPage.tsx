@@ -248,7 +248,10 @@ export default function EditAccountInfoPage() {
   const [sendingOtpTarget, setSendingOtpTarget] = useState<OtpTarget | null>(
     null
   );
+  const [isEmailFlowLocked, setIsEmailFlowLocked] = useState(false);
+
   const isSendingOtpRef = useRef(false);
+  const isEmailFlowLockedRef = useRef(false);
 
   const [toast, setToast] = useState<{
     id: number;
@@ -278,6 +281,7 @@ export default function EditAccountInfoPage() {
   const toastAutoRef = useRef<number | null>(null);
   const toastExitRef = useRef<number | null>(null);
   const otpOpenDelayRef = useRef<number | null>(null);
+  const emailUnlockTimerRef = useRef<number | null>(null);
   const usernameCheckRef = useRef<number | null>(null);
   const emailTypingRef = useRef<number | null>(null);
   const emailOtpNoticeRef = useRef<number | null>(null);
@@ -342,6 +346,15 @@ export default function EditAccountInfoPage() {
     }, 1000);
     return () => window.clearTimeout(timer);
   }, [otpModal]);
+
+  const releaseEmailFlowLock = useCallback(() => {
+    if (emailUnlockTimerRef.current !== null) {
+      window.clearTimeout(emailUnlockTimerRef.current);
+      emailUnlockTimerRef.current = null;
+    }
+    isEmailFlowLockedRef.current = false;
+    setIsEmailFlowLocked(false);
+  }, []);
 
   const dismissToast = useCallback(() => {
     if (toastAutoRef.current !== null) {
@@ -452,6 +465,9 @@ export default function EditAccountInfoPage() {
       if (otpOpenDelayRef.current !== null) {
         window.clearTimeout(otpOpenDelayRef.current);
       }
+      if (emailUnlockTimerRef.current !== null) {
+        window.clearTimeout(emailUnlockTimerRef.current);
+      }
       if (usernameCheckRef.current !== null) {
         window.clearTimeout(usernameCheckRef.current);
       }
@@ -473,10 +489,20 @@ export default function EditAccountInfoPage() {
   const openOtpVerification = useCallback(
     (target: OtpTarget, destination: string) => {
       if (isSendingOtpRef.current || otpModal) return;
+      if (target === "email" && isEmailFlowLockedRef.current) return;
 
       if (otpOpenDelayRef.current !== null) {
         window.clearTimeout(otpOpenDelayRef.current);
         otpOpenDelayRef.current = null;
+      }
+
+      if (target === "email") {
+        if (emailUnlockTimerRef.current !== null) {
+          window.clearTimeout(emailUnlockTimerRef.current);
+          emailUnlockTimerRef.current = null;
+        }
+        isEmailFlowLockedRef.current = true;
+        setIsEmailFlowLocked(true);
       }
 
       isSendingOtpRef.current = true;
@@ -1138,7 +1164,11 @@ export default function EditAccountInfoPage() {
                   {showEmailOtpNotice && (
                     <button
                       type="button"
-                      disabled={sendingOtpTarget !== null || Boolean(otpModal)}
+                      disabled={
+                        sendingOtpTarget !== null ||
+                        Boolean(otpModal) ||
+                        isEmailFlowLocked
+                      }
                       onClick={() =>
                         openOtpVerification("email", normalizedEmail)
                       }
@@ -1580,11 +1610,13 @@ export default function EditAccountInfoPage() {
           isSendingOtpRef.current = false;
           setSendingOtpTarget(null);
           setOtpModal(null);
+          releaseEmailFlowLock();
         }}
         onChangeDestination={() => {
           isSendingOtpRef.current = false;
           setSendingOtpTarget(null);
           setOtpModal(null);
+          releaseEmailFlowLock();
           window.setTimeout(() => {
             document.getElementById("edit-email")?.focus();
           }, 120);
@@ -1630,11 +1662,22 @@ export default function EditAccountInfoPage() {
           setShowEmailOtpNotice(false);
           clearFieldError("email");
           setOtpModal(null);
+          isSendingOtpRef.current = false;
+          setSendingOtpTarget(null);
+
           triggerToast(
             "Email baru berhasil diverifikasi.",
             "success",
             SNACKBAR_SHOW_DELAY_MS
           );
+
+          if (emailUnlockTimerRef.current !== null) {
+            window.clearTimeout(emailUnlockTimerRef.current);
+          }
+          emailUnlockTimerRef.current = window.setTimeout(() => {
+            emailUnlockTimerRef.current = null;
+            releaseEmailFlowLock();
+          }, SNACKBAR_SHOW_DELAY_MS + 120);
         }}
       />
 
@@ -1697,6 +1740,8 @@ export default function EditAccountInfoPage() {
           setVerifiedPhone(verifiedNum);
           clearFieldError("phone");
           setOtpModal(null);
+          isSendingOtpRef.current = false;
+          setSendingOtpTarget(null);
           triggerToast(
             "Nomor telepon baru berhasil diverifikasi.",
             "success",
