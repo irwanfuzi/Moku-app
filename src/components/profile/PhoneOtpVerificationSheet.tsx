@@ -34,15 +34,15 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
-// Fallback delay bila event enterFrame tidak terbaca pada perangkat tertentu
-const PHONE_CHECK_APPEAR_DELAY_MS = 3800;
-// Rasio progres animasi Lottie saat tahap akhir/centang muncul (sama seperti verifikasi email)
-const PHONE_CHECK_PROGRESS_THRESHOLD = 0.82;
-// Jeda tahan setelah "Nomor Terverifikasi" muncul sebelum bottom sheet meluncur turun
-const PHONE_POST_HOLD_MS = 2800;
+// Fallback delay saat 5 bintang merah penuh (pada playback speed 0.75)
+const PHONE_CHECK_APPEAR_DELAY_MS = 5100;
+// Rasio progres animasi Lottie tepat setelah 5 bintang merah penuh
+const PHONE_CHECK_PROGRESS_THRESHOLD = 0.80;
+// Jeda tahan setelah teks muncul (mencakup animasi centang hijau + jeda diam ~2.4 detik sebelum sheet turun)
+const PHONE_POST_HOLD_MS = 3800;
 const PHONE_PLAYBACK_SPEED = 0.75;
-// Skala lebih besar untuk mengompensasi padding kanvas pada otp-nomor.json
-const PHONE_STAGE_SCALE = 2.35;
+// Ukuran pas di tengah bottom sheet agar tidak kegedean atau menempel tepi atas
+const PHONE_STAGE_SCALE = 1.82;
 // Frame diam saat ikon ponsel sudah terlihat utuh
 const PHONE_IDLE_FRAME = 20;
 
@@ -583,14 +583,14 @@ export default function PhoneOtpVerificationSheet({
   const isTransitioningOut = isCollapsing || showLottieStage;
 
   const heroLottieStyle: CSSProperties = {
-    width: "calc(204 * var(--u))",
-    height: "calc(142 * var(--u))",
+    width: "calc(192 * var(--u))",
+    height: "calc(132 * var(--u))",
     marginTop: "calc(-8 * var(--u))",
     marginBottom: "calc(2 * var(--u))",
     transform: showLottieStage
-      ? `translate3d(0, calc(42 * var(--u)), 0) scale(${PHONE_STAGE_SCALE})`
+      ? `translate3d(0, calc(48 * var(--u)), 0) scale(${PHONE_STAGE_SCALE})`
       : isCollapsing
-      ? "translate3d(0, calc(-6 * var(--u)), 0) scale(1.08)"
+      ? "translate3d(0, calc(-6 * var(--u)), 0) scale(1.06)"
       : "translate3d(0, 0, 0) scale(1)",
     transition: "transform 640ms cubic-bezier(0.22, 1, 0.36, 1)",
     willChange: "transform",
@@ -610,7 +610,7 @@ export default function PhoneOtpVerificationSheet({
       bottomPaddingUnits={20}
     >
       <div
-        style={{ minHeight: "calc(396 * var(--u))" }}
+        style={{ minHeight: "calc(368 * var(--u))" }}
         className="relative flex flex-col justify-center"
       >
         <div
@@ -661,7 +661,7 @@ export default function PhoneOtpVerificationSheet({
                   style={{
                     width: "100%",
                     height: "100%",
-                    transform: "scale(1.25)",
+                    transform: "scale(1.16)",
                   }}
                 />
               </div>
@@ -812,8 +812,8 @@ export default function PhoneOtpVerificationSheet({
         >
           <div
             style={{
-              width: "calc(260 * var(--u))",
-              height: "calc(236 * var(--u))",
+              width: "calc(240 * var(--u))",
+              height: "calc(206 * var(--u))",
               marginTop: "calc(0 * var(--u))",
               marginBottom: "calc(16 * var(--u))",
             }}
@@ -983,4 +983,4 @@ export default function PhoneOtpVerificationSheet({
       `}</style>
     </MokuBottomSheet>
   );
-        }
+              }
