@@ -12,12 +12,12 @@ import {
   CaretRight,
   CheckCircle,
   Devices,
+  DotsNine,
   FileText,
   Fingerprint,
   Info,
+  Key,
   LinkSimple,
-  Lock,
-  LockKey,
   Moon,
   Question,
   SignOut,
@@ -284,7 +284,7 @@ export default function ProfilePage() {
               className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
             >
               <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
-                <Lock
+                <Key
                   weight="regular"
                   className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
                 />
@@ -305,7 +305,7 @@ export default function ProfilePage() {
               className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
             >
               <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
-                <LockKey
+                <DotsNine
                   weight="regular"
                   className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
                 />
@@ -646,4 +646,4 @@ export default function ProfilePage() {
       `}</style>
     </main>
   );
-              }
+}
