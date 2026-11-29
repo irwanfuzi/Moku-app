@@ -40,20 +40,20 @@ const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
 // Timing terpisah untuk Email & Nomor agar centang + tulisan muncul sinkron
-const EMAIL_CHECK_APPEAR_DELAY_MS = 1350;
+const EMAIL_CHECK_APPEAR_DELAY_MS = 1150;
 const PHONE_CHECK_APPEAR_DELAY_MS = 650;
 
 // Jeda tahan setelah centang & tulisan terverifikasi muncul sebelum bottom sheet meluncur turun
 const EMAIL_POST_HOLD_MS = 2800;
 const PHONE_POST_HOLD_MS = 3000;
 
-const EMAIL_PLAYBACK_SPEED = 0.82;
+const EMAIL_PLAYBACK_SPEED = 0.85;
 const PHONE_PLAYBACK_SPEED = 0.72;
 const SHAKE_DURATION_MS = 460;
 
-// Skala Lottie saat di tengah sheet
-const EMAIL_STAGE_SCALE = 1.62;
-const PHONE_STAGE_SCALE = 1.45;
+// Skala Lottie saat di tengah sheet (aman tanpa terpotong tepi bottom sheet)
+const EMAIL_STAGE_SCALE = 1.42;
+const PHONE_STAGE_SCALE = 1.42;
 
 // Frame diam saat ikon ponsel sudah terlihat utuh (bisa digeser ke 15, 25, 30 jika perlu)
 const PHONE_IDLE_FRAME = 20;
@@ -94,6 +94,7 @@ export default function OtpVerificationSheet({
   const idleFrameTimerRef = useRef<number | null>(null);
 
   const isVerifyingRef = useRef(false);
+  const hasStartedLottieRef = useRef(false);
   const isCheckRevealedRef = useRef(false);
   const hasScheduledCloseRef = useRef(false);
 
@@ -154,12 +155,14 @@ export default function OtpVerificationSheet({
 
     if (!isOpen) {
       isVerifyingRef.current = false;
+      hasStartedLottieRef.current = false;
       isCheckRevealedRef.current = false;
       hasScheduledCloseRef.current = false;
       return;
     }
 
     isVerifyingRef.current = false;
+    hasStartedLottieRef.current = false;
     isCheckRevealedRef.current = false;
     hasScheduledCloseRef.current = false;
     setDigits(Array(OTP_LENGTH).fill(""));
@@ -202,20 +205,17 @@ export default function OtpVerificationSheet({
   }, [onVerifySuccess, postHoldMs]);
 
   const handleLottieComplete = useCallback(() => {
-    // Jika centang sudah muncul, pastikan penutupan terjadwal setelah jeda penuh
-    if (isCheckRevealedRef.current) {
-      scheduleCloseAfterVerified();
+    if (!isCheckRevealedRef.current) {
+      isCheckRevealedRef.current = true;
+      setShowVerifiedText(true);
     }
+    scheduleCloseAfterVerified();
   }, [scheduleCloseAfterVerified]);
 
-  // Putar animasi Lottie & tampilkan tulisan terverifikasi bersamaan saat centang muncul
+  // Putar animasi Lottie tepat sekali saat fase "lottie" dimulai
   useEffect(() => {
-    if (phase !== "lottie") return;
-
-    if (revealTextTimerRef.current !== null) {
-      window.clearTimeout(revealTextTimerRef.current);
-      revealTextTimerRef.current = null;
-    }
+    if (phase !== "lottie" || hasStartedLottieRef.current) return;
+    hasStartedLottieRef.current = true;
 
     try {
       heroLottieRef.current?.setSpeed(playbackSpeed);
@@ -224,11 +224,15 @@ export default function OtpVerificationSheet({
       // ignore
     }
 
+    if (revealTextTimerRef.current !== null) {
+      window.clearTimeout(revealTextTimerRef.current);
+      revealTextTimerRef.current = null;
+    }
+
     revealTextTimerRef.current = window.setTimeout(() => {
       revealTextTimerRef.current = null;
       if (isCheckRevealedRef.current) return;
       isCheckRevealedRef.current = true;
-      // Tanpa getar/haptic saat status berhasil muncul
       setShowVerifiedText(true);
       scheduleCloseAfterVerified();
     }, checkAppearDelayMs);
@@ -443,7 +447,6 @@ export default function OtpVerificationSheet({
       willChange: "transform, opacity",
     };
 
-    // Tersedot masuk sampai menyentuh ilustrasi di atas (-182u) baru memudar (+210ms)
     if (phase === "collapsing" || phase === "lottie") {
       const delay = SUCTION_DELAYS_MS[idx];
       return {
@@ -520,14 +523,13 @@ export default function OtpVerificationSheet({
   const showLottieStage = phase === "lottie";
   const isTransitioningOut = isCollapsing || showLottieStage;
 
-  // 1 objek Lottie (Email maupun Nomor): ditarik rapat ke atas -> menerima kotak OTP -> turun ke tengah & membesar
   const heroLottieStyle: CSSProperties = {
     width: "calc(176 * var(--u))",
     height: "calc(116 * var(--u))",
     marginTop: "calc(-12 * var(--u))",
     marginBottom: "calc(-4 * var(--u))",
     transform: showLottieStage
-      ? `translate3d(0, calc(68 * var(--u)), 0) scale(${stageScale})`
+      ? `translate3d(0, calc(64 * var(--u)), 0) scale(${stageScale})`
       : isCollapsing
       ? "translate3d(0, calc(-6 * var(--u)), 0) scale(1.06)"
       : "translate3d(0, 0, 0) scale(1)",
@@ -756,7 +758,7 @@ export default function OtpVerificationSheet({
           <div
             style={{
               width: "calc(220 * var(--u))",
-              height: "calc(184 * var(--u))",
+              height: "calc(176 * var(--u))",
               marginTop: "calc(0 * var(--u))",
               marginBottom: "calc(12 * var(--u))",
             }}
