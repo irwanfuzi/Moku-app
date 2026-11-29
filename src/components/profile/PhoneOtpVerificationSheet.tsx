@@ -34,8 +34,8 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
-// Khusus animasi otp-nomor.json: sesuaikan angka ini bila teks terverifikasi ingin lebih cepat/lambat dari centang
-const PHONE_CHECK_APPEAR_DELAY_MS = 650;
+// Sesuaikan angka ini bila tulisan "Nomor Terverifikasi" muncul lebih cepat/lambat dari centang
+const PHONE_CHECK_APPEAR_DELAY_MS = 950;
 // Jeda tahan setelah centang & tulisan terverifikasi muncul sebelum bottom sheet meluncur turun
 const PHONE_POST_HOLD_MS = 3600;
 const PHONE_PLAYBACK_SPEED = 0.72;
@@ -83,6 +83,7 @@ export default function PhoneOtpVerificationSheet({
   const hasStartedLottieRef = useRef(false);
   const isCheckRevealedRef = useRef(false);
   const hasScheduledCloseRef = useRef(false);
+  const sessionIdRef = useRef(0);
 
   const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const [activeIndex, setActiveIndex] = useState(0);
@@ -128,6 +129,7 @@ export default function PhoneOtpVerificationSheet({
 
   useEffect(() => {
     clearAllTimers();
+    sessionIdRef.current += 1;
 
     if (!isOpen) {
       isVerifyingRef.current = false;
@@ -140,7 +142,7 @@ export default function PhoneOtpVerificationSheet({
     isVerifyingRef.current = false;
     hasStartedLottieRef.current = false;
     isCheckRevealedRef.current = false;
-    hasScheduledCloseRef.current = false;
+    hasScheduledCloseRef.current = false
     setDigits(Array(OTP_LENGTH).fill(""));
     setActiveIndex(0);
     setPoppedIndex(null);
@@ -163,34 +165,40 @@ export default function PhoneOtpVerificationSheet({
     };
   }, [clearAllTimers, destination, focusBox, isOpen, pauseAtIdleFrame]);
 
-  const scheduleCloseAfterVerified = useCallback(() => {
-    if (!isCheckRevealedRef.current || hasScheduledCloseRef.current) return;
-    hasScheduledCloseRef.current = true;
+  const scheduleCloseAfterVerified = useCallback(
+    (activeSession: number) => {
+      if (
+        sessionIdRef.current !== activeSession ||
+        !isCheckRevealedRef.current ||
+        hasScheduledCloseRef.current
+      ) {
+        return;
+      }
+      hasScheduledCloseRef.current = true;
 
-    if (closeHoldTimerRef.current !== null) {
-      window.clearTimeout(closeHoldTimerRef.current);
-      closeHoldTimerRef.current = null;
-    }
+      if (closeHoldTimerRef.current !== null) {
+        window.clearTimeout(closeHoldTimerRef.current);
+        closeHoldTimerRef.current = null;
+      }
 
-    closeHoldTimerRef.current = window.setTimeout(() => {
-      closeHoldTimerRef.current = null;
-      sheetRef.current?.closeSheet(() => {
-        onVerifySuccess();
-      });
-    }, PHONE_POST_HOLD_MS);
-  }, [onVerifySuccess]);
-
-  const handleLottieComplete = useCallback(() => {
-    if (!isCheckRevealedRef.current) {
-      isCheckRevealedRef.current = true;
-      setShowVerifiedText(true);
-    }
-    scheduleCloseAfterVerified();
-  }, [scheduleCloseAfterVerified]);
+      closeHoldTimerRef.current = window.setTimeout(() => {
+        closeHoldTimerRef.current = null;
+        if (sessionIdRef.current !== activeSession) return;
+        sheetRef.current?.closeSheet(() => {
+          onVerifySuccess();
+        });
+      }, PHONE_POST_HOLD_MS);
+    },
+    [onVerifySuccess]
+  );
 
   useEffect(() => {
     if (phase !== "lottie" || hasStartedLottieRef.current) return;
     hasStartedLottieRef.current = true;
+    const activeSession = sessionIdRef.current;
+
+    setShowVerifiedText(false);
+    isCheckRevealedRef.current = false;
 
     try {
       phoneLottieRef.current?.setSpeed(PHONE_PLAYBACK_SPEED);
@@ -206,11 +214,13 @@ export default function PhoneOtpVerificationSheet({
 
     revealTextTimerRef.current = window.setTimeout(() => {
       revealTextTimerRef.current = null;
-      if (isCheckRevealedRef.current) return;
+      if (sessionIdRef.current !== activeSession || isCheckRevealedRef.current) {
+        return;
+      }
       isCheckRevealedRef.current = true;
       // Tanpa getar/haptic saat status berhasil muncul
       setShowVerifiedText(true);
-      scheduleCloseAfterVerified();
+      scheduleCloseAfterVerified(activeSession);
     }, PHONE_CHECK_APPEAR_DELAY_MS);
   }, [phase, scheduleCloseAfterVerified]);
 
@@ -265,16 +275,21 @@ export default function PhoneOtpVerificationSheet({
         return;
       }
 
+      const activeSession = sessionIdRef.current;
       inputRefs.current.forEach((el) => el?.blur());
+      setShowVerifiedText(false);
+      isCheckRevealedRef.current = false;
       setPhase("verifying");
       triggerLightHaptic(6);
 
       settleTimerRef.current = window.setTimeout(() => {
         settleTimerRef.current = null;
+        if (sessionIdRef.current !== activeSession) return;
         setPhase("collapsing");
 
         collapseTimerRef.current = window.setTimeout(() => {
           collapseTimerRef.current = null;
+          if (sessionIdRef.current !== activeSession) return;
           setPhase("lottie");
         }, COLLAPSE_STAGE_MS);
       }, KEYBOARD_SETTLE_MS);
@@ -569,7 +584,6 @@ export default function PhoneOtpVerificationSheet({
                       pauseAtIdleFrame();
                     }
                   }}
-                  onComplete={handleLottieComplete}
                   style={{
                     width: "100%",
                     height: "100%",
@@ -773,7 +787,7 @@ export default function PhoneOtpVerificationSheet({
               </p>
             </div>
 
-            {/* Status 2: Nomor Terverifikasi (muncul bersamaan tanda centang) */}
+            {/* Status 2: Nomor Terverifikasi */}
             <div
               aria-hidden={!showVerifiedText}
               style={{
