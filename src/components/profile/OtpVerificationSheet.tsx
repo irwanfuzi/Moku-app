@@ -388,7 +388,7 @@ export default function OtpVerificationSheet({
         boxShadow: "none",
         transform: `translate3d(${COLLAPSE_OFFSETS[idx]}, 0, 0) scale(0.32)`,
         opacity: 0,
-        transition: `transform 620ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, border-radius 420ms ease ${delay}ms, opacity 380ms ease-in ${delay + 200}ms, background-color 280ms ease, color 180ms ease`,
+        transition: `transform 620ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, border-radius 420ms ease ${delay}ms, opacity 380ms ease-in${delay + 200}ms, background-color 280ms ease, color 180ms ease`,
       };
     }
 
@@ -465,7 +465,492 @@ export default function OtpVerificationSheet({
       bottomPaddingUnits={20}
     >
       <div
-        style={{ minHeight: "calc(368 * var(--u))" }}
+        style={{ minHeight: "calc(380 * var(--u))" }}
+        className="relative flex flex-col justify-center"
+      >
+        {/* LAYER 1: Form Input OTP (Centered Layout) */}
+        <div
+          aria-hidden={showLottieStage}
+          style={{
+            opacity: showLottieStage ? 0 : 1,
+            transition: "opacity 420ms ease-out",
+          }}
+          className={showLottieStage ? "pointer-events-none" : ""}
+        >
+          <div className="moku-otp-content-in relative">
+            {/* Tombol Silang (X) di Pojok Kanan Atas */}
+            <button
+              type="button"
+              onClick={handleCancelClose}
+              disabled={isLocked}
+              aria-label="Batal verifikasi"
+              style={{
+                top: "calc(2 * var(--u))",
+                right: "calc(0 * var(--u))",
+              }}
+              className={`absolute z-20 flex h-[calc(34*var(--u))] w-[calc(34*var(--u))] cursor-pointer items-center justify-center rounded-full bg-[#F2F2F5] text-[#27272A] transition-[transform,background-color,opacity] duration-250 active:scale-90 active:bg-[#E4E### `src/components/profile/OtpVerificationSheet.tsx` (Kode Utuh)
+
+```tsx
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
+import Lottie, { type LottieRefCurrentProps } from "lottie-react";
+import { CircleNotch, WarningCircle, X } from "@phosphor-icons/react";
+import MokuBottomSheet, {
+  type MokuBottomSheetRef,
+} from "@/components/ui/MokuBottomSheet";
+import otpVerifiedAnim from "@/assets/animations/otp-verified.json";
+
+export type OtpTarget = "email" | "phone";
+type VerifyPhase = "input" | "verifying" | "collapsing" | "lottie";
+
+interface OtpVerificationSheetProps {
+  isOpen: boolean;
+  target: OtpTarget;
+  destination: string;
+  resendCooldown: number;
+  error?: string;
+  onClose: () => void;
+  onChangeDestination?: () => void;
+  /** Kembalikan true jika kode valid, false jika tidak valid */
+  onVerify: (code: string) => boolean;
+  /** Dipanggil setelah bottom sheet selesai meluncur turun saat verifikasi berhasil */
+  onVerifySuccess: () => void;
+  onResend: () => void;
+  onClearError?: () => void;
+}
+
+const OTP_LENGTH = 6;
+const AUTO_VERIFY_DELAY_MS = 360;
+const KEYBOARD_SETTLE_MS = 780;
+const COLLAPSE_STAGE_MS = 680;
+const POST_LOTTIE_HOLD_MS = 950;
+const LOTTIE_FALLBACK_TIMEOUT_MS = 4800;
+const LOTTIE_PLAYBACK_SPEED = 0.85;
+const SHAKE_DURATION_MS = 460;
+
+const EMAIL_OTP_IMAGE = "/images/moku/illustrations/amplop-kuning.png";
+const PHONE_OTP_IMAGE = "/images/moku/illustrations/ponsel-pink.png";
+
+// Offset horizontal tiap kotak (indeks 0..5) agar menyatu tepat ke titik tengah
+const COLLAPSE_OFFSETS = ["260%", "156%", "52%", "-52%", "-156%", "-260%"];
+const COLLAPSE_DELAYS_MS = [0, 45, 90, 90, 45, 0];
+
+function triggerLightHaptic(pattern: number | number[] = 4) {
+  if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+    navigator.vibrate(pattern);
+  }
+}
+
+export default function OtpVerificationSheet({
+  isOpen,
+  target,
+  destination,
+  resendCooldown,
+  error,
+  onClose,
+  onVerify,
+  onVerifySuccess,
+  onResend,
+  onClearError,
+}: OtpVerificationSheetProps) {
+  const sheetRef = useRef<MokuBottomSheetRef>(null);
+  const lottieRef = useRef<LottieRefCurrentProps>(null);
+  const inputRefs = useRef<Array<HTMLInputElement null |>>([]);
+  const autoVerifyTimerRef = useRef<number | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
+  const collapseTimerRef = useRef<number | null>(null);
+  const closeHoldTimerRef = useRef<number | null>(null);
+  const fallbackCloseTimerRef = useRef<number | null>(null);
+  const shakeTimerRef = useRef<number | null>(null);
+  const popTimerRef = useRef<number | null>(null);
+  const isVerifyingRef = useRef(false);
+  const hasTriggeredCloseRef = useRef(false);
+
+  const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(""));
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [poppedIndex, setPoppedIndex] = useState<number | null>(null);
+  const [isShaking, setIsShaking] = useState(false);
+  const [phase, setPhase] = useState<VerifyPhase>("input");
+  const [isLottieDone, setIsLottieDone] = useState(false);
+
+  const focusBox = useCallback((idx: number) => {
+    inputRefs.current[idx]?.focus({ preventScroll: true });
+  }, []);
+
+  const clearAllTimers = useCallback(() => {
+    const timers = [
+      autoVerifyTimerRef,
+      settleTimerRef,
+      collapseTimerRef,
+      closeHoldTimerRef,
+      fallbackCloseTimerRef,
+      shakeTimerRef,
+      popTimerRef,
+    ];
+    timers.forEach((ref) => {
+      if (ref.current !== null) {
+        window.clearTimeout(ref.current);
+        ref.current = null;
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      clearAllTimers();
+      isVerifyingRef.current = false;
+      return;
+    }
+
+    isVerifyingRef.current = false;
+    hasTriggeredCloseRef.current = false;
+    setDigits(Array(OTP_LENGTH).fill(""));
+    setActiveIndex(0);
+    setPoppedIndex(null);
+    setIsShaking(false);
+    setIsLottieDone(false);
+    setPhase("input");
+
+    const focusTimer = window.setTimeout(() => {
+      focusBox(0);
+    }, 460);
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      clearAllTimers();
+    };
+  }, [clearAllTimers, focusBox, isOpen, destination, target]);
+
+  useEffect(() => {
+    if (phase === "lottie") {
+      lottieRef.current?.setSpeed(LOTTIE_PLAYBACK_SPEED);
+    }
+  }, [phase]);
+
+  const finishAndCloseSheet = useCallback(() => {
+    if (hasTriggeredCloseRef.current) return;
+    hasTriggeredCloseRef.current = true;
+
+    if (fallbackCloseTimerRef.current !== null) {
+      window.clearTimeout(fallbackCloseTimerRef.current);
+      fallbackCloseTimerRef.current = null;
+    }
+
+    setIsLottieDone(true);
+    triggerLightHaptic([8, 30, 12]);
+
+    closeHoldTimerRef.current = window.setTimeout(() => {
+      closeHoldTimerRef.current = null;
+      sheetRef.current?.closeSheet(() => {
+        onVerifySuccess();
+      });
+    }, POST_LOTTIE_HOLD_MS);
+  }, [onVerifySuccess]);
+
+  const handleCancelClose = useCallback(() => {
+    if (isVerifyingRef.current || phase !== "input") return;
+    triggerLightHaptic(4);
+    clearAllTimers();
+    inputRefs.current.forEach((el) => el?.blur());
+    sheetRef.current?.closeSheet();
+  }, [clearAllTimers, phase]);
+
+  const triggerBoxPop = useCallback((idx: number) => {
+    if (popTimerRef.current !== null) {
+      window.clearTimeout(popTimerRef.current);
+    }
+    setPoppedIndex(idx);
+    popTimerRef.current = window.setTimeout(() => {
+      setPoppedIndex(null);
+      popTimerRef.current = null;
+    }, 280);
+  }, []);
+
+  const triggerErrorShake = useCallback(() => {
+    if (shakeTimerRef.current !== null) {
+      window.clearTimeout(shakeTimerRef.current);
+    }
+    setIsShaking(false);
+    window.requestAnimationFrame(() => {
+      setIsShaking(true);
+      shakeTimerRef.current = window.setTimeout(() => {
+        setIsShaking(false);
+        shakeTimerRef.current = null;
+      }, SHAKE_DURATION_MS);
+    });
+  }, []);
+
+  const executeVerify = useCallback(
+    (codeToVerify: string) => {
+      if (isVerifyingRef.current || phase !== "input") return;
+      if (autoVerifyTimerRef.current !== null) {
+        window.clearTimeout(autoVerifyTimerRef.current);
+        autoVerifyTimerRef.current = null;
+      }
+
+      isVerifyingRef.current = true;
+      const valid = onVerify(codeToVerify);
+      if (!valid) {
+        isVerifyingRef.current = false;
+        triggerLightHaptic([12, 24, 12]);
+        triggerErrorShake();
+        focusBox(OTP_LENGTH - 1);
+        return;
+      }
+
+      // Tahap 1: Tutup keyboard & tampilkan status "Memverifikasi..." secara tenang
+      inputRefs.current.forEach((el) => el?.blur());
+      setPhase("verifying");
+      triggerLightHaptic(8);
+
+      // Tahap 2: Kotak OTP melunak & menyatu perlahan ke tengah
+      settleTimerRef.current = window.setTimeout(() => {
+        settleTimerRef.current = null;
+        setPhase("collapsing");
+
+        // Tahap 3: Putar animasi Lottie (.json) di tengah
+        collapseTimerRef.current = window.setTimeout(() => {
+          collapseTimerRef.current = null;
+          setPhase("lottie");
+          triggerLightHaptic(6);
+
+          fallbackCloseTimerRef.current = window.setTimeout(() => {
+            fallbackCloseTimerRef.current = null;
+            finishAndCloseSheet();
+          }, LOTTIE_FALLBACK_TIMEOUT_MS);
+        }, COLLAPSE_STAGE_MS);
+      }, KEYBOARD_SETTLE_MS);
+    },
+    [finishAndCloseSheet, focusBox, onVerify, phase, triggerErrorShake]
+  );
+
+  const scheduleAutoVerifyIfComplete = useCallback(
+    (nextDigits: string[]) => {
+      if (autoVerifyTimerRef.current !== null) {
+        window.clearTimeout(autoVerifyTimerRef.current);
+        autoVerifyTimerRef.current = null;
+      }
+      const joined = nextDigits.join("");
+      if (joined.length === OTP_LENGTH && nextDigits.every((d) => d !== "")) {
+        autoVerifyTimerRef.current = window.setTimeout(() => {
+          autoVerifyTimerRef.current = null;
+          executeVerify(joined);
+        }, AUTO_VERIFY_DELAY_MS);
+      }
+    },
+    [executeVerify]
+  );
+
+  const handleDigitChange = (index: number, rawValue: string) => {
+    if (isVerifyingRef.current || phase !== "input") return;
+    const clean = rawValue.replace(/\D/g, "");
+    onClearError?.();
+
+    if (!clean) {
+      if (autoVerifyTimerRef.current !== null) {
+        window.clearTimeout(autoVerifyTimerRef.current);
+        autoVerifyTimerRef.current = null;
+      }
+      const next = [...digits];
+      next[index] = "";
+      setDigits(next);
+      return;
+    }
+
+    if (clean.length > 1) {
+      const next = [...digits];
+      let lastFilled = index;
+      for (let i = 0; i < OTP_LENGTH - index && i < clean.length; i++) {
+        next[index + i] = clean[i];
+        lastFilled = index + i;
+      }
+      setDigits(next);
+      triggerLightHaptic(6);
+      triggerBoxPop(lastFilled);
+
+      const nextFocus = Math.min(index + clean.length, OTP_LENGTH - 1);
+      setActiveIndex(nextFocus);
+      focusBox(nextFocus);
+      scheduleAutoVerifyIfComplete(next);
+      return;
+    }
+
+    const next = [...digits];
+    next[index] = clean[0];
+    setDigits(next);
+    triggerLightHaptic(4);
+    triggerBoxPop(index);
+
+    if (index < OTP_LENGTH - 1) {
+      setActiveIndex(index + 1);
+      focusBox(index + 1);
+    }
+
+    scheduleAutoVerifyIfComplete(next);
+  };
+
+  const handleKeyDown = (index: number, e: KeyboardEvent<HTMLInputElement>) => {
+    if (isVerifyingRef.current || phase !== "input") return;
+
+    if (e.key === "Backspace") {
+      if (autoVerifyTimerRef.current !== null) {
+        window.clearTimeout(autoVerifyTimerRef.current);
+        autoVerifyTimerRef.current = null;
+      }
+      onClearError?.();
+      triggerLightHaptic(3);
+      if (digits[index]) {
+        const next = [...digits];
+        next[index] = "";
+        setDigits(next);
+      } else if (index > 0) {
+        const next = [...digits];
+        next[index - 1] = "";
+        setDigits(next);
+        setActiveIndex(index - 1);
+        focusBox(index - 1);
+      }
+    } else if (e.key === "ArrowLeft" && index > 0) {
+      setActiveIndex(index - 1);
+      focusBox(index - 1);
+    } else if (e.key === "ArrowRight" && index < OTP_LENGTH - 1) {
+      setActiveIndex(index + 1);
+      focusBox(index + 1);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      executeVerify(digits.join(""));
+    }
+  };
+
+  const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    if (isVerifyingRef.current || phase !== "input") return;
+    e.preventDefault();
+    const pasted = e.clipboardData
+      .getData("text")
+      .replace(/\D/g, "")
+      .slice(0, OTP_LENGTH);
+    if (!pasted) return;
+
+    onClearError?.();
+    const next = Array(OTP_LENGTH).fill("");
+    for (let i = 0; i < pasted.length; i++) {
+      next[i] = pasted[i];
+    }
+    setDigits(next);
+    triggerLightHaptic(6);
+
+    const nextFocus = Math.min(pasted.length - 1, OTP_LENGTH - 1);
+    triggerBoxPop(nextFocus);
+    setActiveIndex(nextFocus);
+    focusBox(nextFocus);
+    scheduleAutoVerifyIfComplete(next);
+  };
+
+  const getOtpBoxStyle = (
+    idx: number,
+    isFocused: boolean,
+    hasValue: boolean
+  ): CSSProperties => {
+    const base: CSSProperties = {
+      height: "calc(52 * var(--u))",
+      fontSize: "clamp(22px, calc(26 * var(--u)), 28px)",
+      borderStyle: "solid",
+      borderRadius: "calc(12 * var(--u))",
+      outline: "none",
+      WebkitTapHighlightColor: "transparent",
+      appearance: "none",
+      willChange: "transform, opacity",
+    };
+
+    if (phase === "collapsing" || phase === "lottie") {
+      const delay = COLLAPSE_DELAYS_MS[idx];
+      return {
+        ...base,
+        borderWidth: "0px",
+        borderColor: "transparent",
+        borderRadius: "9999px",
+        backgroundColor: "#F5CBD3",
+        color: "transparent",
+        boxShadow: "none",
+        transform: `translate3d(${COLLAPSE_OFFSETS[idx]}, 0, 0) scale(0.32)`,
+        opacity: 0,
+        transition: `transform 620ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, border-radius 420ms ease ${delay}ms, opacity 380ms ease-in ${delay + 200}ms, background-color 280ms ease, color 180ms ease`,
+      };
+    }
+
+    if (phase === "verifying") {
+      return {
+        ...base,
+        borderWidth: "1.5px",
+        borderColor: "rgba(116, 3, 25, 0.55)",
+        backgroundColor: "#FDF2F4",
+        color: "#740319",
+        boxShadow: "0 0 0 3px rgba(116, 3, 25, 0.08)",
+      };
+    }
+
+    if (error) {
+      return {
+        ...base,
+        borderWidth: "1.5px",
+        borderColor: "#C8102E",
+        backgroundColor: "#FFF9FA",
+        color: "#171717",
+        boxShadow: "0 0 0 3px rgba(200, 16, 46, 0.10)",
+      };
+    }
+
+    if (isFocused) {
+      return {
+        ...base,
+        borderWidth: "1.8px",
+        borderColor: "#740319",
+        backgroundColor: "#FFFFFF",
+        color: "#171717",
+        boxShadow: "0 0 0 3px rgba(116, 3, 25, 0.08)",
+      };
+    }
+
+    if (hasValue) {
+      return {
+        ...base,
+        borderWidth: "1.5px",
+        borderColor: "#D4D4DC",
+        backgroundColor: "#FFFFFF",
+        color: "#171717",
+        boxShadow: "none",
+      };
+    }
+
+    return {
+      ...base,
+      borderWidth: "1.5px",
+      borderColor: "#E2E2E8",
+      backgroundColor: "#FFFFFF",
+      color: "#171717",
+      boxShadow: "none",
+    };
+  };
+
+  const isEmail = target === "email";
+  const formattedDestination = isEmail ? destination : `+62 ${destination}`;
+  const illustrationSrc = isEmail ? EMAIL_OTP_IMAGE : PHONE_OTP_IMAGE;
+  const isComplete = digits.every((d) => d !== "");
+  const isLocked = phase !== "input";
+  const isCollapsing = phase === "collapsing";
+  const showLottieStage = phase === "lottie";
+
+  return (
+    <MokuBottomSheet ariaLabelledBy="moku-otp-sheet-title" backButtonPriority="{9999}" bottomPaddingUnits="{20}" isOpen="{isOpen}" onClose="{onClose}" ref="{sheetRef}" zIndexClassName="z-[9998]">
+      <div
+        style={{ minHeight: "calc(384 * var(--u))" }}
         className="relative flex flex-col justify-center"
       >
         {/* LAYER 1: Form Input OTP (Centered Layout) */}
@@ -492,16 +977,13 @@ export default function OtpVerificationSheet({
                 isCollapsing ? "opacity-0" : "opacity-100"
               }`}
             >
-              <X
-                weight="bold"
-                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))]"
-              />
+              <X className="h-[calc(16*var(--u))] w-[calc(16*var(--u))]" weight="bold"/>
             </button>
 
             {/* Ilustrasi Asset PNG + Judul + Deskripsi (Rata Tengah) */}
             <div
               style={{
-                paddingTop: "calc(6 * var(--u))",
+                paddingTop: "calc(16 * var(--u))",
                 marginBottom: "calc(22 * var(--u))",
               }}
               className={`flex flex-col items-center text-center transition-[opacity,transform] duration-500 ease-out ${
@@ -512,9 +994,9 @@ export default function OtpVerificationSheet({
             >
               <div
                 style={{
-                  width: "calc(168 * var(--u))",
-                  height: "calc(108 * var(--u))",
-                  marginBottom: "calc(10 * var(--u))",
+                  width: "calc(196 * var(--u))",
+                  height: "calc(132 * var(--u))",
+                  marginBottom: "calc(12 * var(--u))",
                 }}
                 className="flex items-center justify-center"
               >
@@ -528,7 +1010,7 @@ export default function OtpVerificationSheet({
                   draggable={false}
                   loading="eager"
                   decoding="async"
-                  className="h-full w-full select-none object-contain"
+                  className="h-full w-full select-none object-contain opacity-90"
                 />
               </div>
 
@@ -598,10 +1080,7 @@ export default function OtpVerificationSheet({
                 style={{ margin: 0, marginTop: "calc(10 * var(--u))" }}
                 className="moku-otp-fade-in flex items-center justify-center gap-[calc(5*var(--u))] text-[calc(12*var(--u))] font-medium text-[#C8102E]"
               >
-                <WarningCircle
-                  weight="fill"
-                  className="h-[calc(14*var(--u))] w-[calc(14*var(--u))] shrink-0"
-                />
+                <WarningCircle className="h-[calc(14*var(--u))] w-[calc(14*var(--u))] shrink-0" weight="fill"/>
                 <span>{error}</span>
               </p>
             )}
@@ -652,10 +1131,7 @@ export default function OtpVerificationSheet({
               >
                 {phase === "verifying" ? (
                   <>
-                    <CircleNotch
-                      weight="bold"
-                      className="moku-spin-smooth h-[calc(18*var(--u))] w-[calc(18*var(--u))] text-white"
-                    />
+                    <CircleNotch className="moku-spin-smooth h-[calc(18*var(--u))] w-[calc(18*var(--u))] text-white" weight="bold"/>
                     <span>Memverifikasi...</span>
                   </>
                 ) : (
@@ -690,18 +1166,7 @@ export default function OtpVerificationSheet({
             className="flex items-center justify-center overflow-visible"
           >
             {showLottieStage && (
-              <Lottie
-                lottieRef={lottieRef}
-                animationData={otpVerifiedAnim}
-                loop={false}
-                autoplay
-                onComplete={finishAndCloseSheet}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  transform: "scale(1.12)",
-                }}
-              />
+              <Lottie "100%", "scale(1.12)", animationData="{otpVerifiedAnim}" autoplay height: loop="{false}" lottieRef="{lottieRef}" onComplete="{finishAndCloseSheet}" style="{{" transform: width: }}/>
             )}
           </div>
 
