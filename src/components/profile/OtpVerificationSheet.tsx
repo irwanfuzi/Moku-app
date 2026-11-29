@@ -38,10 +38,11 @@ const OTP_LENGTH = 6;
 const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
-// Jeda setelah animasi Lottie mulai berputar hingga tanda centang muncul & teks terverifikasi tampil bersamaan
-const CHECK_APPEAR_DELAY_MS = 1450;
-const POST_LOTTIE_HOLD_MS = 1850;
-const LOTTIE_FALLBACK_TIMEOUT_MS = 4800;
+// Jeda setelah animasi Lottie mulai berputar hingga tanda centang muncul & tulisan terverifikasi tampil bersamaan
+const CHECK_APPEAR_DELAY_MS = 750;
+// Jeda tahan setelah centang & tulisan muncul sebelum bottom sheet meluncur turun
+const POST_LOTTIE_HOLD_MS = 2200;
+const LOTTIE_FALLBACK_TIMEOUT_MS = 5200;
 const LOTTIE_PLAYBACK_SPEED = 0.88;
 const SHAKE_DURATION_MS = 460;
 
@@ -165,6 +166,12 @@ export default function OtpVerificationSheet({
       });
     }, POST_LOTTIE_HOLD_MS);
   }, [onVerifySuccess]);
+
+  const handleLottieComplete = useCallback(() => {
+    // Pastikan tulisan terverifikasi tetap tampil lalu tahan sebentar sebelum tutup
+    setShowVerifiedText(true);
+    scheduleCloseAfterVerified();
+  }, [scheduleCloseAfterVerified]);
 
   // Putar animasi Lottie & tampilkan tulisan terverifikasi bersamaan saat centang muncul
   useEffect(() => {
@@ -556,6 +563,7 @@ export default function OtpVerificationSheet({
                       heroLottieRef.current?.goToAndStop(idleFrame, true);
                     }
                   }}
+                  onComplete={handleLottieComplete}
                   style={{
                     width: "100%",
                     height: "100%",
@@ -708,7 +716,7 @@ export default function OtpVerificationSheet({
         {/* LAYER 2: Tulisan Berhasil Terverifikasi Muncul Bersamaan Tanda Centang */}
         <div
           aria-hidden={!showLottieStage}
-          className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center`}
+          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
         >
           {/* Spacer sejajar dengan Hero Lottie yang sudah diperbesar */}
           <div
