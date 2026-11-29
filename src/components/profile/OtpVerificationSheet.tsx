@@ -35,10 +35,10 @@ interface OtpVerificationSheetProps {
 }
 
 const OTP_LENGTH = 6;
-const AUTO_VERIFY_DELAY_MS = 360;
-const KEYBOARD_SETTLE_MS = 780;
-const COLLAPSE_STAGE_MS = 680;
-const POST_LOTTIE_HOLD_MS = 950;
+const AUTO_VERIFY_DELAY_MS = 340;
+const KEYBOARD_SETTLE_MS = 720;
+const COLLAPSE_STAGE_MS = 560;
+const POST_LOTTIE_HOLD_MS = 1050;
 const LOTTIE_FALLBACK_TIMEOUT_MS = 4800;
 const LOTTIE_PLAYBACK_SPEED = 0.85;
 const SHAKE_DURATION_MS = 460;
@@ -48,7 +48,7 @@ const PHONE_OTP_IMAGE = "/images/moku/illustrations/ponsel-pink.png";
 
 // Offset horizontal tiap kotak (indeks 0..5) agar menyatu tepat ke titik tengah
 const COLLAPSE_OFFSETS = ["260%", "156%", "52%", "-52%", "-156%", "-260%"];
-const COLLAPSE_DELAYS_MS = [0, 45, 90, 90, 45, 0];
+const COLLAPSE_DELAYS_MS = [0, 40, 80, 80, 40, 0];
 
 function triggerLightHaptic(pattern: number | number[] = 4) {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
@@ -218,12 +218,12 @@ export default function OtpVerificationSheet({
       setPhase("verifying");
       triggerLightHaptic(8);
 
-      // Tahap 2: Kotak OTP melunak & menyatu perlahan ke tengah
+      // Tahap 2: Amplop meluncur ke tengah + 6 kotak OTP menyatu
       settleTimerRef.current = window.setTimeout(() => {
         settleTimerRef.current = null;
         setPhase("collapsing");
 
-        // Tahap 3: Putar animasi Lottie (.json) di tengah
+        // Tahap 3: Crossfade mulus ke animasi Lottie (.json) di titik tengah
         collapseTimerRef.current = window.setTimeout(() => {
           collapseTimerRef.current = null;
           setPhase("lottie");
@@ -387,9 +387,9 @@ export default function OtpVerificationSheet({
         backgroundColor: "#F5CBD3",
         color: "transparent",
         boxShadow: "none",
-        transform: `translate3d(${COLLAPSE_OFFSETS[idx]}, 0, 0) scale(0.32)`,
+        transform: `translate3d(${COLLAPSE_OFFSETS[idx]}, calc(-20 * var(--u)), 0) scale(0.28)`,
         opacity: 0,
-        transition: `transform 620ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, border-radius 420ms ease ${delay}ms, opacity 380ms ease-in ${delay + 200}ms, background-color 280ms ease, color 180ms ease`,
+        transition: `transform 540ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, border-radius 380ms ease ${delay}ms, opacity 320ms ease-in ${delay + 180}ms, background-color 240ms ease, color 160ms ease`,
       };
     }
 
@@ -456,6 +456,22 @@ export default function OtpVerificationSheet({
   const isCollapsing = phase === "collapsing";
   const showLottieStage = phase === "lottie";
 
+  // Gaya transisi Hero Glide: amplop meluncur turun ke tengah lalu crossfade ke Lottie
+  const heroIllustrationStyle: CSSProperties = {
+    width: "calc(196 * var(--u))",
+    height: "calc(132 * var(--u))",
+    marginBottom: "calc(12 * var(--u))",
+    transform:
+      isCollapsing || showLottieStage
+        ? "translate3d(0, calc(64 * var(--u)), 0) scale(1.16)"
+        : "translate3d(0, 0, 0) scale(1)",
+    opacity: showLottieStage ? 0 : 1,
+    transition: showLottieStage
+      ? "opacity 280ms ease-out, transform 560ms cubic-bezier(0.22, 1, 0.36, 1)"
+      : "transform 560ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease-out",
+    willChange: "transform, opacity",
+  };
+
   return (
     <MokuBottomSheet
       ref={sheetRef}
@@ -473,10 +489,6 @@ export default function OtpVerificationSheet({
         {/* LAYER 1: Form Input OTP (Centered Layout) */}
         <div
           aria-hidden={showLottieStage}
-          style={{
-            opacity: showLottieStage ? 0 : 1,
-            transition: "opacity 420ms ease-out",
-          }}
           className={showLottieStage ? "pointer-events-none" : ""}
         >
           <div className="moku-otp-content-in relative">
@@ -490,8 +502,8 @@ export default function OtpVerificationSheet({
                 top: "calc(0 * var(--u))",
                 right: "calc(0 * var(--u))",
               }}
-              className={`absolute z-20 flex h-[calc(34*var(--u))] w-[calc(34*var(--u))] cursor-pointer items-center justify-center rounded-full bg-[#F2F2F5] text-[#27272A] transition-[transform,background-color,opacity] duration-250 active:scale-90 active:bg-[#E4E4EA] disabled:pointer-events-none ${
-                isCollapsing ? "opacity-0" : "opacity-100"
+              className={`absolute z-20 flex h-[calc(34*var(--u))] w-[calc(34*var(--u))] cursor-pointer items-center justify-center rounded-full bg-[#F2F2F5] text-[#27272A] transition-[transform,background-color,opacity] duration-300 active:scale-90 active:bg-[#E4E4EA] disabled:pointer-events-none ${
+                isCollapsing || showLottieStage ? "opacity-0" : "opacity-100"
               }`}
             >
               <X
@@ -500,25 +512,17 @@ export default function OtpVerificationSheet({
               />
             </button>
 
-            {/* Ilustrasi Asset PNG + Judul + Deskripsi (Rata Tengah) */}
+            {/* Ilustrasi PNG (Hero Glide) + Judul & Deskripsi */}
             <div
               style={{
                 paddingTop: "calc(16 * var(--u))",
                 marginBottom: "calc(22 * var(--u))",
               }}
-              className={`flex flex-col items-center text-center transition-[opacity,transform] duration-500 ease-out ${
-                isCollapsing
-                  ? "-translate-y-[calc(8*var(--u))] opacity-0"
-                  : "translate-y-0 opacity-100"
-              }`}
+              className="flex flex-col items-center text-center"
             >
               <div
-                style={{
-                  width: "calc(196 * var(--u))",
-                  height: "calc(132 * var(--u))",
-                  marginBottom: "calc(12 * var(--u))",
-                }}
-                className="flex items-center justify-center"
+                style={heroIllustrationStyle}
+                className="relative z-10 flex items-center justify-center"
               >
                 <img
                   src={illustrationSrc}
@@ -534,24 +538,32 @@ export default function OtpVerificationSheet({
                 />
               </div>
 
-              <h3
-                id={!showLottieStage ? "moku-otp-sheet-title" : undefined}
-                style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
-                className="font-display text-[calc(22*var(--u))] font-bold leading-tight tracking-[-0.02em] text-[#171717]"
+              <div
+                className={`flex flex-col items-center transition-[opacity,transform] duration-400 ease-out ${
+                  isCollapsing || showLottieStage
+                    ? "-translate-y-[calc(8*var(--u))] opacity-0"
+                    : "translate-y-0 opacity-100"
+                }`}
               >
-                {isEmail ? "Verifikasi Email" : "Verifikasi Nomor Telepon"}
-              </h3>
+                <h3
+                  id={!showLottieStage ? "moku-otp-sheet-title" : undefined}
+                  style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
+                  className="font-display text-[calc(22*var(--u))] font-bold leading-tight tracking-[-0.02em] text-[#171717]"
+                >
+                  {isEmail ? "Verifikasi Email" : "Verifikasi Nomor Telepon"}
+                </h3>
 
-              <p
-                style={{ margin: 0 }}
-                className="max-w-[90%] text-[calc(14*var(--u))] font-normal leading-[1.45] text-[#27272A]"
-              >
-                Masukkan kode OTP 6 digit yang telah dikirim ke{" "}
-                {isEmail ? "email" : "nomor"}{" "}
-                <span className="font-bold text-[#171717]">
-                  {formattedDestination}.
-                </span>
-              </p>
+                <p
+                  style={{ margin: 0 }}
+                  className="max-w-[90%] text-[calc(14*var(--u))] font-normal leading-[1.45] text-[#27272A]"
+                >
+                  Masukkan kode OTP 6 digit yang telah dikirim ke{" "}
+                  {isEmail ? "email" : "nomor"}{" "}
+                  <span className="font-bold text-[#171717]">
+                    {formattedDestination}.
+                  </span>
+                </p>
+              </div>
             </div>
 
             {/* 6 Kotak Input OTP */}
@@ -610,9 +622,9 @@ export default function OtpVerificationSheet({
 
             {/* Bagian Bawah Form: Kirim Ulang di ATAS tombol Verifikasi */}
             <div
-              className={`transition-[opacity,transform] duration-500 ease-out ${
-                isCollapsing
-                  ? "translate-y-[calc(8*var(--u))] opacity-0"
+              className={`transition-[opacity,transform] duration-400 ease-out ${
+                isCollapsing || showLottieStage
+                  ? "translate-y-[calc(10*var(--u))] opacity-0"
                   : "translate-y-0 opacity-100"
               }`}
             >
@@ -668,14 +680,14 @@ export default function OtpVerificationSheet({
           </div>
         </div>
 
-        {/* LAYER 2: Center Stage — Lottie Animasi Sukses */}
+        {/* LAYER 2: Center Stage — Lottie Lebih Besar + Micro-Interaksi Teks */}
         <div
           aria-hidden={!showLottieStage}
           style={{
             opacity: showLottieStage ? 1 : 0,
-            transform: showLottieStage ? "scale(1)" : "scale(0.86)",
+            transform: showLottieStage ? "scale(1)" : "scale(0.95)",
             transition:
-              "opacity 580ms cubic-bezier(0.22, 1, 0.36, 1), transform 680ms cubic-bezier(0.22, 1, 0.36, 1)",
+              "opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), transform 460ms cubic-bezier(0.22, 1, 0.36, 1)",
             willChange: "transform, opacity",
           }}
           className={`absolute inset-0 flex flex-col items-center justify-center text-center ${
@@ -684,10 +696,10 @@ export default function OtpVerificationSheet({
         >
           <div
             style={{
-              width: "calc(200 * var(--u))",
-              height: "calc(170 * var(--u))",
-              marginTop: "calc(4 * var(--u))",
-              marginBottom: "calc(-20 * var(--u))",
+              width: "calc(248 * var(--u))",
+              height: "calc(216 * var(--u))",
+              marginTop: "calc(-8 * var(--u))",
+              marginBottom: "calc(-22 * var(--u))",
             }}
             className="flex items-center justify-center overflow-visible"
           >
@@ -701,33 +713,91 @@ export default function OtpVerificationSheet({
                 style={{
                   width: "100%",
                   height: "100%",
-                  transform: "scale(1.12)",
+                  transform: "scale(1.22)",
                 }}
               />
             )}
           </div>
 
-          <h3
-            id={showLottieStage ? "moku-otp-sheet-title" : undefined}
-            style={{ margin: 0, marginBottom: "calc(5 * var(--u))" }}
-            className="relative z-10 font-display text-[calc(21*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+          {/* Wadah Teks Ber-animasi (Smooth Crossfade + Vertical Slide) */}
+          <div
+            style={{ minHeight: "calc(62 * var(--u))" }}
+            className="relative z-10 flex w-full items-start justify-center"
           >
-            {isLottieDone
-              ? isEmail
-                ? "Email Terverifikasi"
-                : "Nomor Terverifikasi"
-              : "Memverifikasi..."}
-          </h3>
+            {/* Status 1: Memverifikasi... */}
+            <div
+              aria-hidden={isLottieDone}
+              style={{
+                opacity: isLottieDone ? 0 : 1,
+                transform: isLottieDone
+                  ? "translate3d(0, calc(-10 * var(--u)), 0) scale(0.97)"
+                  : "translate3d(0, 0, 0) scale(1)",
+                filter: isLottieDone ? "blur(2px)" : "blur(0px)",
+                transition:
+                  "opacity 320ms ease-out, transform 360ms cubic-bezier(0.22, 1, 0.36, 1), filter 320ms ease-out",
+                willChange: "transform, opacity",
+              }}
+              className="absolute inset-x-0 top-0 flex flex-col items-center"
+            >
+              <h3
+                id={
+                  showLottieStage && !isLottieDone
+                    ? "moku-otp-sheet-title"
+                    : undefined
+                }
+                style={{ margin: 0, marginBottom: "calc(5 * var(--u))" }}
+                className="font-display text-[calc(21*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+              >
+                Memverifikasi...
+              </h3>
+              <p
+                style={{ margin: 0 }}
+                className="max-w-[85%] text-[calc(14*var(--u))] font-normal leading-[1.5] text-[#52525B]"
+              >
+                <span className="font-semibold text-[#171717]">
+                  {formattedDestination}
+                </span>{" "}
+                sedang diperiksa...
+              </p>
+            </div>
 
-          <p
-            style={{ margin: 0 }}
-            className="relative z-10 max-w-[85%] text-[calc(14*var(--u))] font-normal leading-[1.5] text-[#52525B]"
-          >
-            <span className="font-semibold text-[#171717]">
-              {formattedDestination}
-            </span>{" "}
-            {isLottieDone ? "berhasil divalidasi." : "sedang diperiksa..."}
-          </p>
+            {/* Status 2: Terverifikasi */}
+            <div
+              aria-hidden={!isLottieDone}
+              style={{
+                opacity: isLottieDone ? 1 : 0,
+                transform: isLottieDone
+                  ? "translate3d(0, 0, 0) scale(1)"
+                  : "translate3d(0, calc(12 * var(--u)), 0) scale(0.97)",
+                filter: isLottieDone ? "blur(0px)" : "blur(2px)",
+                transition:
+                  "opacity 420ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, transform 480ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, filter 400ms ease-out 80ms",
+                willChange: "transform, opacity",
+              }}
+              className="absolute inset-x-0 top-0 flex flex-col items-center"
+            >
+              <h3
+                id={
+                  showLottieStage && isLottieDone
+                    ? "moku-otp-sheet-title"
+                    : undefined
+                }
+                style={{ margin: 0, marginBottom: "calc(5 * var(--u))" }}
+                className="font-display text-[calc(21*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+              >
+                {isEmail ? "Email Terverifikasi" : "Nomor Terverifikasi"}
+              </h3>
+              <p
+                style={{ margin: 0 }}
+                className="max-w-[85%] text-[calc(14*var(--u))] font-normal leading-[1.5] text-[#52525B]"
+              >
+                <span className="font-semibold text-[#171717]">
+                  {formattedDestination}
+                </span>{" "}
+                berhasil divalidasi.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
