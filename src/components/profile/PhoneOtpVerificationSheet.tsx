@@ -34,13 +34,16 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
-// Urutan di fase lottie: tampil "Memverifikasi..." -> setelah jeda ini muncul centang & "Nomor Terverifikasi"
-const PHONE_CHECK_APPEAR_DELAY_MS = 1350;
-// Jeda tahan setelah centang & "Nomor Terverifikasi" muncul sebelum bottom sheet meluncur turun
+// Fallback delay bila event enterFrame tidak terbaca pada perangkat tertentu
+const PHONE_CHECK_APPEAR_DELAY_MS = 3800;
+// Rasio progres animasi Lottie saat tahap akhir/centang muncul (sama seperti verifikasi email)
+const PHONE_CHECK_PROGRESS_THRESHOLD = 0.82;
+// Jeda tahan setelah "Nomor Terverifikasi" muncul sebelum bottom sheet meluncur turun
 const PHONE_POST_HOLD_MS = 2800;
-const PHONE_PLAYBACK_SPEED = 0.72;
-const PHONE_STAGE_SCALE = 1.42;
-// Frame diam saat ikon ponsel sudah terlihat utuh (bisa digeser ke 15, 25, 30 jika perlu)
+const PHONE_PLAYBACK_SPEED = 0.75;
+// Skala lebih besar untuk mengompensasi padding kanvas pada otp-nomor.json
+const PHONE_STAGE_SCALE = 2.35;
+// Frame diam saat ikon ponsel sudah terlihat utuh
 const PHONE_IDLE_FRAME = 20;
 
 const SHAKE_DURATION_MS = 460;
@@ -127,28 +130,30 @@ export default function PhoneOtpVerificationSheet({
     }
   }, []);
 
-  useEffect(() => {
-    clearAllTimers();
-    sessionIdRef.current += 1;
-
-    if (!isOpen) {
-      isVerifyingRef.current = false;
-      hasStartedLottieRef.current = false;
-      isCheckRevealedRef.current = false;
-      hasScheduledCloseRef.current = false;
-      return;
-    }
-
+  const resetSheetState = useCallback(() => {
     isVerifyingRef.current = false;
     hasStartedLottieRef.current = false;
     isCheckRevealedRef.current = false;
-    hasScheduledCloseRef.current = false
+    hasScheduledCloseRef.current = false;
     setDigits(Array(OTP_LENGTH).fill(""));
     setActiveIndex(0);
     setPoppedIndex(null);
     setIsShaking(false);
     setShowVerifiedText(false);
     setPhase("input");
+    pauseAtIdleFrame();
+  }, [pauseAtIdleFrame]);
+
+  useEffect(() => {
+    clearAllTimers();
+    sessionIdRef.current += 1;
+
+    if (!isOpen) {
+      resetSheetState();
+      return;
+    }
+
+    resetSheetState();
 
     idleFrameTimerRef.current = window.setTimeout(() => {
       idleFrameTimerRef.current = null;
@@ -163,7 +168,14 @@ export default function PhoneOtpVerificationSheet({
     return () => {
       clearAllTimers();
     };
-  }, [clearAllTimers, destination, focusBox, isOpen, pauseAtIdleFrame]);
+  }, [
+    clearAllTimers,
+    destination,
+    focusBox,
+    isOpen,
+    pauseAtIdleFrame,
+    resetSheetState,
+  ]);
 
   const scheduleCloseAfterVerified = useCallback(
     (activeSession: number) => {
@@ -185,11 +197,28 @@ export default function PhoneOtpVerificationSheet({
         closeHoldTimerRef.current = null;
         if (sessionIdRef.current !== activeSession) return;
         sheetRef.current?.closeSheet(() => {
+          resetSheetState();
           onVerifySuccess();
         });
       }, PHONE_POST_HOLD_MS);
     },
-    [onVerifySuccess]
+    [onVerifySuccess, resetSheetState]
+  );
+
+  const revealVerifiedState = useCallback(
+    (activeSession: number) => {
+      if (sessionIdRef.current !== activeSession || isCheckRevealedRef.current) {
+        return;
+      }
+      if (revealTextTimerRef.current !== null) {
+        window.clearTimeout(revealTextTimerRef.current);
+        revealTextTimerRef.current = null;
+      }
+      isCheckRevealedRef.current = true;
+      setShowVerifiedText(true);
+      scheduleCloseAfterVerified(activeSession);
+    },
+    [scheduleCloseAfterVerified]
   );
 
   useEffect(() => {
@@ -200,7 +229,42 @@ export default function PhoneOtpVerificationSheet({
     setShowVerifiedText(false);
     isCheckRevealedRef.current = false;
 
+    const animItem = phoneLottieRef.current as
+      | (LottieRefCurrentProps & {
+          animationItem?: {
+            totalFrames?: number;
+            currentFrame?: number;
+            addEventListener?: (
+              name: string,
+              cb: (e: { currentTime?: number; totalTime?: number }) => void
+            ) => void;
+            removeEventListener?: (
+              name: string,
+              cb: (e: { currentTime?: number; totalTime?: number }) => void
+            ) => void;
+          };
+        })
+      | null;
+
+    const handleEnterFrame = (e: {
+      currentTime?: number;
+      totalTime?: number;
+    }) => {
+      if (sessionIdRef.current !== activeSession || isCheckRevealedRef.current) {
+        return;
+      }
+      const total = e.totalTime || animItem?.animationItem?.totalFrames || 0;
+      const current =
+        typeof e.currentTime === "number"
+          ? e.currentTime
+          : animItem?.animationItem?.currentFrame ?? 0;
+      if (total > 0 && current / total >= PHONE_CHECK_PROGRESS_THRESHOLD) {
+        revealVerifiedState(activeSession);
+      }
+    };
+
     try {
+      animItem?.animationItem?.addEventListener?.("enterFrame", handleEnterFrame);
       phoneLottieRef.current?.setSpeed(PHONE_PLAYBACK_SPEED);
       phoneLottieRef.current?.goToAndPlay(0, true);
     } catch {
@@ -214,22 +278,30 @@ export default function PhoneOtpVerificationSheet({
 
     revealTextTimerRef.current = window.setTimeout(() => {
       revealTextTimerRef.current = null;
-      if (sessionIdRef.current !== activeSession || isCheckRevealedRef.current) {
-        return;
-      }
-      isCheckRevealedRef.current = true;
-      setShowVerifiedText(true);
-      scheduleCloseAfterVerified(activeSession);
+      revealVerifiedState(activeSession);
     }, PHONE_CHECK_APPEAR_DELAY_MS);
-  }, [phase, scheduleCloseAfterVerified]);
+
+    return () => {
+      try {
+        animItem?.animationItem?.removeEventListener?.(
+          "enterFrame",
+          handleEnterFrame
+        );
+      } catch {
+        // ignore
+      }
+    };
+  }, [phase, revealVerifiedState]);
 
   const handleCancelClose = useCallback(() => {
     if (isVerifyingRef.current || phase !== "input") return;
     triggerLightHaptic(4);
     clearAllTimers();
     inputRefs.current.forEach((el) => el?.blur());
-    sheetRef.current?.closeSheet();
-  }, [clearAllTimers, phase]);
+    sheetRef.current?.closeSheet(() => {
+      resetSheetState();
+    });
+  }, [clearAllTimers, phase, resetSheetState]);
 
   const triggerBoxPop = useCallback((idx: number) => {
     if (popTimerRef.current !== null) {
@@ -511,14 +583,14 @@ export default function PhoneOtpVerificationSheet({
   const isTransitioningOut = isCollapsing || showLottieStage;
 
   const heroLottieStyle: CSSProperties = {
-    width: "calc(176 * var(--u))",
-    height: "calc(116 * var(--u))",
-    marginTop: "calc(-12 * var(--u))",
-    marginBottom: "calc(-4 * var(--u))",
+    width: "calc(204 * var(--u))",
+    height: "calc(142 * var(--u))",
+    marginTop: "calc(-8 * var(--u))",
+    marginBottom: "calc(2 * var(--u))",
     transform: showLottieStage
-      ? `translate3d(0, calc(64 * var(--u)), 0) scale(${PHONE_STAGE_SCALE})`
+      ? `translate3d(0, calc(42 * var(--u)), 0) scale(${PHONE_STAGE_SCALE})`
       : isCollapsing
-      ? "translate3d(0, calc(-6 * var(--u)), 0) scale(1.06)"
+      ? "translate3d(0, calc(-6 * var(--u)), 0) scale(1.08)"
       : "translate3d(0, 0, 0) scale(1)",
     transition: "transform 640ms cubic-bezier(0.22, 1, 0.36, 1)",
     willChange: "transform",
@@ -528,14 +600,17 @@ export default function PhoneOtpVerificationSheet({
     <MokuBottomSheet
       ref={sheetRef}
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={() => {
+        resetSheetState();
+        onClose();
+      }}
       ariaLabelledBy="moku-phone-otp-sheet-title"
       backButtonPriority={9999}
       zIndexClassName="z-[9998]"
       bottomPaddingUnits={20}
     >
       <div
-        style={{ minHeight: "calc(340 * var(--u))" }}
+        style={{ minHeight: "calc(396 * var(--u))" }}
         className="relative flex flex-col justify-center"
       >
         <div
@@ -586,7 +661,7 @@ export default function PhoneOtpVerificationSheet({
                   style={{
                     width: "100%",
                     height: "100%",
-                    transform: "scale(1.18)",
+                    transform: "scale(1.25)",
                   }}
                 />
               </div>
@@ -737,10 +812,10 @@ export default function PhoneOtpVerificationSheet({
         >
           <div
             style={{
-              width: "calc(220 * var(--u))",
-              height: "calc(176 * var(--u))",
+              width: "calc(260 * var(--u))",
+              height: "calc(236 * var(--u))",
               marginTop: "calc(0 * var(--u))",
-              marginBottom: "calc(12 * var(--u))",
+              marginBottom: "calc(16 * var(--u))",
             }}
             aria-hidden="true"
           />
@@ -908,4 +983,4 @@ export default function PhoneOtpVerificationSheet({
       `}</style>
     </MokuBottomSheet>
   );
-}
+        }
