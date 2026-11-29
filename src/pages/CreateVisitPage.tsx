@@ -510,11 +510,11 @@ function ElasticBottomSheet({
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="flex h-[calc(32*var(--u))] w-[calc(32*var(--u))] items-center justify-center rounded-full text-[#5A555F] transition-colors duration-[260ms] active:bg-[#F2F2F5]"
+            className="flex h-[calc(34*var(--u))] w-[calc(34*var(--u))] cursor-pointer items-center justify-center rounded-full bg-[#F2F2F5] text-[#27272A] transition-[transform,background-color] duration-[260ms] active:scale-90 active:bg-[#E4E4EA]"
           >
             <X
               weight="bold"
-              className="h-[calc(18*var(--u))] w-[calc(18*var(--u))]"
+              className="h-[calc(16*var(--u))] w-[calc(16*var(--u))]"
             />
           </button>
         </div>
