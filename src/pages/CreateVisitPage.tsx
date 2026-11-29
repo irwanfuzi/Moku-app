@@ -340,6 +340,12 @@ function ElasticBottomSheet({
   const [dragY, setDragY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
+  const isClosingRef = useRef(false);
+  const closeTimerRef = useRef<number | null>(null);
+  const unmountTimerRef = useRef<number | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const dragRef = useRef({
     pointerId: null as number | null,
     startY: 0,
@@ -349,8 +355,39 @@ function ElasticBottomSheet({
     hasDragged: false,
   });
 
+  const clearCloseTimers = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (unmountTimerRef.current !== null) {
+      window.clearTimeout(unmountTimerRef.current);
+      unmountTimerRef.current = null;
+    }
+  }, []);
+
+  const animateClose = useCallback(
+    (afterClose?: () => void) => {
+      if (isClosingRef.current) return;
+      isClosingRef.current = true;
+      clearCloseTimers();
+      setIsDragging(false);
+      setVisible(false);
+
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        isClosingRef.current = false;
+        onCloseRef.current();
+        afterClose?.();
+      }, SHEET_TRANSITION_MS);
+    },
+    [clearCloseTimers]
+  );
+
   useEffect(() => {
     if (isOpen) {
+      clearCloseTimers();
+      isClosingRef.current = false;
       setMounted(true);
       setDragY(0);
       setIsDragging(false);
@@ -365,25 +402,35 @@ function ElasticBottomSheet({
     } else {
       setIsDragging(false);
       setVisible(false);
-      const timer = window.setTimeout(() => {
+      if (unmountTimerRef.current !== null) {
+        window.clearTimeout(unmountTimerRef.current);
+      }
+      unmountTimerRef.current = window.setTimeout(() => {
+        unmountTimerRef.current = null;
+        isClosingRef.current = false;
         setMounted(false);
         setDragY(0);
       }, SHEET_UNMOUNT_MS);
-      return () => window.clearTimeout(timer);
     }
-  }, [isOpen]);
+  }, [isOpen, clearCloseTimers]);
+
+  useEffect(() => {
+    return () => {
+      clearCloseTimers();
+    };
+  }, [clearCloseTimers]);
 
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") animateClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, animateClose]);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (!visible) return;
+    if (!visible || isClosingRef.current) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
 
     const target = e.target as HTMLElement | null;
@@ -450,7 +497,7 @@ function ElasticBottomSheet({
     setIsDragging(false);
 
     if (finalDelta >= 80 || (finalDelta > 24 && velocity >= 0.5)) {
-      onClose();
+      animateClose();
     } else {
       setDragY(0);
     }
@@ -471,7 +518,7 @@ function ElasticBottomSheet({
       className="fixed inset-0 z-[9999] flex items-end justify-center select-none [-webkit-touch-callout:none] [-webkit-user-select:none]"
     >
       <div
-        onClick={onClose}
+        onClick={() => animateClose()}
         style={{
           opacity: backdropOpacity,
           transition: isDragging
@@ -508,7 +555,7 @@ function ElasticBottomSheet({
           </h3>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => animateClose()}
             aria-label="Tutup"
             className="flex h-[calc(34*var(--u))] w-[calc(34*var(--u))] cursor-pointer items-center justify-center rounded-full bg-[#F2F2F5] text-[#27272A] transition-[transform,background-color] duration-[260ms] active:scale-90 active:bg-[#E4E4EA]"
           >
