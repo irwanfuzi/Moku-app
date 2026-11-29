@@ -34,10 +34,10 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
-// Sesuaikan angka ini bila tulisan "Nomor Terverifikasi" muncul lebih cepat/lambat dari centang
-const PHONE_CHECK_APPEAR_DELAY_MS = 950;
-// Jeda tahan setelah centang & tulisan terverifikasi muncul sebelum bottom sheet meluncur turun
-const PHONE_POST_HOLD_MS = 3600;
+// Urutan di fase lottie: tampil "Memverifikasi..." -> setelah jeda ini muncul centang & "Nomor Terverifikasi"
+const PHONE_CHECK_APPEAR_DELAY_MS = 1350;
+// Jeda tahan setelah centang & "Nomor Terverifikasi" muncul sebelum bottom sheet meluncur turun
+const PHONE_POST_HOLD_MS = 2800;
 const PHONE_PLAYBACK_SPEED = 0.72;
 const PHONE_STAGE_SCALE = 1.42;
 // Frame diam saat ikon ponsel sudah terlihat utuh (bisa digeser ke 15, 25, 30 jika perlu)
@@ -218,7 +218,6 @@ export default function PhoneOtpVerificationSheet({
         return;
       }
       isCheckRevealedRef.current = true;
-      // Tanpa getar/haptic saat status berhasil muncul
       setShowVerifiedText(true);
       scheduleCloseAfterVerified(activeSession);
     }, PHONE_CHECK_APPEAR_DELAY_MS);
