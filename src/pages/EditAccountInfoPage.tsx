@@ -32,10 +32,9 @@ import {
 import { useAppLayout } from "@/components/layout/app-shell";
 import CameraCaptureOverlay from "@/components/profile/CameraCaptureOverlay";
 import DeletePhotoConfirmSheet from "@/components/profile/DeletePhotoConfirmSheet";
+import EmailOtpVerificationSheet from "@/components/profile/EmailOtpVerificationSheet";
 import GalleryPickerOverlay from "@/components/profile/GalleryPickerOverlay";
-import OtpVerificationSheet, {
-  type OtpTarget,
-} from "@/components/profile/OtpVerificationSheet";
+import PhoneOtpVerificationSheet from "@/components/profile/PhoneOtpVerificationSheet";
 import MokuBottomSheet, {
   type MokuBottomSheetRef,
 } from "@/components/ui/MokuBottomSheet";
@@ -86,6 +85,7 @@ const MASH_PATTERNS = [
   "ngasal",
 ];
 
+type OtpTarget = "email" | "phone";
 type FieldKey = "fullName" | "username" | "email" | "phone";
 type FieldErrors = Partial<Record<FieldKey, string>>;
 type UsernameCheckStatus = "idle" | "checking" | "available" | "taken";
@@ -472,7 +472,6 @@ export default function EditAccountInfoPage() {
 
   const openOtpVerification = useCallback(
     (target: OtpTarget, destination: string) => {
-      // Cegah klik kedua selama snackbar tampil atau sheet sudah terbuka
       if (isSendingOtpRef.current || otpModal) return;
 
       if (otpOpenDelayRef.current !== null) {
@@ -490,7 +489,6 @@ export default function EditAccountInfoPage() {
         "success"
       );
 
-      // Tutup snackbar lebih cepat (~1.15 detik), lalu naikkan bottom sheet setelah snackbar menghilang
       otpOpenDelayRef.current = window.setTimeout(() => {
         dismissToast();
         otpOpenDelayRef.current = window.setTimeout(() => {
@@ -1572,20 +1570,23 @@ export default function EditAccountInfoPage() {
         </div>
       </MokuBottomSheet>
 
-      {/* Bottom Sheet Verifikasi OTP Email / Nomor Telepon */}
-      <OtpVerificationSheet
-        isOpen={Boolean(otpModal)}
-        target={otpModal?.target ?? "email"}
+      {/* Bottom Sheet Verifikasi OTP Email */}
+      <EmailOtpVerificationSheet
+        isOpen={Boolean(otpModal && otpModal.target === "email")}
         destination={otpModal?.destination ?? ""}
         resendCooldown={otpModal?.resendCooldown ?? 0}
         error={otpModal?.error}
-        onClose={() => setOtpModal(null)}
+        onClose={() => {
+          isSendingOtpRef.current = false;
+          setSendingOtpTarget(null);
+          setOtpModal(null);
+        }}
         onChangeDestination={() => {
-          const targetId =
-            otpModal?.target === "phone" ? "edit-phone" : "edit-email";
+          isSendingOtpRef.current = false;
+          setSendingOtpTarget(null);
           setOtpModal(null);
           window.setTimeout(() => {
-            document.getElementById(targetId)?.focus();
+            document.getElementById("edit-email")?.focus();
           }, 120);
         }}
         onClearError={() => {
@@ -1599,7 +1600,7 @@ export default function EditAccountInfoPage() {
           triggerToast("Kode OTP baru telah dikirim ulang.", "success");
         }}
         onVerify={(code) => {
-          if (!otpModal) return false;
+          if (!otpModal || otpModal.target !== "email") return false;
           const cleanCode = code.trim();
           if (cleanCode.length !== 6) {
             setOtpModal((prev) =>
@@ -1623,25 +1624,84 @@ export default function EditAccountInfoPage() {
           return true;
         }}
         onVerifySuccess={() => {
-          if (!otpModal) return;
-          if (otpModal.target === "email") {
-            setVerifiedEmail(otpModal.destination.trim().toLowerCase());
-            setShowEmailOtpNotice(false);
-            clearFieldError("email");
-            triggerToast(
-              "Email baru berhasil diverifikasi.",
-              "success",
-              SNACKBAR_SHOW_DELAY_MS
+          if (!otpModal || otpModal.target !== "email") return;
+          const verifiedAddr = otpModal.destination.trim().toLowerCase();
+          setVerifiedEmail(verifiedAddr);
+          setShowEmailOtpNotice(false);
+          clearFieldError("email");
+          setOtpModal(null);
+          triggerToast(
+            "Email baru berhasil diverifikasi.",
+            "success",
+            SNACKBAR_SHOW_DELAY_MS
+          );
+        }}
+      />
+
+      {/* Bottom Sheet Verifikasi OTP Nomor Telepon */}
+      <PhoneOtpVerificationSheet
+        isOpen={Boolean(otpModal && otpModal.target === "phone")}
+        destination={otpModal?.destination ?? ""}
+        resendCooldown={otpModal?.resendCooldown ?? 0}
+        error={otpModal?.error}
+        onClose={() => {
+          isSendingOtpRef.current = false;
+          setSendingOtpTarget(null);
+          setOtpModal(null);
+        }}
+        onChangeDestination={() => {
+          isSendingOtpRef.current = false;
+          setSendingOtpTarget(null);
+          setOtpModal(null);
+          window.setTimeout(() => {
+            document.getElementById("edit-phone")?.focus();
+          }, 120);
+        }}
+        onClearError={() => {
+          setOtpModal((prev) => (prev ? { ...prev, error: undefined } : null));
+        }}
+        onResend={() => {
+          triggerHaptic(6);
+          setOtpModal((prev) =>
+            prev ? { ...prev, resendCooldown: 30, error: undefined } : null
+          );
+          triggerToast("Kode OTP baru telah dikirim ulang.", "success");
+        }}
+        onVerify={(code) => {
+          if (!otpModal || otpModal.target !== "phone") return false;
+          const cleanCode = code.trim();
+          if (cleanCode.length !== 6) {
+            setOtpModal((prev) =>
+              prev ? { ...prev, error: "Masukkan 6 digit kode OTP." } : null
             );
-          } else {
-            setVerifiedPhone(otpModal.destination.trim());
-            clearFieldError("phone");
-            triggerToast(
-              "Nomor telepon baru berhasil diverifikasi.",
-              "success",
-              SNACKBAR_SHOW_DELAY_MS
-            );
+            return false;
           }
+
+          if (cleanCode !== DEMO_OTP_CODE) {
+            setOtpModal((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    error: `Kode OTP tidak sesuai (gunakan ${DEMO_OTP_CODE}).`,
+                  }
+                : null
+            );
+            return false;
+          }
+
+          return true;
+        }}
+        onVerifySuccess={() => {
+          if (!otpModal || otpModal.target !== "phone") return;
+          const verifiedNum = otpModal.destination.trim();
+          setVerifiedPhone(verifiedNum);
+          clearFieldError("phone");
+          setOtpModal(null);
+          triggerToast(
+            "Nomor telepon baru berhasil diverifikasi.",
+            "success",
+            SNACKBAR_SHOW_DELAY_MS
+          );
         }}
       />
 
@@ -1774,4 +1834,4 @@ export default function EditAccountInfoPage() {
       `}</style>
     </main>
   );
-          }
+}
