@@ -36,8 +36,8 @@ interface OtpVerificationSheetProps {
 
 const OTP_LENGTH = 6;
 const AUTO_VERIFY_DELAY_MS = 320;
-const KEYBOARD_SETTLE_MS = 1150;
-const COLLAPSE_STAGE_MS = 520;
+const KEYBOARD_SETTLE_MS = 1650;
+const COLLAPSE_STAGE_MS = 540;
 const POST_LOTTIE_HOLD_MS = 1850;
 const LOTTIE_FALLBACK_TIMEOUT_MS = 4800;
 const LOTTIE_PLAYBACK_SPEED = 0.88;
@@ -224,7 +224,7 @@ export default function OtpVerificationSheet({
         return;
       }
 
-      // Tahap 1: Tutup keyboard & tampilkan Progress Fill pada tombol "Memverifikasi..."
+      // Tahap 1: Tutup keyboard & jalankan Progress Fill pada tombol "Memverifikasi..."
       inputRefs.current.forEach((el) => el?.blur());
       setPhase("verifying");
       triggerLightHaptic(6);
@@ -665,7 +665,7 @@ export default function OtpVerificationSheet({
                 )}
               </div>
 
-              {/* Tombol Verifikasi dengan Opsi 3: Progress Fill dari kiri ke kanan */}
+              {/* Tombol Verifikasi dengan Progress Fill mulai dari sisi kiri paling ujung */}
               <button
                 type="button"
                 onClick={() => executeVerify(digits.join(""))}
@@ -681,7 +681,7 @@ export default function OtpVerificationSheet({
                 {phase === "verifying" && (
                   <span
                     aria-hidden="true"
-                    className="moku-progress-fill pointer-events-none absolute inset-y-0 left-0 bg-[#5B0213]"
+                    className="moku-progress-fill pointer-events-none absolute inset-0 origin-left bg-[#5B0213]"
                   />
                 )}
                 <span className="relative z-10">
@@ -805,7 +805,10 @@ export default function OtpVerificationSheet({
           outline: none !important;
         }
         .moku-progress-fill {
-          animation: moku-btn-progress ${KEYBOARD_SETTLE_MS}ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          transform: scaleX(0);
+          transform-origin: left center;
+          will-change: transform;
+          animation: moku-btn-progress ${KEYBOARD_SETTLE_MS}ms linear forwards;
         }
         .moku-otp-content-in {
           animation: moku-otp-rise 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -821,10 +824,10 @@ export default function OtpVerificationSheet({
         }
         @keyframes moku-btn-progress {
           from {
-            width: 0%;
+            transform: scaleX(0);
           }
           to {
-            width: 100%;
+            transform: scaleX(1);
           }
         }
         @keyframes moku-otp-rise {
