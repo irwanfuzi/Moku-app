@@ -34,8 +34,8 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
-// Khusus animasi otp-email.json: sesuaikan angka ini bila teks terverifikasi ingin lebih cepat/lambat dari centang
-const EMAIL_CHECK_APPEAR_DELAY_MS = 1150;
+// Disesuaikan agar tulisan muncul setelah amplop menutup & centang tampil (bisa digeser sesuai durasi file JSON)
+const EMAIL_CHECK_APPEAR_DELAY_MS = 1950;
 const EMAIL_POST_HOLD_MS = 2800;
 const EMAIL_PLAYBACK_SPEED = 0.85;
 const EMAIL_STAGE_SCALE = 1.42;
@@ -86,7 +86,9 @@ export default function EmailOtpVerificationSheet({
   const [activeIndex, setActiveIndex] = useState(0);
   const [poppedIndex, setPoppedIndex] = useState<number | null>(null);
   const [isShaking, setIsShaking] = useState(false);
-  const [phase, setPhase] = useState<"input" | "verifying" | "collapsing" | "lottie">("input");
+  const [phase, setPhase] = useState<
+    "input" | "verifying" | "collapsing" | "lottie"
+  >("input");
   const [showVerifiedText, setShowVerifiedText] = useState(false);
 
   const focusBox = useCallback((idx: number) => {
@@ -204,7 +206,6 @@ export default function EmailOtpVerificationSheet({
       revealTextTimerRef.current = null;
       if (isCheckRevealedRef.current) return;
       isCheckRevealedRef.current = true;
-      // Tanpa getar/haptic saat status berhasil muncul
       setShowVerifiedText(true);
       scheduleCloseAfterVerified();
     }, EMAIL_CHECK_APPEAR_DELAY_MS);
