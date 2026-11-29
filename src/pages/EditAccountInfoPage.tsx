@@ -54,6 +54,7 @@ const EDGE_SWIPE_ZONE_PX = 40;
 const DISMISS_DISTANCE_PX = 76;
 const DISMISS_VELOCITY_PX_MS = 0.35;
 
+const EMAIL_VERIFY_BTN_EXIT_MS = 240;
 const SNACKBAR_SHOW_DELAY_MS = 140;
 const SNACKBAR_VISIBLE_MS = 3600;
 const SNACKBAR_EXIT_MS = 420;
@@ -237,6 +238,7 @@ export default function EditAccountInfoPage() {
   const [isDragging, setIsDragging] = useState(false);
 
   const [showEmailOtpNotice, setShowEmailOtpNotice] = useState(false);
+  const [isEmailVerifyExiting, setIsEmailVerifyExiting] = useState(false);
 
   const [verifiedEmail, setVerifiedEmail] = useState<string>(
     initialProfile.current.email.trim().toLowerCase()
@@ -282,6 +284,7 @@ export default function EditAccountInfoPage() {
   const toastExitRef = useRef<number | null>(null);
   const otpOpenDelayRef = useRef<number | null>(null);
   const emailUnlockTimerRef = useRef<number | null>(null);
+  const emailVerifyExitTimerRef = useRef<number | null>(null);
   const usernameCheckRef = useRef<number | null>(null);
   const emailTypingRef = useRef<number | null>(null);
   const emailOtpNoticeRef = useRef<number | null>(null);
@@ -321,10 +324,12 @@ export default function EditAccountInfoPage() {
 
     if (!needsEmailOtp || errors.email) {
       setShowEmailOtpNotice(false);
+      setIsEmailVerifyExiting(false);
       return;
     }
 
     emailOtpNoticeRef.current = window.setTimeout(() => {
+      setIsEmailVerifyExiting(false);
       setShowEmailOtpNotice(true);
     }, 340);
   }, [needsEmailOtp, errors.email]);
@@ -467,6 +472,9 @@ export default function EditAccountInfoPage() {
       }
       if (emailUnlockTimerRef.current !== null) {
         window.clearTimeout(emailUnlockTimerRef.current);
+      }
+      if (emailVerifyExitTimerRef.current !== null) {
+        window.clearTimeout(emailVerifyExitTimerRef.current);
       }
       if (usernameCheckRef.current !== null) {
         window.clearTimeout(usernameCheckRef.current);
@@ -1167,12 +1175,21 @@ export default function EditAccountInfoPage() {
                       disabled={
                         sendingOtpTarget !== null ||
                         Boolean(otpModal) ||
-                        isEmailFlowLocked
+                        isEmailFlowLocked ||
+                        isEmailVerifyExiting
                       }
                       onClick={() =>
                         openOtpVerification("email", normalizedEmail)
                       }
-                      className="moku-smooth-swap absolute right-[calc(6*var(--u))] flex h-[calc(30*var(--u))] cursor-pointer items-center justify-center rounded-[calc(7*var(--u))] bg-[#FDF2F4] px-[calc(8*var(--u))] text-[calc(11*var(--u))] font-semibold text-[#740319] transition-colors duration-250 active:bg-[#F9DCE2] disabled:pointer-events-none disabled:opacity-55"
+                      style={{
+                        opacity: isEmailVerifyExiting ? 0 : 1,
+                        transform: isEmailVerifyExiting
+                          ? "translate3d(6px, 0, 0) scale(0.95)"
+                          : "translate3d(0, 0, 0) scale(1)",
+                        transition: `opacity ${EMAIL_VERIFY_BTN_EXIT_MS}ms cubic-bezier(0.22, 1, 0.36, 1), transform ${EMAIL_VERIFY_BTN_EXIT_MS}ms cubic-bezier(0.22, 1, 0.36, 1), background-color 250ms ease-out`,
+                        willChange: "opacity, transform",
+                      }}
+                      className="moku-smooth-swap absolute right-[calc(6*var(--u))] flex h-[calc(30*var(--u))] cursor-pointer items-center justify-center rounded-[calc(7*var(--u))] bg-[#FDF2F4] px-[calc(8*var(--u))] text-[calc(11*var(--u))] font-semibold text-[#740319] active:bg-[#F9DCE2] disabled:pointer-events-none disabled:opacity-55"
                     >
                       {sendingOtpTarget === "email"
                         ? "Mengirim..."
@@ -1200,7 +1217,15 @@ export default function EditAccountInfoPage() {
                 {showEmailOtpNotice && (
                   <div
                     key="email-otp-banner"
-                    style={{ marginTop: "calc(6 * var(--u))" }}
+                    style={{
+                      marginTop: "calc(6 * var(--u))",
+                      opacity: isEmailVerifyExiting ? 0 : 1,
+                      transform: isEmailVerifyExiting
+                        ? "translate3d(0, -4px, 0)"
+                        : "translate3d(0, 0, 0)",
+                      transition: `opacity ${EMAIL_VERIFY_BTN_EXIT_MS}ms cubic-bezier(0.22, 1, 0.36, 1), transform ${EMAIL_VERIFY_BTN_EXIT_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`,
+                      willChange: "opacity, transform",
+                    }}
                     className="moku-smooth-swap flex w-full items-center gap-[calc(6*var(--u))] rounded-[calc(8*var(--u))] border border-[#E5E7EB] bg-[#F2F3F5] px-[calc(8*var(--u))] py-[calc(6*var(--u))]"
                   >
                     <Info
@@ -1659,17 +1684,21 @@ export default function EditAccountInfoPage() {
           if (!otpModal || otpModal.target !== "email") return;
           const verifiedAddr = otpModal.destination.trim().toLowerCase();
           setVerifiedEmail(verifiedAddr);
-          setShowEmailOtpNotice(false);
-          clearFieldError("email");
           setOtpModal(null);
           isSendingOtpRef.current = false;
           setSendingOtpTarget(null);
 
-          triggerToast(
-            "Email baru berhasil diverifikasi.",
-            "success",
-            SNACKBAR_SHOW_DELAY_MS
-          );
+          setIsEmailVerifyExiting(true);
+          if (emailVerifyExitTimerRef.current !== null) {
+            window.clearTimeout(emailVerifyExitTimerRef.current);
+          }
+          emailVerifyExitTimerRef.current = window.setTimeout(() => {
+            emailVerifyExitTimerRef.current = null;
+            setShowEmailOtpNotice(false);
+            setIsEmailVerifyExiting(false);
+            clearFieldError("email");
+            triggerToast("Email baru berhasil diverifikasi.", "success", 0);
+          }, EMAIL_VERIFY_BTN_EXIT_MS);
 
           if (emailUnlockTimerRef.current !== null) {
             window.clearTimeout(emailUnlockTimerRef.current);
@@ -1677,7 +1706,7 @@ export default function EditAccountInfoPage() {
           emailUnlockTimerRef.current = window.setTimeout(() => {
             emailUnlockTimerRef.current = null;
             releaseEmailFlowLock();
-          }, SNACKBAR_SHOW_DELAY_MS + 120);
+          }, EMAIL_VERIFY_BTN_EXIT_MS + 120);
         }}
       />
 
