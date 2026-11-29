@@ -34,8 +34,10 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
-// Disesuaikan agar tulisan "Email Terverifikasi" muncul setelah amplop menutup & centang hijau tampil
+// Fallback delay bila event enterFrame tidak terbaca pada perangkat tertentu
 const EMAIL_CHECK_APPEAR_DELAY_MS = 3400;
+// Rasio progres animasi Lottie saat tanda centang hijau mulai muncul
+const EMAIL_CHECK_PROGRESS_THRESHOLD = 0.78;
 const EMAIL_POST_HOLD_MS = 2800;
 const EMAIL_PLAYBACK_SPEED = 0.75;
 const EMAIL_STAGE_SCALE = 1.42;
@@ -190,6 +192,22 @@ export default function EmailOtpVerificationSheet({
     [onVerifySuccess]
   );
 
+  const revealVerifiedState = useCallback(
+    (activeSession: number) => {
+      if (sessionIdRef.current !== activeSession || isCheckRevealedRef.current) {
+        return;
+      }
+      if (revealTextTimerRef.current !== null) {
+        window.clearTimeout(revealTextTimerRef.current);
+        revealTextTimerRef.current = null;
+      }
+      isCheckRevealedRef.current = true;
+      setShowVerifiedText(true);
+      scheduleCloseAfterVerified(activeSession);
+    },
+    [scheduleCloseAfterVerified]
+  );
+
   useEffect(() => {
     if (phase !== "lottie" || hasStartedLottieRef.current) return;
     hasStartedLottieRef.current = true;
@@ -198,7 +216,42 @@ export default function EmailOtpVerificationSheet({
     setShowVerifiedText(false);
     isCheckRevealedRef.current = false;
 
+    const animItem = emailLottieRef.current as
+      | (LottieRefCurrentProps & {
+          animationItem?: {
+            totalFrames?: number;
+            currentFrame?: number;
+            addEventListener?: (
+              name: string,
+              cb: (e: { currentTime?: number; totalTime?: number }) => void
+            ) => void;
+            removeEventListener?: (
+              name: string,
+              cb: (e: { currentTime?: number; totalTime?: number }) => void
+            ) => void;
+          };
+        })
+      | null;
+
+    const handleEnterFrame = (e: {
+      currentTime?: number;
+      totalTime?: number;
+    }) => {
+      if (sessionIdRef.current !== activeSession || isCheckRevealedRef.current) {
+        return;
+      }
+      const total = e.totalTime || animItem?.animationItem?.totalFrames || 0;
+      const current =
+        typeof e.currentTime === "number"
+          ? e.currentTime
+          : animItem?.animationItem?.currentFrame ?? 0;
+      if (total > 0 && current / total >= EMAIL_CHECK_PROGRESS_THRESHOLD) {
+        revealVerifiedState(activeSession);
+      }
+    };
+
     try {
+      animItem?.animationItem?.addEventListener?.("enterFrame", handleEnterFrame);
       emailLottieRef.current?.setSpeed(EMAIL_PLAYBACK_SPEED);
       emailLottieRef.current?.goToAndPlay(0, true);
     } catch {
@@ -212,14 +265,20 @@ export default function EmailOtpVerificationSheet({
 
     revealTextTimerRef.current = window.setTimeout(() => {
       revealTextTimerRef.current = null;
-      if (sessionIdRef.current !== activeSession || isCheckRevealedRef.current) {
-        return;
-      }
-      isCheckRevealedRef.current = true;
-      setShowVerifiedText(true);
-      scheduleCloseAfterVerified(activeSession);
+      revealVerifiedState(activeSession);
     }, EMAIL_CHECK_APPEAR_DELAY_MS);
-  }, [phase, scheduleCloseAfterVerified]);
+
+    return () => {
+      try {
+        animItem?.animationItem?.removeEventListener?.(
+          "enterFrame",
+          handleEnterFrame
+        );
+      } catch {
+        // ignore
+      }
+    };
+  }, [phase, revealVerifiedState]);
 
   const handleCancelClose = useCallback(() => {
     if (isVerifyingRef.current || phase !== "input") return;
