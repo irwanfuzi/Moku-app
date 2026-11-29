@@ -388,7 +388,7 @@ export default function OtpVerificationSheet({
         boxShadow: "none",
         transform: `translate3d(${COLLAPSE_OFFSETS[idx]}, 0, 0) scale(0.32)`,
         opacity: 0,
-        transition: `transform 620ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, border-radius 420ms ease ${delay}ms, opacity 380ms ease-in${delay + 200}ms, background-color 280ms ease, color 180ms ease`,
+        transition: `transform 620ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, border-radius 420ms ease ${delay}ms, opacity 380ms ease-in ${delay + 200}ms, background-color 280ms ease, color 180ms ease`,
       };
     }
 
@@ -582,7 +582,33 @@ export default function OtpVerificationSheet({
                       onKeyDown={(e) => handleKeyDown(idx, e)}
                       onPaste={handlePaste}
                       style={getOtpBoxStyle(idx, isFocused, hasValue)}
-                      className={`moku-otp-input w-full text-center font-display font-bold leading-none caret-[#740319] transition-[border-color,background-color,box-shadow,color] duration-250 ease-out ${ isPopping && hasValue ? "moku-otp-pop" : "" }`} /> ); })} </div> </div>  {/* Pesan Error Validasi OTP */} {error && phase === "input" && ( <p role="alert" style={{ margin: 0, marginTop: "calc(10 * var(--u))" }} className="moku-otp-fade-in flex items-center justify-center gap-[calc(5*var(--u))] text-[calc(12*var(--u))] font-medium text-[#C8102E]" > <WarningCircle weight="fill" className="h-[calc(14*var(--u))] w-[calc(14*var(--u))] shrink-0" /> <span>{error}</span> </p> )}  {/* Bagian Bawah Form: Kirim Ulang di ATAS tombol Verifikasi */} <div className={`transition-[opacity,transform] duration-500 ease-out ${
+                      className={`moku-otp-input w-full text-center font-display font-bold leading-none caret-[#740319] transition-[border-color,background-color,box-shadow,color] duration-250 ease-out ${
+                        isPopping && hasValue ? "moku-otp-pop" : ""
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Pesan Error Validasi OTP */}
+            {error && phase === "input" && (
+              <p
+                role="alert"
+                style={{ margin: 0, marginTop: "calc(10 * var(--u))" }}
+                className="moku-otp-fade-in flex items-center justify-center gap-[calc(5*var(--u))] text-[calc(12*var(--u))] font-medium text-[#C8102E]"
+              >
+                <WarningCircle
+                  weight="fill"
+                  className="h-[calc(14*var(--u))] w-[calc(14*var(--u))] shrink-0"
+                />
+                <span>{error}</span>
+              </p>
+            )}
+
+            {/* Bagian Bawah Form: Kirim Ulang di ATAS tombol Verifikasi */}
+            <div
+              className={`transition-[opacity,transform] duration-500 ease-out ${
                 isCollapsing
                   ? "translate-y-[calc(8*var(--u))] opacity-0"
                   : "translate-y-0 opacity-100"
@@ -616,4 +642,170 @@ export default function OtpVerificationSheet({
                 type="button"
                 onClick={() => executeVerify(digits.join(""))}
                 disabled={isLocked || !isComplete}
-                className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(14*var(--u))] px-[calc(18*var(--u))] py-[calc(13*var(--u))] font-display text-[calc(15.5*var(--u))] font-semibold text-white transition-[transform,background-color,opacity] duration-300 ease-out active:scale
+                className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(14*var(--u))] px-[calc(18*var(--u))] py-[calc(13*var(--u))] font-display text-[calc(15.5*var(--u))] font-semibold text-white transition-[transform,background-color,opacity] duration-300 ease-out active:scale-[0.985] disabled:pointer-events-none disabled:cursor-not-allowed ${
+                  phase === "verifying"
+                    ? "bg-[#5B0213]"
+                    : isComplete
+                    ? "bg-[#740319] active:bg-[#5B0213]"
+                    : "bg-[#740319]/45"
+                }`}
+              >
+                {phase === "verifying" ? (
+                  <>
+                    <CircleNotch
+                      weight="bold"
+                      className="moku-spin-smooth h-[calc(18*var(--u))] w-[calc(18*var(--u))] text-white"
+                    />
+                    <span>Memverifikasi...</span>
+                  </>
+                ) : (
+                  <span>Verifikasi</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* LAYER 2: Center Stage — Lottie Animasi Sukses */}
+        <div
+          aria-hidden={!showLottieStage}
+          style={{
+            opacity: showLottieStage ? 1 : 0,
+            transform: showLottieStage ? "scale(1)" : "scale(0.86)",
+            transition:
+              "opacity 580ms cubic-bezier(0.22, 1, 0.36, 1), transform 680ms cubic-bezier(0.22, 1, 0.36, 1)",
+            willChange: "transform, opacity",
+          }}
+          className={`absolute inset-0 flex flex-col items-center justify-center text-center ${
+            showLottieStage ? "pointer-events-auto" : "pointer-events-none"
+          }`}
+        >
+          <div
+            style={{
+              width: "calc(200 * var(--u))",
+              height: "calc(170 * var(--u))",
+              marginTop: "calc(4 * var(--u))",
+              marginBottom: "calc(-20 * var(--u))",
+            }}
+            className="flex items-center justify-center overflow-visible"
+          >
+            {showLottieStage && (
+              <Lottie
+                lottieRef={lottieRef}
+                animationData={otpVerifiedAnim}
+                loop={false}
+                autoplay
+                onComplete={finishAndCloseSheet}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  transform: "scale(1.12)",
+                }}
+              />
+            )}
+          </div>
+
+          <h3
+            id={showLottieStage ? "moku-otp-sheet-title" : undefined}
+            style={{ margin: 0, marginBottom: "calc(5 * var(--u))" }}
+            className="relative z-10 font-display text-[calc(21*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+          >
+            {isLottieDone
+              ? isEmail
+                ? "Email Terverifikasi"
+                : "Nomor Terverifikasi"
+              : "Memverifikasi..."}
+          </h3>
+
+          <p
+            style={{ margin: 0 }}
+            className="relative z-10 max-w-[85%] text-[calc(14*var(--u))] font-normal leading-[1.5] text-[#52525B]"
+          >
+            <span className="font-semibold text-[#171717]">
+              {formattedDestination}
+            </span>{" "}
+            {isLottieDone ? "berhasil divalidasi." : "sedang diperiksa..."}
+          </p>
+        </div>
+      </div>
+
+      <style>{`
+        .moku-otp-input:focus,
+        .moku-otp-input:focus-visible {
+          outline: none !important;
+        }
+        .moku-spin-smooth {
+          animation: moku-spin 900ms linear infinite;
+        }
+        .moku-otp-content-in {
+          animation: moku-otp-rise 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .moku-otp-pop {
+          animation: moku-otp-box-pop 260ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .moku-otp-shake {
+          animation: moku-otp-box-shake 440ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+        }
+        .moku-otp-fade-in {
+          animation: moku-otp-fade 300ms ease-out both;
+        }
+        @keyframes moku-spin {
+          from {
+            transform: rotate(0deg);
+          }
+          to {
+            transform: rotate(360deg);
+          }
+        }
+        @keyframes moku-otp-rise {
+          from {
+            opacity: 0;
+            transform: translate3d(0, 12px, 0);
+          }
+          to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+          }
+        }
+        @keyframes moku-otp-box-pop {
+          0% {
+            transform: scale(0.94);
+          }
+          55% {
+            transform: scale(1.06);
+          }
+          100% {
+            transform: scale(1);
+          }
+        }
+        @keyframes moku-otp-box-shake {
+          0%, 100% {
+            transform: translate3d(0, 0, 0);
+          }
+          20% {
+            transform: translate3d(-6px, 0, 0);
+          }
+          40% {
+            transform: translate3d(6px, 0, 0);
+          }
+          60% {
+            transform: translate3d(-4px, 0, 0);
+          }
+          80% {
+            transform: translate3d(4px, 0, 0);
+          }
+        }
+        @keyframes moku-otp-fade {
+          from {
+            opacity: 0;
+            transform: translate3d(0, -4px, 0);
+          }
+          to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+          }
+        }
+      `}</style>
+    </MokuBottomSheet>
+  );
+}
