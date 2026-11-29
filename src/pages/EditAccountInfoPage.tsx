@@ -54,7 +54,7 @@ const EDGE_SWIPE_ZONE_PX = 40;
 const DISMISS_DISTANCE_PX = 76;
 const DISMISS_VELOCITY_PX_MS = 0.35;
 
-const EMAIL_VERIFY_BTN_EXIT_MS = 280;
+const EMAIL_VERIFY_BTN_EXIT_MS = 320;
 const SNACKBAR_SHOW_DELAY_MS = 80;
 const SNACKBAR_VISIBLE_MS = 3600;
 const SNACKBAR_EXIT_MS = 420;
@@ -870,7 +870,7 @@ export default function EditAccountInfoPage() {
   };
 
   const getInputClass = (hasError: boolean, hasPendingOtp = false) =>
-    `h-[calc(44*var(--u))] w-full rounded-[calc(10*var(--u))] border px-[calc(12*var(--u))] text-[calc(14*var(--u))] font-normal text-[#171717] outline-none transition-[border-color,box-shadow,background-color,padding-right] duration-300 ease-out placeholder:text-[#9E9EA9] ${
+    `h-[calc(44*var(--u))] w-full rounded-[calc(10*var(--u))] border px-[calc(12*var(--u))] text-[calc(14*var(--u))] font-normal text-[#171717] outline-none transition-[border-color,box-shadow,background-color,padding-right] duration-320 ease-out placeholder:text-[#9E9EA9] ${
       hasError
         ? "border-[#C8102E] bg-[#FFF9FA] focus:border-[#C8102E] focus:ring-2 focus:ring-[#C8102E]/15"
         : hasPendingOtp
@@ -1185,11 +1185,15 @@ export default function EditAccountInfoPage() {
                       onClick={() =>
                         openOtpVerification("email", normalizedEmail)
                       }
-                      className={`${
-                        isEmailVerifyExiting
-                          ? "moku-verify-btn-out pointer-events-none"
-                          : "moku-verify-btn-in"
-                      } absolute right-[calc(6*var(--u))] flex h-[calc(30*var(--u))] cursor-pointer items-center justify-center rounded-[calc(7*var(--u))] bg-[#FDF2F4] px-[calc(8*var(--u))] text-[calc(11*var(--u))] font-semibold text-[#740319] active:bg-[#F9DCE2] disabled:pointer-events-none disabled:opacity-55`}
+                      style={{
+                        opacity: isEmailVerifyExiting ? 0 : 1,
+                        transform: isEmailVerifyExiting
+                          ? "translate3d(4px, 0, 0) scale(0.96)"
+                          : "translate3d(0, 0, 0) scale(1)",
+                        transition: `opacity ${EMAIL_VERIFY_BTN_EXIT_MS}ms cubic-bezier(0.22, 1, 0.36, 1), transform ${EMAIL_VERIFY_BTN_EXIT_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`,
+                        willChange: "opacity, transform",
+                      }}
+                      className="moku-verify-chip-enter absolute right-[calc(6*var(--u))] flex h-[calc(30*var(--u))] cursor-pointer items-center justify-center rounded-[calc(7*var(--u))] bg-[#FDF2F4] px-[calc(8*var(--u))] text-[calc(11*var(--u))] font-semibold text-[#740319] active:bg-[#F9DCE2] disabled:pointer-events-none disabled:opacity-55"
                     >
                       {sendingOtpTarget === "email"
                         ? "Mengirim..."
@@ -1217,12 +1221,16 @@ export default function EditAccountInfoPage() {
                 {showEmailOtpNotice && (
                   <div
                     key="email-otp-banner"
-                    style={{ marginTop: "calc(6 * var(--u))" }}
-                    className={`${
-                      isEmailVerifyExiting
-                        ? "moku-verify-btn-out pointer-events-none"
-                        : "moku-verify-btn-in"
-                    } flex w-full items-center gap-[calc(6*var(--u))] rounded-[calc(8*var(--u))] border border-[#E5E7EB] bg-[#F2F3F5] px-[calc(8*var(--u))] py-[calc(6*var(--u))]`}
+                    style={{
+                      marginTop: "calc(6 * var(--u))",
+                      opacity: isEmailVerifyExiting ? 0 : 1,
+                      transform: isEmailVerifyExiting
+                        ? "translate3d(0, -4px, 0)"
+                        : "translate3d(0, 0, 0)",
+                      transition: `opacity ${EMAIL_VERIFY_BTN_EXIT_MS}ms cubic-bezier(0.22, 1, 0.36, 1), transform ${EMAIL_VERIFY_BTN_EXIT_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`,
+                      willChange: "opacity, transform",
+                    }}
+                    className="moku-verify-chip-enter flex w-full items-center gap-[calc(6*var(--u))] rounded-[calc(8*var(--u))] border border-[#E5E7EB] bg-[#F2F3F5] px-[calc(8*var(--u))] py-[calc(6*var(--u))]"
                   >
                     <Info
                       weight="regular"
@@ -1821,11 +1829,8 @@ export default function EditAccountInfoPage() {
         .moku-smooth-swap {
           animation: moku-swap-in 540ms cubic-bezier(0.25, 1, 0.5, 1) both;
         }
-        .moku-verify-btn-in {
-          animation: moku-verify-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-        .moku-verify-btn-out {
-          animation: moku-verify-exit ${EMAIL_VERIFY_BTN_EXIT_MS}ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        .moku-verify-chip-enter {
+          animation: moku-verify-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
         .moku-spin-slow {
           animation: moku-spin 950ms linear infinite;
@@ -1847,16 +1852,6 @@ export default function EditAccountInfoPage() {
           to {
             opacity: 1;
             transform: translate3d(0, 0, 0) scale(1);
-          }
-        }
-        @keyframes moku-verify-exit {
-          from {
-            opacity: 1;
-            transform: translate3d(0, 0, 0) scale(1);
-          }
-          to {
-            opacity: 0;
-            transform: translate3d(8px, 0, 0) scale(0.94);
           }
         }
         @keyframes moku-edit-in {
