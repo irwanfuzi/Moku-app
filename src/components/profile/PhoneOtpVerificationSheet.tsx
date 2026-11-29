@@ -36,7 +36,8 @@ const COLLAPSE_STAGE_MS = 540;
 
 // Khusus animasi otp-nomor.json: sesuaikan angka ini bila teks terverifikasi ingin lebih cepat/lambat dari centang
 const PHONE_CHECK_APPEAR_DELAY_MS = 650;
-const PHONE_POST_HOLD_MS = 3000;
+// Jeda tahan setelah centang & tulisan terverifikasi muncul sebelum bottom sheet meluncur turun
+const PHONE_POST_HOLD_MS = 3600;
 const PHONE_PLAYBACK_SPEED = 0.72;
 const PHONE_STAGE_SCALE = 1.42;
 // Frame diam saat ikon ponsel sudah terlihat utuh (bisa digeser ke 15, 25, 30 jika perlu)
@@ -87,7 +88,9 @@ export default function PhoneOtpVerificationSheet({
   const [activeIndex, setActiveIndex] = useState(0);
   const [poppedIndex, setPoppedIndex] = useState<number | null>(null);
   const [isShaking, setIsShaking] = useState(false);
-  const [phase, setPhase] = useState<"input" | "verifying" | "collapsing" | "lottie">("input");
+  const [phase, setPhase] = useState<
+    "input" | "verifying" | "collapsing" | "lottie"
+  >("input");
   const [showVerifiedText, setShowVerifiedText] = useState(false);
 
   const focusBox = useCallback((idx: number) => {
@@ -713,6 +716,10 @@ export default function PhoneOtpVerificationSheet({
 
         <div
           aria-hidden={!showLottieStage}
+          style={{
+            opacity: showLottieStage ? 1 : 0,
+            transition: "opacity 360ms cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
           className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
         >
           <div
@@ -726,35 +733,82 @@ export default function PhoneOtpVerificationSheet({
           />
 
           <div
-            style={{
-              minHeight: "calc(58 * var(--u))",
-              opacity: showLottieStage && showVerifiedText ? 1 : 0,
-              transform:
-                showLottieStage && showVerifiedText
-                  ? "translate3d(0, 0, 0)"
-                  : "translate3d(0, calc(10 * var(--u)), 0)",
-              transition:
-                "opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
-              willChange: "transform, opacity",
-            }}
-            className="relative z-10 flex w-full flex-col items-center"
+            style={{ minHeight: "calc(58 * var(--u))" }}
+            className="relative flex w-full items-start justify-center"
           >
-            <h3
-              id={showLottieStage ? "moku-phone-otp-sheet-title" : undefined}
-              style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
-              className="font-display text-[calc(18.5*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+            {/* Status 1: Memverifikasi... */}
+            <div
+              aria-hidden={showVerifiedText}
+              style={{
+                opacity: showLottieStage && !showVerifiedText ? 1 : 0,
+                transform:
+                  showLottieStage && !showVerifiedText
+                    ? "translate3d(0, 0, 0)"
+                    : "translate3d(0, calc(-8 * var(--u)), 0)",
+                transition:
+                  "opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), transform 380ms cubic-bezier(0.22, 1, 0.36, 1)",
+                willChange: "transform, opacity",
+              }}
+              className="absolute inset-x-0 top-0 flex flex-col items-center"
             >
-              Nomor Terverifikasi
-            </h3>
-            <p
-              style={{ margin: 0 }}
-              className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
+              <h3
+                id={
+                  showLottieStage && !showVerifiedText
+                    ? "moku-phone-otp-sheet-title"
+                    : undefined
+                }
+                style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
+                className="font-display text-[calc(18.5*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+              >
+                Memverifikasi...
+              </h3>
+              <p
+                style={{ margin: 0 }}
+                className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
+              >
+                <span className="font-semibold text-[#171717]">
+                  {formattedDestination}
+                </span>{" "}
+                sedang diperiksa...
+              </p>
+            </div>
+
+            {/* Status 2: Nomor Terverifikasi (muncul bersamaan tanda centang) */}
+            <div
+              aria-hidden={!showVerifiedText}
+              style={{
+                opacity: showLottieStage && showVerifiedText ? 1 : 0,
+                transform:
+                  showLottieStage && showVerifiedText
+                    ? "translate3d(0, 0, 0)"
+                    : "translate3d(0, calc(10 * var(--u)), 0)",
+                transition:
+                  "opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
+                willChange: "transform, opacity",
+              }}
+              className="absolute inset-x-0 top-0 flex flex-col items-center"
             >
-              <span className="font-semibold text-[#171717]">
-                {formattedDestination}
-              </span>{" "}
-              berhasil divalidasi.
-            </p>
+              <h3
+                id={
+                  showLottieStage && showVerifiedText
+                    ? "moku-phone-otp-sheet-title"
+                    : undefined
+                }
+                style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
+                className="font-display text-[calc(18.5*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+              >
+                Nomor Terverifikasi
+              </h3>
+              <p
+                style={{ margin: 0 }}
+                className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
+              >
+                <span className="font-semibold text-[#171717]">
+                  {formattedDestination}
+                </span>{" "}
+                berhasil divalidasi.
+              </p>
+            </div>
           </div>
         </div>
       </div>
