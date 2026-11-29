@@ -279,7 +279,7 @@ export default function ProfilePage() {
               type="button"
               onClick={() => {
                 triggerHaptic(6);
-                triggerToast("Halaman Ubah Kata Sandi segera tersedia.");
+                navigateWithTransition("/profile/change-password", "forward");
               }}
               className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
             >
@@ -646,4 +646,4 @@ export default function ProfilePage() {
       `}</style>
     </main>
   );
-      }
+              }
