@@ -14,14 +14,13 @@ import MokuBottomSheet, {
 } from "@/components/ui/MokuBottomSheet";
 import otpEmailAnim from "@/assets/animations/otp-email.json";
 
-type VerifyPhase = "input" | "verifying" | "collapsing" | "lottie";
-
 interface EmailOtpVerificationSheetProps {
   isOpen: boolean;
-  email: string;
+  destination: string;
   resendCooldown: number;
   error?: string;
   onClose: () => void;
+  onChangeDestination?: () => void;
   /** Kembalikan true jika kode valid, false jika tidak valid */
   onVerify: (code: string) => boolean;
   /** Dipanggil setelah bottom sheet selesai meluncur turun saat verifikasi berhasil */
@@ -35,12 +34,13 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
-// Pengaturan khusus OTP Email (silakan adjust angkanya sesuai feel animasi email)
-const EMAIL_IDLE_FRAME = 0;
-const EMAIL_PLAYBACK_SPEED = 0.85;
-const EMAIL_STAGE_SCALE = 1.42;
+// Khusus animasi otp-email.json: sesuaikan angka ini bila teks terverifikasi ingin lebih cepat/lambat dari centang
 const EMAIL_CHECK_APPEAR_DELAY_MS = 1150;
 const EMAIL_POST_HOLD_MS = 2800;
+const EMAIL_PLAYBACK_SPEED = 0.85;
+const EMAIL_STAGE_SCALE = 1.42;
+const EMAIL_IDLE_FRAME = 0;
+
 const SHAKE_DURATION_MS = 460;
 
 // Offset horizontal tiap kotak (indeks 0..5) agar tersedot mengarah tepat ke tengah amplop
@@ -55,7 +55,7 @@ function triggerLightHaptic(pattern: number | number[] = 4) {
 
 export default function EmailOtpVerificationSheet({
   isOpen,
-  email,
+  destination,
   resendCooldown,
   error,
   onClose,
@@ -65,7 +65,7 @@ export default function EmailOtpVerificationSheet({
   onClearError,
 }: EmailOtpVerificationSheetProps) {
   const sheetRef = useRef<MokuBottomSheetRef>(null);
-  const heroLottieRef = useRef<LottieRefCurrentProps>(null);
+  const emailLottieRef = useRef<LottieRefCurrentProps>(null);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const autoVerifyTimerRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
@@ -86,7 +86,7 @@ export default function EmailOtpVerificationSheet({
   const [activeIndex, setActiveIndex] = useState(0);
   const [poppedIndex, setPoppedIndex] = useState<number | null>(null);
   const [isShaking, setIsShaking] = useState(false);
-  const [phase, setPhase] = useState<VerifyPhase>("input");
+  const [phase, setPhase] = useState<"input" | "verifying" | "collapsing" | "lottie">("input");
   const [showVerifiedText, setShowVerifiedText] = useState(false);
 
   const focusBox = useCallback((idx: number) => {
@@ -115,10 +115,10 @@ export default function EmailOtpVerificationSheet({
 
   const pauseAtIdleFrame = useCallback(() => {
     try {
-      heroLottieRef.current?.stop();
-      heroLottieRef.current?.goToAndStop(EMAIL_IDLE_FRAME, true);
+      emailLottieRef.current?.stop();
+      emailLottieRef.current?.goToAndStop(EMAIL_IDLE_FRAME, true);
     } catch {
-      // ignore
+      // ignore if animation instance not ready yet
     }
   }, []);
 
@@ -157,7 +157,7 @@ export default function EmailOtpVerificationSheet({
     return () => {
       clearAllTimers();
     };
-  }, [clearAllTimers, focusBox, isOpen, email, pauseAtIdleFrame]);
+  }, [clearAllTimers, destination, focusBox, isOpen, pauseAtIdleFrame]);
 
   const scheduleCloseAfterVerified = useCallback(() => {
     if (!isCheckRevealedRef.current || hasScheduledCloseRef.current) return;
@@ -189,8 +189,8 @@ export default function EmailOtpVerificationSheet({
     hasStartedLottieRef.current = true;
 
     try {
-      heroLottieRef.current?.setSpeed(EMAIL_PLAYBACK_SPEED);
-      heroLottieRef.current?.goToAndPlay(0, true);
+      emailLottieRef.current?.setSpeed(EMAIL_PLAYBACK_SPEED);
+      emailLottieRef.current?.goToAndPlay(0, true);
     } catch {
       // ignore
     }
@@ -204,6 +204,7 @@ export default function EmailOtpVerificationSheet({
       revealTextTimerRef.current = null;
       if (isCheckRevealedRef.current) return;
       isCheckRevealedRef.current = true;
+      // Tanpa getar/haptic saat status berhasil muncul
       setShowVerifiedText(true);
       scheduleCloseAfterVerified();
     }, EMAIL_CHECK_APPEAR_DELAY_MS);
@@ -518,7 +519,6 @@ export default function EmailOtpVerificationSheet({
         style={{ minHeight: "calc(340 * var(--u))" }}
         className="relative flex flex-col justify-center"
       >
-        {/* LAYER 1: Form Input OTP Email */}
         <div
           aria-hidden={showLottieStage}
           className={showLottieStage ? "pointer-events-none" : ""}
@@ -555,7 +555,7 @@ export default function EmailOtpVerificationSheet({
                 className="relative z-20 flex items-center justify-center overflow-visible"
               >
                 <Lottie
-                  lottieRef={heroLottieRef}
+                  lottieRef={emailLottieRef}
                   animationData={otpEmailAnim}
                   loop={false}
                   autoplay={false}
@@ -593,7 +593,9 @@ export default function EmailOtpVerificationSheet({
                   className="max-w-[90%] text-[calc(14*var(--u))] font-normal leading-[1.45] text-[#27272A]"
                 >
                   Masukkan kode OTP 6 digit yang telah dikirim ke email{" "}
-                  <span className="font-bold text-[#171717]">{email}.</span>
+                  <span className="font-bold text-[#171717]">
+                    {destination}.
+                  </span>
                 </p>
               </div>
             </div>
@@ -707,7 +709,6 @@ export default function EmailOtpVerificationSheet({
           </div>
         </div>
 
-        {/* LAYER 2: Tulisan Email Terverifikasi */}
         <div
           aria-hidden={!showLottieStage}
           className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
@@ -747,7 +748,9 @@ export default function EmailOtpVerificationSheet({
               style={{ margin: 0 }}
               className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
             >
-              <span className="font-semibold text-[#171717]">{email}</span>{" "}
+              <span className="font-semibold text-[#171717]">
+                {destination}
+              </span>{" "}
               berhasil divalidasi.
             </p>
           </div>
