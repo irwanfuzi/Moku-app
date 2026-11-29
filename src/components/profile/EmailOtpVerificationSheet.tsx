@@ -34,7 +34,7 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
-// Fallback delay bila event enterFrame tidak terbaca pada perangkat tertentu
+// Disesuaikan agar tulisan "Email Terverifikasi" muncul setelah amplop menutup & centang hijau tampil
 const EMAIL_CHECK_APPEAR_DELAY_MS = 3400;
 // Rasio progres animasi Lottie saat tanda centang hijau mulai muncul
 const EMAIL_CHECK_PROGRESS_THRESHOLD = 0.78;
@@ -127,28 +127,30 @@ export default function EmailOtpVerificationSheet({
     }
   }, []);
 
-  useEffect(() => {
-    clearAllTimers();
-    sessionIdRef.current += 1;
-
-    if (!isOpen) {
-      isVerifyingRef.current = false;
-      hasStartedLottieRef.current = false;
-      isCheckRevealedRef.current = false;
-      hasScheduledCloseRef.current = false;
-      return;
-    }
-
+  const resetSheetState = useCallback(() => {
     isVerifyingRef.current = false;
     hasStartedLottieRef.current = false;
     isCheckRevealedRef.current = false;
-    hasScheduledCloseRef.current = false
+    hasScheduledCloseRef.current = false;
     setDigits(Array(OTP_LENGTH).fill(""));
     setActiveIndex(0);
     setPoppedIndex(null);
     setIsShaking(false);
     setShowVerifiedText(false);
     setPhase("input");
+    pauseAtIdleFrame();
+  }, [pauseAtIdleFrame]);
+
+  useEffect(() => {
+    clearAllTimers();
+    sessionIdRef.current += 1;
+
+    if (!isOpen) {
+      resetSheetState();
+      return;
+    }
+
+    resetSheetState();
 
     idleFrameTimerRef.current = window.setTimeout(() => {
       idleFrameTimerRef.current = null;
@@ -163,7 +165,7 @@ export default function EmailOtpVerificationSheet({
     return () => {
       clearAllTimers();
     };
-  }, [clearAllTimers, destination, focusBox, isOpen, pauseAtIdleFrame]);
+  }, [clearAllTimers, destination, focusBox, isOpen, pauseAtIdleFrame, resetSheetState]);
 
   const scheduleCloseAfterVerified = useCallback(
     (activeSession: number) => {
@@ -185,11 +187,12 @@ export default function EmailOtpVerificationSheet({
         closeHoldTimerRef.current = null;
         if (sessionIdRef.current !== activeSession) return;
         sheetRef.current?.closeSheet(() => {
+          resetSheetState();
           onVerifySuccess();
         });
       }, EMAIL_POST_HOLD_MS);
     },
-    [onVerifySuccess]
+    [onVerifySuccess, resetSheetState]
   );
 
   const revealVerifiedState = useCallback(
@@ -285,8 +288,10 @@ export default function EmailOtpVerificationSheet({
     triggerLightHaptic(4);
     clearAllTimers();
     inputRefs.current.forEach((el) => el?.blur());
-    sheetRef.current?.closeSheet();
-  }, [clearAllTimers, phase]);
+    sheetRef.current?.closeSheet(() => {
+      resetSheetState();
+    });
+  }, [clearAllTimers, phase, resetSheetState]);
 
   const triggerBoxPop = useCallback((idx: number) => {
     if (popTimerRef.current !== null) {
@@ -584,7 +589,10 @@ export default function EmailOtpVerificationSheet({
     <MokuBottomSheet
       ref={sheetRef}
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={() => {
+        resetSheetState();
+        onClose();
+      }}
       ariaLabelledBy="moku-email-otp-sheet-title"
       backButtonPriority={9999}
       zIndexClassName="z-[9998]"
