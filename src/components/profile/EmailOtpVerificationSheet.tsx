@@ -12,9 +12,9 @@ import { WarningCircle, X } from "@phosphor-icons/react";
 import MokuBottomSheet, {
   type MokuBottomSheetRef,
 } from "@/components/ui/MokuBottomSheet";
-import otpNomorAnim from "@/assets/animations/otp-nomor.json";
+import otpEmailAnim from "@/assets/animations/otp-email.json";
 
-interface PhoneOtpVerificationSheetProps {
+interface EmailOtpVerificationSheetProps {
   isOpen: boolean;
   destination: string;
   resendCooldown: number;
@@ -34,18 +34,17 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 
-// Khusus animasi otp-nomor.json: sesuaikan angka ini bila teks terverifikasi ingin lebih cepat/lambat dari centang
-const PHONE_CHECK_APPEAR_DELAY_MS = 650;
+// Dinaikkan agar tulisan "Email Terverifikasi" muncul pas centang kelihatan (bisa digeser sesuai durasi file JSON)
+const EMAIL_CHECK_APPEAR_DELAY_MS = 2450;
 // Jeda tahan setelah centang & tulisan terverifikasi muncul sebelum bottom sheet meluncur turun
-const PHONE_POST_HOLD_MS = 3600;
-const PHONE_PLAYBACK_SPEED = 0.72;
-const PHONE_STAGE_SCALE = 1.42;
-// Frame diam saat ikon ponsel sudah terlihat utuh (bisa digeser ke 15, 25, 30 jika perlu)
-const PHONE_IDLE_FRAME = 20;
+const EMAIL_POST_HOLD_MS = 3600;
+const EMAIL_PLAYBACK_SPEED = 0.78;
+const EMAIL_STAGE_SCALE = 1.42;
+const EMAIL_IDLE_FRAME = 0;
 
 const SHAKE_DURATION_MS = 460;
 
-// Offset horizontal tiap kotak (indeks 0..5) agar tersedot mengarah tepat ke tengah ilustrasi nomor
+// Offset horizontal tiap kotak (indeks 0..5) agar tersedot mengarah tepat ke tengah amplop
 const SUCTION_X_OFFSETS = ["210%", "126%", "42%", "-42%", "-126%", "-210%"];
 const SUCTION_DELAYS_MS = [50, 25, 0, 0, 25, 50];
 
@@ -55,7 +54,7 @@ function triggerLightHaptic(pattern: number | number[] = 4) {
   }
 }
 
-export default function PhoneOtpVerificationSheet({
+export default function EmailOtpVerificationSheet({
   isOpen,
   destination,
   resendCooldown,
@@ -65,9 +64,9 @@ export default function PhoneOtpVerificationSheet({
   onVerifySuccess,
   onResend,
   onClearError,
-}: PhoneOtpVerificationSheetProps) {
+}: EmailOtpVerificationSheetProps) {
   const sheetRef = useRef<MokuBottomSheetRef>(null);
-  const phoneLottieRef = useRef<LottieRefCurrentProps>(null);
+  const emailLottieRef = useRef<LottieRefCurrentProps>(null);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const autoVerifyTimerRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
@@ -119,8 +118,8 @@ export default function PhoneOtpVerificationSheet({
 
   const pauseAtIdleFrame = useCallback(() => {
     try {
-      phoneLottieRef.current?.stop();
-      phoneLottieRef.current?.goToAndStop(PHONE_IDLE_FRAME, true);
+      emailLottieRef.current?.stop();
+      emailLottieRef.current?.goToAndStop(EMAIL_IDLE_FRAME, true);
     } catch {
       // ignore if animation instance not ready yet
     }
@@ -177,7 +176,7 @@ export default function PhoneOtpVerificationSheet({
       sheetRef.current?.closeSheet(() => {
         onVerifySuccess();
       });
-    }, PHONE_POST_HOLD_MS);
+    }, EMAIL_POST_HOLD_MS);
   }, [onVerifySuccess]);
 
   const handleLottieComplete = useCallback(() => {
@@ -193,8 +192,8 @@ export default function PhoneOtpVerificationSheet({
     hasStartedLottieRef.current = true;
 
     try {
-      phoneLottieRef.current?.setSpeed(PHONE_PLAYBACK_SPEED);
-      phoneLottieRef.current?.goToAndPlay(0, true);
+      emailLottieRef.current?.setSpeed(EMAIL_PLAYBACK_SPEED);
+      emailLottieRef.current?.goToAndPlay(0, true);
     } catch {
       // ignore
     }
@@ -211,7 +210,7 @@ export default function PhoneOtpVerificationSheet({
       // Tanpa getar/haptic saat status berhasil muncul
       setShowVerifiedText(true);
       scheduleCloseAfterVerified();
-    }, PHONE_CHECK_APPEAR_DELAY_MS);
+    }, EMAIL_CHECK_APPEAR_DELAY_MS);
   }, [phase, scheduleCloseAfterVerified]);
 
   const handleCancelClose = useCallback(() => {
@@ -489,7 +488,6 @@ export default function PhoneOtpVerificationSheet({
     };
   };
 
-  const formattedDestination = `+62 ${destination}`;
   const isComplete = digits.every((d) => d !== "");
   const isLocked = phase !== "input";
   const isCollapsing = phase === "collapsing";
@@ -502,7 +500,7 @@ export default function PhoneOtpVerificationSheet({
     marginTop: "calc(-12 * var(--u))",
     marginBottom: "calc(-4 * var(--u))",
     transform: showLottieStage
-      ? `translate3d(0, calc(64 * var(--u)), 0) scale(${PHONE_STAGE_SCALE})`
+      ? `translate3d(0, calc(64 * var(--u)), 0) scale(${EMAIL_STAGE_SCALE})`
       : isCollapsing
       ? "translate3d(0, calc(-6 * var(--u)), 0) scale(1.06)"
       : "translate3d(0, 0, 0) scale(1)",
@@ -515,7 +513,7 @@ export default function PhoneOtpVerificationSheet({
       ref={sheetRef}
       isOpen={isOpen}
       onClose={onClose}
-      ariaLabelledBy="moku-phone-otp-sheet-title"
+      ariaLabelledBy="moku-email-otp-sheet-title"
       backButtonPriority={9999}
       zIndexClassName="z-[9998]"
       bottomPaddingUnits={20}
@@ -533,7 +531,7 @@ export default function PhoneOtpVerificationSheet({
               type="button"
               onClick={handleCancelClose}
               disabled={isLocked}
-              aria-label="Batal verifikasi nomor telepon"
+              aria-label="Batal verifikasi email"
               style={{
                 top: "calc(0 * var(--u))",
                 right: "calc(0 * var(--u))",
@@ -560,8 +558,8 @@ export default function PhoneOtpVerificationSheet({
                 className="relative z-20 flex items-center justify-center overflow-visible"
               >
                 <Lottie
-                  lottieRef={phoneLottieRef}
-                  animationData={otpNomorAnim}
+                  lottieRef={emailLottieRef}
+                  animationData={otpEmailAnim}
                   loop={false}
                   autoplay={false}
                   onDOMLoaded={() => {
@@ -586,20 +584,20 @@ export default function PhoneOtpVerificationSheet({
                 }`}
               >
                 <h3
-                  id={!showLottieStage ? "moku-phone-otp-sheet-title" : undefined}
+                  id={!showLottieStage ? "moku-email-otp-sheet-title" : undefined}
                   style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
                   className="font-display text-[calc(22*var(--u))] font-bold leading-tight tracking-[-0.02em] text-[#171717]"
                 >
-                  Verifikasi Nomor Telepon
+                  Verifikasi Email
                 </h3>
 
                 <p
                   style={{ margin: 0 }}
                   className="max-w-[90%] text-[calc(14*var(--u))] font-normal leading-[1.45] text-[#27272A]"
                 >
-                  Masukkan kode OTP 6 digit yang telah dikirim ke nomor{" "}
+                  Masukkan kode OTP 6 digit yang telah dikirim ke email{" "}
                   <span className="font-bold text-[#171717]">
-                    {formattedDestination}.
+                    {destination}.
                   </span>
                 </p>
               </div>
@@ -754,7 +752,7 @@ export default function PhoneOtpVerificationSheet({
               <h3
                 id={
                   showLottieStage && !showVerifiedText
-                    ? "moku-phone-otp-sheet-title"
+                    ? "moku-email-otp-sheet-title"
                     : undefined
                 }
                 style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
@@ -767,13 +765,13 @@ export default function PhoneOtpVerificationSheet({
                 className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
               >
                 <span className="font-semibold text-[#171717]">
-                  {formattedDestination}
+                  {destination}
                 </span>{" "}
                 sedang diperiksa...
               </p>
             </div>
 
-            {/* Status 2: Nomor Terverifikasi (muncul bersamaan tanda centang) */}
+            {/* Status 2: Email Terverifikasi (muncul bersamaan tanda centang) */}
             <div
               aria-hidden={!showVerifiedText}
               style={{
@@ -791,20 +789,20 @@ export default function PhoneOtpVerificationSheet({
               <h3
                 id={
                   showLottieStage && showVerifiedText
-                    ? "moku-phone-otp-sheet-title"
+                    ? "moku-email-otp-sheet-title"
                     : undefined
                 }
                 style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
                 className="font-display text-[calc(18.5*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
               >
-                Nomor Terverifikasi
+                Email Terverifikasi
               </h3>
               <p
                 style={{ margin: 0 }}
                 className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
               >
                 <span className="font-semibold text-[#171717]">
-                  {formattedDestination}
+                  {destination}
                 </span>{" "}
                 berhasil divalidasi.
               </p>
