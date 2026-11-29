@@ -38,13 +38,22 @@ const OTP_LENGTH = 6;
 const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
-// Jeda setelah animasi Lottie mulai berputar hingga tanda centang muncul & tulisan terverifikasi tampil bersamaan
-const CHECK_APPEAR_DELAY_MS = 750;
-// Jeda tahan setelah centang & tulisan muncul sebelum bottom sheet meluncur turun
-const POST_LOTTIE_HOLD_MS = 2200;
-const LOTTIE_FALLBACK_TIMEOUT_MS = 5200;
-const LOTTIE_PLAYBACK_SPEED = 0.88;
+
+// Timing terpisah untuk Email & Nomor agar presisi dengan durasi masing-masing file Lottie
+const EMAIL_CHECK_APPEAR_DELAY_MS = 750;
+const PHONE_CHECK_APPEAR_DELAY_MS = 320;
+
+const EMAIL_POST_HOLD_MS = 2800;
+const PHONE_POST_HOLD_MS = 2800;
+
+const LOTTIE_FALLBACK_TIMEOUT_MS = 5600;
+const EMAIL_PLAYBACK_SPEED = 0.88;
+const PHONE_PLAYBACK_SPEED = 0.75;
 const SHAKE_DURATION_MS = 460;
+
+// Skala Lottie saat di tengah sheet (Nomor dibuat sedikit lebih konservatif agar centang tidak terpotong)
+const EMAIL_STAGE_SCALE = 1.62;
+const PHONE_STAGE_SCALE = 1.45;
 
 // Frame diam saat ikon ponsel sudah terlihat utuh (bisa digeser ke 15, 25, 30 jika perlu)
 const PHONE_IDLE_FRAME = 20;
@@ -95,6 +104,14 @@ export default function OtpVerificationSheet({
   const isEmail = target === "email";
   const idleFrame = isEmail ? 0 : PHONE_IDLE_FRAME;
   const lottieAnimationData = isEmail ? otpEmailAnim : otpNomorAnim;
+  const checkAppearDelayMs = isEmail
+    ? EMAIL_CHECK_APPEAR_DELAY_MS
+    : PHONE_CHECK_APPEAR_DELAY_MS;
+  const postHoldMs = isEmail ? EMAIL_POST_HOLD_MS : PHONE_POST_HOLD_MS;
+  const playbackSpeed = isEmail
+    ? EMAIL_PLAYBACK_SPEED
+    : PHONE_PLAYBACK_SPEED;
+  const stageScale = isEmail ? EMAIL_STAGE_SCALE : PHONE_STAGE_SCALE;
 
   const focusBox = useCallback((idx: number) => {
     inputRefs.current[idx]?.focus({ preventScroll: true });
@@ -164,11 +181,11 @@ export default function OtpVerificationSheet({
       sheetRef.current?.closeSheet(() => {
         onVerifySuccess();
       });
-    }, POST_LOTTIE_HOLD_MS);
-  }, [onVerifySuccess]);
+    }, postHoldMs);
+  }, [onVerifySuccess, postHoldMs]);
 
   const handleLottieComplete = useCallback(() => {
-    // Pastikan tulisan terverifikasi tetap tampil lalu tahan sebentar sebelum tutup
+    // Pastikan tulisan terverifikasi tetap tampil lalu tahan sesuai postHoldMs sebelum tutup
     setShowVerifiedText(true);
     scheduleCloseAfterVerified();
   }, [scheduleCloseAfterVerified]);
@@ -177,7 +194,7 @@ export default function OtpVerificationSheet({
   useEffect(() => {
     if (phase !== "lottie") return;
 
-    heroLottieRef.current?.setSpeed(LOTTIE_PLAYBACK_SPEED);
+    heroLottieRef.current?.setSpeed(playbackSpeed);
     heroLottieRef.current?.play();
 
     if (revealTextTimerRef.current !== null) {
@@ -190,8 +207,8 @@ export default function OtpVerificationSheet({
       // Tanpa getar/haptic saat status berhasil muncul
       setShowVerifiedText(true);
       scheduleCloseAfterVerified();
-    }, CHECK_APPEAR_DELAY_MS);
-  }, [phase, scheduleCloseAfterVerified]);
+    }, checkAppearDelayMs);
+  }, [phase, playbackSpeed, checkAppearDelayMs, scheduleCloseAfterVerified]);
 
   const handleCancelClose = useCallback(() => {
     if (isVerifyingRef.current || phase !== "input") return;
@@ -485,14 +502,14 @@ export default function OtpVerificationSheet({
   const showLottieStage = phase === "lottie";
   const isTransitioningOut = isCollapsing || showLottieStage;
 
-  // 1 objek Lottie (Email maupun Nomor): ditarik rapat ke atas -> menerima kotak OTP -> turun ke tengah & membesar (1.62)
+  // 1 objek Lottie (Email maupun Nomor): ditarik rapat ke atas -> menerima kotak OTP -> turun ke tengah & membesar
   const heroLottieStyle: CSSProperties = {
     width: "calc(176 * var(--u))",
     height: "calc(116 * var(--u))",
     marginTop: "calc(-12 * var(--u))",
     marginBottom: "calc(-4 * var(--u))",
     transform: showLottieStage
-      ? "translate3d(0, calc(68 * var(--u)), 0) scale(1.62)"
+      ? `translate3d(0, calc(68 * var(--u)), 0) scale(${stageScale})`
       : isCollapsing
       ? "translate3d(0, calc(-6 * var(--u)), 0) scale(1.06)"
       : "translate3d(0, 0, 0) scale(1)",
