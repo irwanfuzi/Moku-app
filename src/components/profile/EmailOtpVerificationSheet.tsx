@@ -40,7 +40,8 @@ const EMAIL_CHECK_APPEAR_DELAY_MS = 3400;
 const EMAIL_CHECK_PROGRESS_THRESHOLD = 0.78;
 const EMAIL_POST_HOLD_MS = 2800;
 const EMAIL_PLAYBACK_SPEED = 0.75;
-const EMAIL_STAGE_SCALE = 1.42;
+// Ukuran besar proporsional saat turun ke tengah sheet tanpa terasa sesak
+const EMAIL_STAGE_SCALE = 1.66;
 const EMAIL_IDLE_FRAME = 0;
 
 const SHAKE_DURATION_MS = 460;
@@ -165,7 +166,14 @@ export default function EmailOtpVerificationSheet({
     return () => {
       clearAllTimers();
     };
-  }, [clearAllTimers, destination, focusBox, isOpen, pauseAtIdleFrame, resetSheetState]);
+  }, [
+    clearAllTimers,
+    destination,
+    focusBox,
+    isOpen,
+    pauseAtIdleFrame,
+    resetSheetState,
+  ]);
 
   const scheduleCloseAfterVerified = useCallback(
     (activeSession: number) => {
@@ -572,12 +580,12 @@ export default function EmailOtpVerificationSheet({
   const isTransitioningOut = isCollapsing || showLottieStage;
 
   const heroLottieStyle: CSSProperties = {
-    width: "calc(176 * var(--u))",
-    height: "calc(116 * var(--u))",
-    marginTop: "calc(-12 * var(--u))",
-    marginBottom: "calc(-4 * var(--u))",
+    width: "calc(184 * var(--u))",
+    height: "calc(124 * var(--u))",
+    marginTop: "calc(-10 * var(--u))",
+    marginBottom: "calc(-2 * var(--u))",
     transform: showLottieStage
-      ? `translate3d(0, calc(64 * var(--u)), 0) scale(${EMAIL_STAGE_SCALE})`
+      ? `translate3d(0, calc(48 * var(--u)), 0) scale(${EMAIL_STAGE_SCALE})`
       : isCollapsing
       ? "translate3d(0, calc(-6 * var(--u)), 0) scale(1.06)"
       : "translate3d(0, 0, 0) scale(1)",
@@ -599,7 +607,7 @@ export default function EmailOtpVerificationSheet({
       bottomPaddingUnits={20}
     >
       <div
-        style={{ minHeight: "calc(340 * var(--u))" }}
+        style={{ minHeight: "calc(364 * var(--u))" }}
         className="relative flex flex-col justify-center"
       >
         <div
@@ -650,7 +658,7 @@ export default function EmailOtpVerificationSheet({
                   style={{
                     width: "100%",
                     height: "100%",
-                    transform: "scale(1.18)",
+                    transform: "scale(1.16)",
                   }}
                 />
               </div>
@@ -801,10 +809,10 @@ export default function EmailOtpVerificationSheet({
         >
           <div
             style={{
-              width: "calc(220 * var(--u))",
-              height: "calc(176 * var(--u))",
+              width: "calc(236 * var(--u))",
+              height: "calc(196 * var(--u))",
               marginTop: "calc(0 * var(--u))",
-              marginBottom: "calc(12 * var(--u))",
+              marginBottom: "calc(14 * var(--u))",
             }}
             aria-hidden="true"
           />
