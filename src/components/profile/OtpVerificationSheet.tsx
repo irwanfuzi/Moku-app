@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import Lottie, { type LottieRefCurrentProps } from "lottie-react";
-import { CircleNotch, WarningCircle, X } from "@phosphor-icons/react";
+import { WarningCircle, X } from "@phosphor-icons/react";
 import MokuBottomSheet, {
   type MokuBottomSheetRef,
 } from "@/components/ui/MokuBottomSheet";
@@ -36,9 +36,9 @@ interface OtpVerificationSheetProps {
 
 const OTP_LENGTH = 6;
 const AUTO_VERIFY_DELAY_MS = 320;
-const KEYBOARD_SETTLE_MS = 600;
-const COLLAPSE_STAGE_MS = 460;
-const POST_LOTTIE_HOLD_MS = 1050;
+const KEYBOARD_SETTLE_MS = 1150;
+const COLLAPSE_STAGE_MS = 520;
+const POST_LOTTIE_HOLD_MS = 1850;
 const LOTTIE_FALLBACK_TIMEOUT_MS = 4800;
 const LOTTIE_PLAYBACK_SPEED = 0.88;
 const SHAKE_DURATION_MS = 460;
@@ -224,12 +224,12 @@ export default function OtpVerificationSheet({
         return;
       }
 
-      // Tahap 1: Tutup keyboard & tampilkan status "Memverifikasi..." secara tenang
+      // Tahap 1: Tutup keyboard & tampilkan Progress Fill pada tombol "Memverifikasi..."
       inputRefs.current.forEach((el) => el?.blur());
       setPhase("verifying");
       triggerLightHaptic(6);
 
-      // Tahap 2: Kotak OTP tersedot masuk ke ilustrasi + form memudar
+      // Tahap 2: Kotak OTP tersedot masuk sampai ke ilustrasi + form memudar
       settleTimerRef.current = window.setTimeout(() => {
         settleTimerRef.current = null;
         setPhase("collapsing");
@@ -387,7 +387,7 @@ export default function OtpVerificationSheet({
       willChange: "transform, opacity",
     };
 
-    // Tersedot masuk ke ilustrasi di atas secara bersih (tanpa warna marun/pink)
+    // Tersedot masuk sampai menyentuh ilustrasi di atas (-182u) baru memudar (+210ms)
     if (phase === "collapsing" || phase === "lottie") {
       const delay = SUCTION_DELAYS_MS[idx];
       return {
@@ -397,9 +397,9 @@ export default function OtpVerificationSheet({
         backgroundColor: "#FFFFFF",
         color: "#171717",
         boxShadow: "none",
-        transform: `translate3d(${SUCTION_X_OFFSETS[idx]}, calc(-118 * var(--u)), 0) scale(0.22)`,
+        transform: `translate3d(${SUCTION_X_OFFSETS[idx]}, calc(-182 * var(--u)), 0) scale(0.2)`,
         opacity: 0,
-        transition: `transform 420ms cubic-bezier(0.32, 0, 0.67, 0) ${delay}ms, opacity 280ms ease-in ${delay + 90}ms`,
+        transition: `transform 480ms cubic-bezier(0.32, 0, 0.67, 0) ${delay}ms, opacity 240ms ease-in ${delay + 210}ms`,
       };
     }
 
@@ -464,14 +464,14 @@ export default function OtpVerificationSheet({
   const showLottieStage = phase === "lottie";
   const isTransitioningOut = isCollapsing || showLottieStage;
 
-  // 1 objek Lottie (Email maupun Nomor): ditarik lebih rapat ke atas -> menerima kotak OTP -> turun ke tengah & membesar
+  // 1 objek Lottie (Email maupun Nomor): ditarik rapat ke atas -> menerima kotak OTP -> turun ke tengah & membesar (1.62)
   const heroLottieStyle: CSSProperties = {
     width: "calc(176 * var(--u))",
     height: "calc(116 * var(--u))",
     marginTop: "calc(-12 * var(--u))",
     marginBottom: "calc(-4 * var(--u))",
     transform: showLottieStage
-      ? "translate3d(0, calc(64 * var(--u)), 0) scale(1.38)"
+      ? "translate3d(0, calc(68 * var(--u)), 0) scale(1.62)"
       : isCollapsing
       ? "translate3d(0, calc(-6 * var(--u)), 0) scale(1.06)"
       : "translate3d(0, 0, 0) scale(1)",
@@ -665,29 +665,28 @@ export default function OtpVerificationSheet({
                 )}
               </div>
 
+              {/* Tombol Verifikasi dengan Opsi 3: Progress Fill dari kiri ke kanan */}
               <button
                 type="button"
                 onClick={() => executeVerify(digits.join(""))}
                 disabled={isLocked || !isComplete}
-                className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(14*var(--u))] px-[calc(18*var(--u))] py-[calc(13*var(--u))] font-display text-[calc(15.5*var(--u))] font-semibold text-white transition-[transform,background-color,opacity] duration-300 ease-out active:scale-[0.985] disabled:pointer-events-none disabled:cursor-not-allowed ${
+                className={`relative flex min-h-[calc(50*var(--u))] w-full cursor-pointer items-center justify-center overflow-hidden rounded-[calc(14*var(--u))] px-[calc(18*var(--u))] py-[calc(13*var(--u))] font-display text-[calc(15.5*var(--u))] font-semibold text-white transition-[transform,background-color,opacity] duration-300 ease-out active:scale-[0.985] disabled:pointer-events-none disabled:cursor-not-allowed ${
                   phase === "verifying"
-                    ? "bg-[#5B0213]"
+                    ? "bg-[#740319]"
                     : isComplete
                     ? "bg-[#740319] active:bg-[#5B0213]"
                     : "bg-[#740319]/45"
                 }`}
               >
-                {phase === "verifying" ? (
-                  <>
-                    <CircleNotch
-                      weight="bold"
-                      className="moku-spin-smooth h-[calc(18*var(--u))] w-[calc(18*var(--u))] text-white"
-                    />
-                    <span>Memverifikasi...</span>
-                  </>
-                ) : (
-                  <span>Verifikasi</span>
+                {phase === "verifying" && (
+                  <span
+                    aria-hidden="true"
+                    className="moku-progress-fill pointer-events-none absolute inset-y-0 left-0 bg-[#5B0213]"
+                  />
                 )}
+                <span className="relative z-10">
+                  {phase === "verifying" ? "Memverifikasi..." : "Verifikasi"}
+                </span>
               </button>
             </div>
           </div>
@@ -709,20 +708,20 @@ export default function OtpVerificationSheet({
             showLottieStage ? "pointer-events-auto" : "pointer-events-none"
           }`}
         >
-          {/* Spacer sejajar dengan Hero Lottie yang meluncur & membesar */}
+          {/* Spacer sejajar dengan Hero Lottie yang sudah diperbesar */}
           <div
             style={{
               width: "calc(220 * var(--u))",
-              height: "calc(168 * var(--u))",
+              height: "calc(184 * var(--u))",
               marginTop: "calc(0 * var(--u))",
-              marginBottom: "calc(10 * var(--u))",
+              marginBottom: "calc(12 * var(--u))",
             }}
             aria-hidden="true"
           />
 
-          {/* Wadah Teks Ber-animasi (Smooth Crossfade + Gentle Slide) */}
+          {/* Wadah Teks Ber-animasi (Ukuran lebih proporsional: 18.5u & 13u) */}
           <div
-            style={{ minHeight: "calc(64 * var(--u))" }}
+            style={{ minHeight: "calc(58 * var(--u))" }}
             className="relative z-10 flex w-full items-start justify-center"
           >
             {/* Status 1: Memverifikasi... */}
@@ -745,14 +744,14 @@ export default function OtpVerificationSheet({
                     ? "moku-otp-sheet-title"
                     : undefined
                 }
-                style={{ margin: 0, marginBottom: "calc(5 * var(--u))" }}
-                className="font-display text-[calc(21*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+                style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
+                className="font-display text-[calc(18.5*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
               >
                 Memverifikasi...
               </h3>
               <p
                 style={{ margin: 0 }}
-                className="max-w-[85%] text-[calc(14*var(--u))] font-normal leading-[1.5] text-[#52525B]"
+                className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
               >
                 <span className="font-semibold text-[#171717]">
                   {formattedDestination}
@@ -781,14 +780,14 @@ export default function OtpVerificationSheet({
                     ? "moku-otp-sheet-title"
                     : undefined
                 }
-                style={{ margin: 0, marginBottom: "calc(5 * var(--u))" }}
-                className="font-display text-[calc(21*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
+                style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
+                className="font-display text-[calc(18.5*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
               >
                 {isEmail ? "Email Terverifikasi" : "Nomor Terverifikasi"}
               </h3>
               <p
                 style={{ margin: 0 }}
-                className="max-w-[85%] text-[calc(14*var(--u))] font-normal leading-[1.5] text-[#52525B]"
+                className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
               >
                 <span className="font-semibold text-[#171717]">
                   {formattedDestination}
@@ -805,8 +804,8 @@ export default function OtpVerificationSheet({
         .moku-otp-input:focus-visible {
           outline: none !important;
         }
-        .moku-spin-smooth {
-          animation: moku-spin 900ms linear infinite;
+        .moku-progress-fill {
+          animation: moku-btn-progress ${KEYBOARD_SETTLE_MS}ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         .moku-otp-content-in {
           animation: moku-otp-rise 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -820,12 +819,12 @@ export default function OtpVerificationSheet({
         .moku-otp-fade-in {
           animation: moku-otp-fade 300ms ease-out both;
         }
-        @keyframes moku-spin {
+        @keyframes moku-btn-progress {
           from {
-            transform: rotate(0deg);
+            width: 0%;
           }
           to {
-            transform: rotate(360deg);
+            width: 100%;
           }
         }
         @keyframes moku-otp-rise {
