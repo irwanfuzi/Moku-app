@@ -138,12 +138,28 @@ function getPageInformation(pathname: string): PageInformation {
    SUBPAGE & DEVICE DETECTION
 ========================================================= */
 
-const MOBILE_SUBPAGE_PREFIXES = ["/notifications"];
+// Daftar halaman tab utama yang menampilkan bottom navbar.
+// Semua route di luar daftar ini otomatis dianggap subpage (bottom navbar disembunyikan).
+const MOBILE_ROOT_TAB_PATHS = new Set([
+  "/",
+  "/dashboard",
+  "/monitoring",
+  "/visits",
+  "/visit-history",
+  "/reports",
+  "/profile",
+  "/profil",
+]);
+
+function normalizePathname(pathname: string): string {
+  if (pathname.length > 1 && pathname.endsWith("/")) {
+    return pathname.slice(0, -1);
+  }
+  return pathname;
+}
 
 function isMobileSubpage(pathname: string): boolean {
-  return MOBILE_SUBPAGE_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  );
+  return !MOBILE_ROOT_TAB_PATHS.has(normalizePathname(pathname));
 }
 
 function detectPWA(): boolean {
