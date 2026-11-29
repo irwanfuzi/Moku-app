@@ -38,8 +38,8 @@ const OTP_LENGTH = 6;
 const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
-// Selang waktu setelah animasi Lottie mulai berputar hingga centang muncul & teks berubah
-const SUCCESS_TEXT_REVEAL_DELAY_MS = 1450;
+// Jeda setelah animasi Lottie mulai berputar hingga tanda centang muncul & teks terverifikasi tampil bersamaan
+const CHECK_APPEAR_DELAY_MS = 450;
 const POST_LOTTIE_HOLD_MS = 1850;
 const LOTTIE_FALLBACK_TIMEOUT_MS = 4800;
 const LOTTIE_PLAYBACK_SPEED = 0.88;
@@ -89,7 +89,7 @@ export default function OtpVerificationSheet({
   const [poppedIndex, setPoppedIndex] = useState<number | null>(null);
   const [isShaking, setIsShaking] = useState(false);
   const [phase, setPhase] = useState<VerifyPhase>("input");
-  const [isLottieDone, setIsLottieDone] = useState(false);
+  const [showVerifiedText, setShowVerifiedText] = useState(false);
 
   const isEmail = target === "email";
   const idleFrame = isEmail ? 0 : PHONE_IDLE_FRAME;
@@ -131,7 +131,7 @@ export default function OtpVerificationSheet({
     setActiveIndex(0);
     setPoppedIndex(null);
     setIsShaking(false);
-    setIsLottieDone(false);
+    setShowVerifiedText(false);
     setPhase("input");
 
     // Pastikan Lottie berhenti rapi di frame diam saat sheet baru dibuka
@@ -166,7 +166,7 @@ export default function OtpVerificationSheet({
     }, POST_LOTTIE_HOLD_MS);
   }, [onVerifySuccess]);
 
-  // Putar animasi Lottie & jadwalkan kemunculan tulisan terverifikasi setelah centang muncul
+  // Putar animasi Lottie & tampilkan tulisan terverifikasi bersamaan saat centang muncul
   useEffect(() => {
     if (phase !== "lottie") return;
 
@@ -181,9 +181,9 @@ export default function OtpVerificationSheet({
     revealTextTimerRef.current = window.setTimeout(() => {
       revealTextTimerRef.current = null;
       // Tanpa getar/haptic saat status berhasil muncul
-      setIsLottieDone(true);
+      setShowVerifiedText(true);
       scheduleCloseAfterVerified();
-    }, SUCCESS_TEXT_REVEAL_DELAY_MS);
+    }, CHECK_APPEAR_DELAY_MS);
   }, [phase, scheduleCloseAfterVerified]);
 
   const handleCancelClose = useCallback(() => {
@@ -254,7 +254,7 @@ export default function OtpVerificationSheet({
 
           fallbackCloseTimerRef.current = window.setTimeout(() => {
             fallbackCloseTimerRef.current = null;
-            setIsLottieDone(true);
+            setShowVerifiedText(true);
             scheduleCloseAfterVerified();
           }, LOTTIE_FALLBACK_TIMEOUT_MS);
         }, COLLAPSE_STAGE_MS);
@@ -705,21 +705,10 @@ export default function OtpVerificationSheet({
           </div>
         </div>
 
-        {/* LAYER 2: Status Teks di Tengah (Sejajar dengan Hero Lottie) */}
+        {/* LAYER 2: Tulisan Berhasil Terverifikasi Muncul Bersamaan Tanda Centang */}
         <div
           aria-hidden={!showLottieStage}
-          style={{
-            opacity: showLottieStage ? 1 : 0,
-            transform: showLottieStage
-              ? "translate3d(0, 0, 0)"
-              : "translate3d(0, calc(10 * var(--u)), 0)",
-            transition:
-              "opacity 460ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
-            willChange: "transform, opacity",
-          }}
-          className={`absolute inset-0 flex flex-col items-center justify-center text-center ${
-            showLottieStage ? "pointer-events-auto" : "pointer-events-none"
-          }`}
+          className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center`}
         >
           {/* Spacer sejajar dengan Hero Lottie yang sudah diperbesar */}
           <div
@@ -732,82 +721,36 @@ export default function OtpVerificationSheet({
             aria-hidden="true"
           />
 
-          {/* Wadah Teks Ber-animasi (Ukuran lebih proporsional: 18.5u & 13u) */}
           <div
-            style={{ minHeight: "calc(58 * var(--u))" }}
-            className="relative z-10 flex w-full items-start justify-center"
-          >
-            {/* Status 1: Memverifikasi... */}
-            <div
-              aria-hidden={isLottieDone}
-              style={{
-                opacity: isLottieDone ? 0 : 1,
-                transform: isLottieDone
-                  ? "translate3d(0, calc(-8 * var(--u)), 0)"
-                  : "translate3d(0, 0, 0)",
-                transition:
-                  "opacity 380ms cubic-bezier(0.22, 1, 0.36, 1), transform 440ms cubic-bezier(0.22, 1, 0.36, 1)",
-                willChange: "transform, opacity",
-              }}
-              className="absolute inset-x-0 top-0 flex flex-col items-center"
-            >
-              <h3
-                id={
-                  showLottieStage && !isLottieDone
-                    ? "moku-otp-sheet-title"
-                    : undefined
-                }
-                style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
-                className="font-display text-[calc(18.5*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
-              >
-                Memverifikasi...
-              </h3>
-              <p
-                style={{ margin: 0 }}
-                className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
-              >
-                <span className="font-semibold text-[#171717]">
-                  {formattedDestination}
-                </span>{" "}
-                sedang diperiksa...
-              </p>
-            </div>
-
-            {/* Status 2: Terverifikasi */}
-            <div
-              aria-hidden={!isLottieDone}
-              style={{
-                opacity: isLottieDone ? 1 : 0,
-                transform: isLottieDone
+            style={{
+              minHeight: "calc(58 * var(--u))",
+              opacity: showLottieStage && showVerifiedText ? 1 : 0,
+              transform:
+                showLottieStage && showVerifiedText
                   ? "translate3d(0, 0, 0)"
                   : "translate3d(0, calc(10 * var(--u)), 0)",
-                transition:
-                  "opacity 480ms cubic-bezier(0.22, 1, 0.36, 1) 90ms, transform 520ms cubic-bezier(0.22, 1, 0.36, 1) 90ms",
-                willChange: "transform, opacity",
-              }}
-              className="absolute inset-x-0 top-0 flex flex-col items-center"
+              transition:
+                "opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
+              willChange: "transform, opacity",
+            }}
+            className="relative z-10 flex w-full flex-col items-center"
+          >
+            <h3
+              id={showLottieStage ? "moku-otp-sheet-title" : undefined}
+              style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
+              className="font-display text-[calc(18.5*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
             >
-              <h3
-                id={
-                  showLottieStage && isLottieDone
-                    ? "moku-otp-sheet-title"
-                    : undefined
-                }
-                style={{ margin: 0, marginBottom: "calc(4 * var(--u))" }}
-                className="font-display text-[calc(18.5*var(--u))] font-bold tracking-[-0.015em] text-[#171717]"
-              >
-                {isEmail ? "Email Terverifikasi" : "Nomor Terverifikasi"}
-              </h3>
-              <p
-                style={{ margin: 0 }}
-                className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
-              >
-                <span className="font-semibold text-[#171717]">
-                  {formattedDestination}
-                </span>{" "}
-                berhasil divalidasi.
-              </p>
-            </div>
+              {isEmail ? "Email Terverifikasi" : "Nomor Terverifikasi"}
+            </h3>
+            <p
+              style={{ margin: 0 }}
+              className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#52525B]"
+            >
+              <span className="font-semibold text-[#171717]">
+                {formattedDestination}
+              </span>{" "}
+              berhasil divalidasi.
+            </p>
           </div>
         </div>
       </div>
