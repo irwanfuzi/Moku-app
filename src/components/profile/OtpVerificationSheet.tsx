@@ -35,20 +35,19 @@ interface OtpVerificationSheetProps {
 }
 
 const OTP_LENGTH = 6;
-const AUTO_VERIFY_DELAY_MS = 340;
-const KEYBOARD_SETTLE_MS = 720;
-const COLLAPSE_STAGE_MS = 560;
+const AUTO_VERIFY_DELAY_MS = 320;
+const KEYBOARD_SETTLE_MS = 620;
+const COLLAPSE_STAGE_MS = 480;
 const POST_LOTTIE_HOLD_MS = 1050;
 const LOTTIE_FALLBACK_TIMEOUT_MS = 4800;
-const LOTTIE_PLAYBACK_SPEED = 0.85;
+const LOTTIE_PLAYBACK_SPEED = 0.88;
 const SHAKE_DURATION_MS = 460;
 
-const EMAIL_OTP_IMAGE = "/images/moku/illustrations/amplop-kuning.png";
 const PHONE_OTP_IMAGE = "/images/moku/illustrations/ponsel-pink.png";
 
 // Offset horizontal tiap kotak (indeks 0..5) agar menyatu tepat ke titik tengah
 const COLLAPSE_OFFSETS = ["260%", "156%", "52%", "-52%", "-156%", "-260%"];
-const COLLAPSE_DELAYS_MS = [0, 40, 80, 80, 40, 0];
+const COLLAPSE_DELAYS_MS = [0, 35, 70, 70, 35, 0];
 
 function triggerLightHaptic(pattern: number | number[] = 4) {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
@@ -69,7 +68,8 @@ export default function OtpVerificationSheet({
   onClearError,
 }: OtpVerificationSheetProps) {
   const sheetRef = useRef<MokuBottomSheetRef>(null);
-  const lottieRef = useRef<LottieRefCurrentProps>(null);
+  const emailLottieRef = useRef<LottieRefCurrentProps>(null);
+  const phoneLottieRef = useRef<LottieRefCurrentProps>(null);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const autoVerifyTimerRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
@@ -87,6 +87,8 @@ export default function OtpVerificationSheet({
   const [isShaking, setIsShaking] = useState(false);
   const [phase, setPhase] = useState<VerifyPhase>("input");
   const [isLottieDone, setIsLottieDone] = useState(false);
+
+  const isEmail = target === "email";
 
   const focusBox = useCallback((idx: number) => {
     inputRefs.current[idx]?.focus({ preventScroll: true });
@@ -126,6 +128,11 @@ export default function OtpVerificationSheet({
     setIsLottieDone(false);
     setPhase("input");
 
+    // Pastikan Lottie email berhenti rapi di frame 0 saat sheet baru dibuka
+    window.requestAnimationFrame(() => {
+      emailLottieRef.current?.goToAndStop(0, true);
+    });
+
     const focusTimer = window.setTimeout(() => {
       focusBox(0);
     }, 460);
@@ -136,11 +143,17 @@ export default function OtpVerificationSheet({
     };
   }, [clearAllTimers, focusBox, isOpen, destination, target]);
 
+  // Putar animasi Lottie tepat saat fase "lottie" dimulai
   useEffect(() => {
     if (phase === "lottie") {
-      lottieRef.current?.setSpeed(LOTTIE_PLAYBACK_SPEED);
+      if (isEmail) {
+        emailLottieRef.current?.setSpeed(LOTTIE_PLAYBACK_SPEED);
+        emailLottieRef.current?.play();
+      } else {
+        phoneLottieRef.current?.setSpeed(LOTTIE_PLAYBACK_SPEED);
+      }
     }
-  }, [phase]);
+  }, [isEmail, phase]);
 
   const finishAndCloseSheet = useCallback(() => {
     if (hasTriggeredCloseRef.current) return;
@@ -151,8 +164,8 @@ export default function OtpVerificationSheet({
       fallbackCloseTimerRef.current = null;
     }
 
+    // Tanpa getar/haptic saat status berhasil muncul
     setIsLottieDone(true);
-    triggerLightHaptic([8, 30, 12]);
 
     closeHoldTimerRef.current = window.setTimeout(() => {
       closeHoldTimerRef.current = null;
@@ -216,18 +229,17 @@ export default function OtpVerificationSheet({
       // Tahap 1: Tutup keyboard & tampilkan status "Memverifikasi..." secara tenang
       inputRefs.current.forEach((el) => el?.blur());
       setPhase("verifying");
-      triggerLightHaptic(8);
+      triggerLightHaptic(6);
 
-      // Tahap 2: Amplop meluncur ke tengah + 6 kotak OTP menyatu
+      // Tahap 2: Form memudar + animasi meluncur halus ke tengah
       settleTimerRef.current = window.setTimeout(() => {
         settleTimerRef.current = null;
         setPhase("collapsing");
 
-        // Tahap 3: Crossfade mulus ke animasi Lottie (.json) di titik tengah
+        // Tahap 3: Jalankan animasi Lottie di titik tengah
         collapseTimerRef.current = window.setTimeout(() => {
           collapseTimerRef.current = null;
           setPhase("lottie");
-          triggerLightHaptic(6);
 
           fallbackCloseTimerRef.current = window.setTimeout(() => {
             fallbackCloseTimerRef.current = null;
@@ -367,7 +379,7 @@ export default function OtpVerificationSheet({
     hasValue: boolean
   ): CSSProperties => {
     const base: CSSProperties = {
-      height: "calc(52 * var(--u))",
+      height: "calc(60 * var(--u))",
       fontSize: "clamp(22px, calc(26 * var(--u)), 28px)",
       borderStyle: "solid",
       borderRadius: "calc(12 * var(--u))",
@@ -387,9 +399,9 @@ export default function OtpVerificationSheet({
         backgroundColor: "#F5CBD3",
         color: "transparent",
         boxShadow: "none",
-        transform: `translate3d(${COLLAPSE_OFFSETS[idx]}, calc(-20 * var(--u)), 0) scale(0.28)`,
+        transform: `translate3d(${COLLAPSE_OFFSETS[idx]}, calc(-24 * var(--u)), 0) scale(0.28)`,
         opacity: 0,
-        transition: `transform 540ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, border-radius 380ms ease ${delay}ms, opacity 320ms ease-in ${delay + 180}ms, background-color 240ms ease, color 160ms ease`,
+        transition: `transform 460ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, border-radius 340ms ease ${delay}ms, opacity 280ms ease-in ${delay + 140}ms, background-color 220ms ease, color 140ms ease`,
       };
     }
 
@@ -447,28 +459,36 @@ export default function OtpVerificationSheet({
     };
   };
 
-  const isEmail = target === "email";
   const formattedDestination = isEmail ? destination : `+62 ${destination}`;
-  const illustrationSrc = isEmail ? EMAIL_OTP_IMAGE : PHONE_OTP_IMAGE;
-  const lottieAnimationData = isEmail ? otpEmailAnim : otpVerifiedAnim;
   const isComplete = digits.every((d) => d !== "");
   const isLocked = phase !== "input";
   const isCollapsing = phase === "collapsing";
   const showLottieStage = phase === "lottie";
+  const isTransitioningOut = isCollapsing || showLottieStage;
 
-  // Gaya transisi Hero Glide: amplop meluncur turun ke tengah lalu crossfade ke Lottie
-  const heroIllustrationStyle: CSSProperties = {
-    width: "calc(196 * var(--u))",
-    height: "calc(132 * var(--u))",
-    marginBottom: "calc(12 * var(--u))",
-    transform:
-      isCollapsing || showLottieStage
-        ? "translate3d(0, calc(64 * var(--u)), 0) scale(1.16)"
-        : "translate3d(0, 0, 0) scale(1)",
+  // Untuk Email: 1 objek Lottie yang sama meluncur turun dari atas ke tengah (tanpa ganti gambar)
+  const emailHeroLottieStyle: CSSProperties = {
+    width: "calc(184 * var(--u))",
+    height: "calc(140 * var(--u))",
+    marginBottom: "calc(8 * var(--u))",
+    transform: isTransitioningOut
+      ? "translate3d(0, calc(82 * var(--u)), 0)"
+      : "translate3d(0, 0, 0)",
+    transition: "transform 680ms cubic-bezier(0.22, 1, 0.36, 1)",
+    willChange: "transform",
+  };
+
+  // Untuk Nomor Telepon: gambar PNG meluncur turun lalu crossfade ke Lottie telepon
+  const phoneHeroImageStyle: CSSProperties = {
+    width: "calc(184 * var(--u))",
+    height: "calc(140 * var(--u))",
+    marginBottom: "calc(8 * var(--u))",
+    transform: isTransitioningOut
+      ? "translate3d(0, calc(82 * var(--u)), 0)"
+      : "translate3d(0, 0, 0)",
     opacity: showLottieStage ? 0 : 1,
-    transition: showLottieStage
-      ? "opacity 280ms ease-out, transform 560ms cubic-bezier(0.22, 1, 0.36, 1)"
-      : "transform 560ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease-out",
+    transition:
+      "transform 680ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease-out",
     willChange: "transform, opacity",
   };
 
@@ -483,10 +503,10 @@ export default function OtpVerificationSheet({
       bottomPaddingUnits={20}
     >
       <div
-        style={{ minHeight: "calc(384 * var(--u))" }}
+        style={{ minHeight: "calc(396 * var(--u))" }}
         className="relative flex flex-col justify-center"
       >
-        {/* LAYER 1: Form Input OTP (Centered Layout) */}
+        {/* LAYER 1: Form Input OTP + Hero Illustration/Lottie */}
         <div
           aria-hidden={showLottieStage}
           className={showLottieStage ? "pointer-events-none" : ""}
@@ -503,7 +523,7 @@ export default function OtpVerificationSheet({
                 right: "calc(0 * var(--u))",
               }}
               className={`absolute z-20 flex h-[calc(34*var(--u))] w-[calc(34*var(--u))] cursor-pointer items-center justify-center rounded-full bg-[#F2F2F5] text-[#27272A] transition-[transform,background-color,opacity] duration-300 active:scale-90 active:bg-[#E4E4EA] disabled:pointer-events-none ${
-                isCollapsing || showLottieStage ? "opacity-0" : "opacity-100"
+                isTransitioningOut ? "opacity-0" : "opacity-100"
               }`}
             >
               <X
@@ -512,35 +532,52 @@ export default function OtpVerificationSheet({
               />
             </button>
 
-            {/* Ilustrasi PNG (Hero Glide) + Judul & Deskripsi */}
+            {/* Area Atas: Ilustrasi/Lottie + Judul & Deskripsi */}
             <div
               style={{
-                paddingTop: "calc(16 * var(--u))",
+                paddingTop: "calc(12 * var(--u))",
                 marginBottom: "calc(22 * var(--u))",
               }}
               className="flex flex-col items-center text-center"
             >
-              <div
-                style={heroIllustrationStyle}
-                className="relative z-10 flex items-center justify-center"
-              >
-                <img
-                  src={illustrationSrc}
-                  alt={
-                    isEmail
-                      ? "Ilustrasi Verifikasi Email"
-                      : "Ilustrasi Verifikasi Nomor Telepon"
-                  }
-                  draggable={false}
-                  loading="eager"
-                  decoding="async"
-                  className="h-full w-full select-none object-contain opacity-90"
-                />
-              </div>
+              {isEmail ? (
+                /* Email: Langsung pakai Lottie (frame 0 tanpa background pink) yang turun ke tengah */
+                <div
+                  style={emailHeroLottieStyle}
+                  className="relative z-20 flex items-center justify-center overflow-visible"
+                >
+                  <Lottie
+                    lottieRef={emailLottieRef}
+                    animationData={otpEmailAnim}
+                    loop={false}
+                    autoplay={false}
+                    onComplete={finishAndCloseSheet}
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      transform: "scale(1.18)",
+                    }}
+                  />
+                </div>
+              ) : (
+                <div
+                  style={phoneHeroImageStyle}
+                  className="relative z-10 flex items-center justify-center"
+                >
+                  <img
+                    src={PHONE_OTP_IMAGE}
+                    alt="Ilustrasi Verifikasi Nomor Telepon"
+                    draggable={false}
+                    loading="eager"
+                    decoding="async"
+                    className="h-full w-full select-none object-contain opacity-90"
+                  />
+                </div>
+              )}
 
               <div
                 className={`flex flex-col items-center transition-[opacity,transform] duration-400 ease-out ${
-                  isCollapsing || showLottieStage
+                  isTransitioningOut
                     ? "-translate-y-[calc(8*var(--u))] opacity-0"
                     : "translate-y-0 opacity-100"
                 }`}
@@ -566,7 +603,7 @@ export default function OtpVerificationSheet({
               </div>
             </div>
 
-            {/* 6 Kotak Input OTP */}
+            {/* 6 Kotak Input OTP (lebih tinggi agar tidak melebar) */}
             <div className="px-[calc(4*var(--u))]">
               <div
                 className={`grid grid-cols-6 gap-[calc(8*var(--u))] ${
@@ -623,7 +660,7 @@ export default function OtpVerificationSheet({
             {/* Bagian Bawah Form: Kirim Ulang di ATAS tombol Verifikasi */}
             <div
               className={`transition-[opacity,transform] duration-400 ease-out ${
-                isCollapsing || showLottieStage
+                isTransitioningOut
                   ? "translate-y-[calc(10*var(--u))] opacity-0"
                   : "translate-y-0 opacity-100"
               }`}
@@ -680,48 +717,51 @@ export default function OtpVerificationSheet({
           </div>
         </div>
 
-        {/* LAYER 2: Center Stage — Lottie Lebih Besar + Micro-Interaksi Teks */}
+        {/* LAYER 2: Status Teks (dan Lottie Telepon) di Tengah */}
         <div
           aria-hidden={!showLottieStage}
           style={{
             opacity: showLottieStage ? 1 : 0,
-            transform: showLottieStage ? "scale(1)" : "scale(0.95)",
+            transform: showLottieStage
+              ? "translate3d(0, 0, 0)"
+              : "translate3d(0, calc(8 * var(--u)), 0)",
             transition:
-              "opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), transform 460ms cubic-bezier(0.22, 1, 0.36, 1)",
+              "opacity 460ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
             willChange: "transform, opacity",
           }}
           className={`absolute inset-0 flex flex-col items-center justify-center text-center ${
             showLottieStage ? "pointer-events-auto" : "pointer-events-none"
           }`}
         >
+          {/* Spacer sejajar dengan Lottie Email yang meluncur, atau render Lottie Telepon */}
           <div
             style={{
-              width: "calc(248 * var(--u))",
-              height: "calc(216 * var(--u))",
-              marginTop: "calc(-8 * var(--u))",
-              marginBottom: "calc(-22 * var(--u))",
+              width: "calc(184 * var(--u))",
+              height: "calc(140 * var(--u))",
+              marginTop: "calc(-12 * var(--u))",
+              marginBottom: "calc(4 * var(--u))",
             }}
             className="flex items-center justify-center overflow-visible"
           >
-            {showLottieStage && (
+            {!isEmail && showLottieStage && (
               <Lottie
-                lottieRef={lottieRef}
-                animationData={lottieAnimationData}
+                lottieRef={phoneLottieRef}
+                animationData={otpVerifiedAnim}
                 loop={false}
                 autoplay
                 onComplete={finishAndCloseSheet}
                 style={{
                   width: "100%",
                   height: "100%",
-                  transform: "scale(1.22)",
+                  transform: "scale(1.18)",
                 }}
               />
             )}
           </div>
 
-          {/* Wadah Teks Ber-animasi (Smooth Crossfade + Vertical Slide) */}
+          {/* Wadah Teks Ber-animasi (Smooth Crossfade + Gentle Slide tanpa blur kaku) */}
           <div
-            style={{ minHeight: "calc(62 * var(--u))" }}
+            style={{ minHeight: "calc(64 * var(--u))" }}
             className="relative z-10 flex w-full items-start justify-center"
           >
             {/* Status 1: Memverifikasi... */}
@@ -730,11 +770,10 @@ export default function OtpVerificationSheet({
               style={{
                 opacity: isLottieDone ? 0 : 1,
                 transform: isLottieDone
-                  ? "translate3d(0, calc(-10 * var(--u)), 0) scale(0.97)"
-                  : "translate3d(0, 0, 0) scale(1)",
-                filter: isLottieDone ? "blur(2px)" : "blur(0px)",
+                  ? "translate3d(0, calc(-8 * var(--u)), 0)"
+                  : "translate3d(0, 0, 0)",
                 transition:
-                  "opacity 320ms ease-out, transform 360ms cubic-bezier(0.22, 1, 0.36, 1), filter 320ms ease-out",
+                  "opacity 380ms cubic-bezier(0.22, 1, 0.36, 1), transform 440ms cubic-bezier(0.22, 1, 0.36, 1)",
                 willChange: "transform, opacity",
               }}
               className="absolute inset-x-0 top-0 flex flex-col items-center"
@@ -767,11 +806,10 @@ export default function OtpVerificationSheet({
               style={{
                 opacity: isLottieDone ? 1 : 0,
                 transform: isLottieDone
-                  ? "translate3d(0, 0, 0) scale(1)"
-                  : "translate3d(0, calc(12 * var(--u)), 0) scale(0.97)",
-                filter: isLottieDone ? "blur(0px)" : "blur(2px)",
+                  ? "translate3d(0, 0, 0)"
+                  : "translate3d(0, calc(10 * var(--u)), 0)",
                 transition:
-                  "opacity 420ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, transform 480ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, filter 400ms ease-out 80ms",
+                  "opacity 480ms cubic-bezier(0.22, 1, 0.36, 1) 90ms, transform 520ms cubic-bezier(0.22, 1, 0.36, 1) 90ms",
                 willChange: "transform, opacity",
               }}
               className="absolute inset-x-0 top-0 flex flex-col items-center"
