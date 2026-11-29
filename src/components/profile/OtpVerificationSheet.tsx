@@ -38,6 +38,8 @@ const OTP_LENGTH = 6;
 const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
+// Selang waktu setelah animasi Lottie mulai berputar hingga centang muncul & teks berubah
+const SUCCESS_TEXT_REVEAL_DELAY_MS = 1450;
 const POST_LOTTIE_HOLD_MS = 1850;
 const LOTTIE_FALLBACK_TIMEOUT_MS = 4800;
 const LOTTIE_PLAYBACK_SPEED = 0.88;
@@ -74,6 +76,7 @@ export default function OtpVerificationSheet({
   const autoVerifyTimerRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
   const collapseTimerRef = useRef<number | null>(null);
+  const revealTextTimerRef = useRef<number | null>(null);
   const closeHoldTimerRef = useRef<number | null>(null);
   const fallbackCloseTimerRef = useRef<number | null>(null);
   const shakeTimerRef = useRef<number | null>(null);
@@ -101,6 +104,7 @@ export default function OtpVerificationSheet({
       autoVerifyTimerRef,
       settleTimerRef,
       collapseTimerRef,
+      revealTextTimerRef,
       closeHoldTimerRef,
       fallbackCloseTimerRef,
       shakeTimerRef,
@@ -145,15 +149,7 @@ export default function OtpVerificationSheet({
     };
   }, [clearAllTimers, focusBox, idleFrame, isOpen, destination, target]);
 
-  // Putar animasi Lottie tepat saat fase "lottie" dimulai
-  useEffect(() => {
-    if (phase === "lottie") {
-      heroLottieRef.current?.setSpeed(LOTTIE_PLAYBACK_SPEED);
-      heroLottieRef.current?.play();
-    }
-  }, [phase]);
-
-  const finishAndCloseSheet = useCallback(() => {
+  const scheduleCloseAfterVerified = useCallback(() => {
     if (hasTriggeredCloseRef.current) return;
     hasTriggeredCloseRef.current = true;
 
@@ -162,9 +158,6 @@ export default function OtpVerificationSheet({
       fallbackCloseTimerRef.current = null;
     }
 
-    // Tanpa getar/haptic saat status berhasil muncul
-    setIsLottieDone(true);
-
     closeHoldTimerRef.current = window.setTimeout(() => {
       closeHoldTimerRef.current = null;
       sheetRef.current?.closeSheet(() => {
@@ -172,6 +165,26 @@ export default function OtpVerificationSheet({
       });
     }, POST_LOTTIE_HOLD_MS);
   }, [onVerifySuccess]);
+
+  // Putar animasi Lottie & jadwalkan kemunculan tulisan terverifikasi setelah centang muncul
+  useEffect(() => {
+    if (phase !== "lottie") return;
+
+    heroLottieRef.current?.setSpeed(LOTTIE_PLAYBACK_SPEED);
+    heroLottieRef.current?.play();
+
+    if (revealTextTimerRef.current !== null) {
+      window.clearTimeout(revealTextTimerRef.current);
+      revealTextTimerRef.current = null;
+    }
+
+    revealTextTimerRef.current = window.setTimeout(() => {
+      revealTextTimerRef.current = null;
+      // Tanpa getar/haptic saat status berhasil muncul
+      setIsLottieDone(true);
+      scheduleCloseAfterVerified();
+    }, SUCCESS_TEXT_REVEAL_DELAY_MS);
+  }, [phase, scheduleCloseAfterVerified]);
 
   const handleCancelClose = useCallback(() => {
     if (isVerifyingRef.current || phase !== "input") return;
@@ -241,12 +254,13 @@ export default function OtpVerificationSheet({
 
           fallbackCloseTimerRef.current = window.setTimeout(() => {
             fallbackCloseTimerRef.current = null;
-            finishAndCloseSheet();
+            setIsLottieDone(true);
+            scheduleCloseAfterVerified();
           }, LOTTIE_FALLBACK_TIMEOUT_MS);
         }, COLLAPSE_STAGE_MS);
       }, KEYBOARD_SETTLE_MS);
     },
-    [finishAndCloseSheet, focusBox, onVerify, phase, triggerErrorShake]
+    [focusBox, onVerify, phase, scheduleCloseAfterVerified, triggerErrorShake]
   );
 
   const scheduleAutoVerifyIfComplete = useCallback(
@@ -542,7 +556,6 @@ export default function OtpVerificationSheet({
                       heroLottieRef.current?.goToAndStop(idleFrame, true);
                     }
                   }}
-                  onComplete={finishAndCloseSheet}
                   style={{
                     width: "100%",
                     height: "100%",
