@@ -39,7 +39,7 @@ const AUTO_VERIFY_DELAY_MS = 320;
 const KEYBOARD_SETTLE_MS = 1650;
 const COLLAPSE_STAGE_MS = 540;
 // Jeda setelah animasi Lottie mulai berputar hingga tanda centang muncul & teks terverifikasi tampil bersamaan
-const CHECK_APPEAR_DELAY_MS = 450;
+const CHECK_APPEAR_DELAY_MS = 1000;
 const POST_LOTTIE_HOLD_MS = 1850;
 const LOTTIE_FALLBACK_TIMEOUT_MS = 4800;
 const LOTTIE_PLAYBACK_SPEED = 0.88;
