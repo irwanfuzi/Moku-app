@@ -11,12 +11,15 @@ import {
   Buildings,
   CaretRight,
   CheckCircle,
+  Devices,
   FileText,
+  Fingerprint,
   Info,
+  LinkSimple,
   Lock,
+  LockKey,
   Moon,
   Question,
-  ShieldCheck,
   SignOut,
   Translate,
   User,
@@ -42,6 +45,7 @@ export default function ProfilePage() {
   const profile = useAccountProfile();
 
   const [avatarError, setAvatarError] = useState(false);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
@@ -108,6 +112,17 @@ export default function ProfilePage() {
       }
     };
   }, []);
+
+  const handleToggleBiometric = () => {
+    triggerHaptic(8);
+    setBiometricEnabled((prev) => {
+      const next = !prev;
+      triggerToast(
+        next ? "Login Biometrik diaktifkan." : "Login Biometrik dinonaktifkan."
+      );
+      return next;
+    });
+  };
 
   const handleToggleDarkMode = () => {
     triggerHaptic(8);
@@ -196,6 +211,7 @@ export default function ProfilePage() {
       </header>
 
       <div className="moku-profile-enter mx-auto w-full max-w-[680px] space-y-[calc(24*var(--u))] px-[calc(16*var(--u))] pt-[calc(24*var(--u))]">
+        {/* Seksi Akun */}
         <section>
           <h2
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
@@ -230,6 +246,39 @@ export default function ProfilePage() {
               type="button"
               onClick={() => {
                 triggerHaptic(6);
+                triggerToast("Halaman Akun Terhubung segera tersedia.");
+              }}
+              className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
+            >
+              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+                <LinkSimple
+                  weight="regular"
+                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                />
+                Akun Terhubung
+              </span>
+              <CaretRight
+                weight="regular"
+                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] text-[#8A8A96] transition-transform duration-220 group-active:translate-x-[2px]"
+              />
+            </button>
+          </div>
+        </section>
+
+        {/* Seksi Keamanan */}
+        <section>
+          <h2
+            style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
+            className="px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold text-[#171717]"
+          >
+            Keamanan
+          </h2>
+
+          <div className="divide-y divide-[#F0F0F4] overflow-hidden rounded-[calc(16*var(--u))] border border-[#EFEFF3] bg-white">
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(6);
                 triggerToast("Halaman Ubah Kata Sandi segera tersedia.");
               }}
               className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
@@ -251,16 +300,66 @@ export default function ProfilePage() {
               type="button"
               onClick={() => {
                 triggerHaptic(6);
-                triggerToast("Halaman Keamanan Akun segera tersedia.");
+                triggerToast("Halaman Ubah PIN segera tersedia.");
               }}
               className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
             >
               <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
-                <ShieldCheck
+                <LockKey
                   weight="regular"
                   className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
                 />
-                Keamanan Akun
+                Ubah PIN
+              </span>
+              <CaretRight
+                weight="regular"
+                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] text-[#8A8A96] transition-transform duration-220 group-active:translate-x-[2px]"
+              />
+            </button>
+
+            <div className="flex min-h-[calc(48*var(--u))] items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))]">
+              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+                <Fingerprint
+                  weight="regular"
+                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                />
+                Biometrik
+              </span>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={biometricEnabled}
+                aria-label="Biometrik"
+                onClick={handleToggleBiometric}
+                className={`relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 cursor-pointer items-center rounded-full transition-colors duration-250 active:scale-95 ${
+                  biometricEnabled ? "bg-[#740319]" : "bg-[#C8C8CE]"
+                }`}
+              >
+                <span
+                  className={`inline-block h-[calc(20*var(--u))] w-[calc(20*var(--u))] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.22)] transition-transform duration-250 ${
+                    biometricEnabled
+                      ? "translate-x-[calc(22*var(--u))]"
+                      : "translate-x-[calc(2*var(--u))]"
+                  }`}
+                />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(6);
+                triggerToast("Halaman Kelola Perangkat segera tersedia.");
+              }}
+              className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
+            >
+              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+                <Devices
+                  weight="regular"
+                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                />
+                Kelola Perangkat
               </span>
               <CaretRight
                 weight="regular"
@@ -270,6 +369,7 @@ export default function ProfilePage() {
           </div>
         </section>
 
+        {/* Seksi Preferensi */}
         <section>
           <h2
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
@@ -358,6 +458,7 @@ export default function ProfilePage() {
           </div>
         </section>
 
+        {/* Seksi Lainnya */}
         <section>
           <h2
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
@@ -545,4 +646,4 @@ export default function ProfilePage() {
       `}</style>
     </main>
   );
-}
+              }
