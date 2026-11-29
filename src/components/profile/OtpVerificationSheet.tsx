@@ -43,6 +43,9 @@ const LOTTIE_FALLBACK_TIMEOUT_MS = 4800;
 const LOTTIE_PLAYBACK_SPEED = 0.88;
 const SHAKE_DURATION_MS = 460;
 
+// Frame diam saat ikon ponsel sudah terlihat utuh (bisa digeser ke 15, 25, 30 jika perlu)
+const PHONE_IDLE_FRAME = 20;
+
 // Offset horizontal tiap kotak (indeks 0..5) agar tersedot mengarah tepat ke tengah ilustrasi
 const SUCTION_X_OFFSETS = ["210%", "126%", "42%", "-42%", "-126%", "-210%"];
 const SUCTION_DELAYS_MS = [50, 25, 0, 0, 25, 50];
@@ -86,6 +89,7 @@ export default function OtpVerificationSheet({
   const [isLottieDone, setIsLottieDone] = useState(false);
 
   const isEmail = target === "email";
+  const idleFrame = isEmail ? 0 : PHONE_IDLE_FRAME;
   const lottieAnimationData = isEmail ? otpEmailAnim : otpNomorAnim;
 
   const focusBox = useCallback((idx: number) => {
@@ -126,9 +130,9 @@ export default function OtpVerificationSheet({
     setIsLottieDone(false);
     setPhase("input");
 
-    // Pastikan Lottie berhenti rapi di frame 0 saat sheet baru dibuka
+    // Pastikan Lottie berhenti rapi di frame diam saat sheet baru dibuka
     window.requestAnimationFrame(() => {
-      heroLottieRef.current?.goToAndStop(0, true);
+      heroLottieRef.current?.goToAndStop(idleFrame, true);
     });
 
     const focusTimer = window.setTimeout(() => {
@@ -139,7 +143,7 @@ export default function OtpVerificationSheet({
       window.clearTimeout(focusTimer);
       clearAllTimers();
     };
-  }, [clearAllTimers, focusBox, isOpen, destination, target]);
+  }, [clearAllTimers, focusBox, idleFrame, isOpen, destination, target]);
 
   // Putar animasi Lottie tepat saat fase "lottie" dimulai
   useEffect(() => {
@@ -460,13 +464,14 @@ export default function OtpVerificationSheet({
   const showLottieStage = phase === "lottie";
   const isTransitioningOut = isCollapsing || showLottieStage;
 
-  // 1 objek Lottie (Email maupun Nomor): frame 0 di atas -> menerima kotak OTP -> turun ke tengah & membesar
+  // 1 objek Lottie (Email maupun Nomor): ditarik lebih rapat ke atas -> menerima kotak OTP -> turun ke tengah & membesar
   const heroLottieStyle: CSSProperties = {
-    width: "calc(184 * var(--u))",
-    height: "calc(140 * var(--u))",
-    marginBottom: "calc(8 * var(--u))",
+    width: "calc(176 * var(--u))",
+    height: "calc(116 * var(--u))",
+    marginTop: "calc(-12 * var(--u))",
+    marginBottom: "calc(-4 * var(--u))",
     transform: showLottieStage
-      ? "translate3d(0, calc(72 * var(--u)), 0) scale(1.38)"
+      ? "translate3d(0, calc(64 * var(--u)), 0) scale(1.38)"
       : isCollapsing
       ? "translate3d(0, calc(-6 * var(--u)), 0) scale(1.06)"
       : "translate3d(0, 0, 0) scale(1)",
@@ -485,7 +490,7 @@ export default function OtpVerificationSheet({
       bottomPaddingUnits={20}
     >
       <div
-        style={{ minHeight: "calc(396 * var(--u))" }}
+        style={{ minHeight: "calc(340 * var(--u))" }}
         className="relative flex flex-col justify-center"
       >
         {/* LAYER 1: Form Input OTP + Hero Lottie */}
@@ -514,11 +519,11 @@ export default function OtpVerificationSheet({
               />
             </button>
 
-            {/* Area Atas: Hero Lottie (frame 0) + Judul & Deskripsi */}
+            {/* Area Atas: Hero Lottie + Judul & Deskripsi */}
             <div
               style={{
-                paddingTop: "calc(12 * var(--u))",
-                marginBottom: "calc(22 * var(--u))",
+                paddingTop: "calc(0 * var(--u))",
+                marginBottom: "calc(18 * var(--u))",
               }}
               className="flex flex-col items-center text-center"
             >
@@ -532,6 +537,11 @@ export default function OtpVerificationSheet({
                   animationData={lottieAnimationData}
                   loop={false}
                   autoplay={false}
+                  onDOMLoaded={() => {
+                    if (phase === "input") {
+                      heroLottieRef.current?.goToAndStop(idleFrame, true);
+                    }
+                  }}
                   onComplete={finishAndCloseSheet}
                   style={{
                     width: "100%",
@@ -703,9 +713,9 @@ export default function OtpVerificationSheet({
           <div
             style={{
               width: "calc(220 * var(--u))",
-              height: "calc(184 * var(--u))",
+              height: "calc(168 * var(--u))",
               marginTop: "calc(0 * var(--u))",
-              marginBottom: "calc(12 * var(--u))",
+              marginBottom: "calc(10 * var(--u))",
             }}
             aria-hidden="true"
           />
