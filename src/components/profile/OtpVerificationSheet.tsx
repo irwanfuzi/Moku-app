@@ -13,6 +13,7 @@ import MokuBottomSheet, {
   type MokuBottomSheetRef,
 } from "@/components/ui/MokuBottomSheet";
 import otpVerifiedAnim from "@/assets/animations/otp-verified.json";
+import otpEmailAnim from "@/assets/animations/otp-email.json";
 
 export type OtpTarget = "email" | "phone";
 type VerifyPhase = "input" | "verifying" | "collapsing" | "lottie";
@@ -449,6 +450,7 @@ export default function OtpVerificationSheet({
   const isEmail = target === "email";
   const formattedDestination = isEmail ? destination : `+62 ${destination}`;
   const illustrationSrc = isEmail ? EMAIL_OTP_IMAGE : PHONE_OTP_IMAGE;
+  const lottieAnimationData = isEmail ? otpEmailAnim : otpVerifiedAnim;
   const isComplete = digits.every((d) => d !== "");
   const isLocked = phase !== "input";
   const isCollapsing = phase === "collapsing";
@@ -692,7 +694,7 @@ export default function OtpVerificationSheet({
             {showLottieStage && (
               <Lottie
                 lottieRef={lottieRef}
-                animationData={otpVerifiedAnim}
+                animationData={lottieAnimationData}
                 loop={false}
                 autoplay
                 onComplete={finishAndCloseSheet}
