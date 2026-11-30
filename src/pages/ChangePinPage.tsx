@@ -15,7 +15,7 @@ import {
   Backspace,
   CheckCircle,
   CircleNotch,
-  LockKey,
+  DotsNine,
   WarningCircle,
 } from "@phosphor-icons/react";
 import { useAppLayout } from "@/components/layout/app-shell";
@@ -46,12 +46,12 @@ const STEP_COPY: Record<
   current: {
     title: "Masukkan PIN Saat Ini",
     subtitle: "Masukkan 6 digit PIN MOKU Anda untuk melanjutkan perubahan.",
-    buttonLabel: "Lanjutkan",
+    buttonLabel: "Lanjut",
   },
   new: {
     title: "Buat PIN Baru",
     subtitle: "Buat PIN 6 digit untuk keamanan akun MOKU Anda.",
-    buttonLabel: "Lanjutkan",
+    buttonLabel: "Lanjut",
   },
   confirm: {
     title: "Konfirmasi PIN Baru",
@@ -436,30 +436,37 @@ export default function ChangePinPage() {
         key={step}
         className="moku-step-enter mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(20*var(--u))] pb-[calc(16*var(--u))] pt-[calc(34*var(--u))] text-center"
       >
+        {/* Ikon PIN (sama dengan menu Ubah PIN di Profil) */}
         <div
-          className={`mb-[calc(22*var(--u))] flex h-[calc(76*var(--u))] w-[calc(76*var(--u))] items-center justify-center rounded-[calc(20*var(--u))] ${
+          className={`mb-[calc(24*var(--u))] flex h-[calc(76*var(--u))] w-[calc(76*var(--u))] items-center justify-center rounded-[calc(20*var(--u))] ${
             isDark
               ? "bg-[#1C1C1F] text-[#F2385A]"
               : "bg-[#F2F2F2] text-[#730217]"
           }`}
         >
-          <LockKey
+          <DotsNine
             weight="regular"
-            className="h-[calc(38*var(--u))] w-[calc(38*var(--u))]"
+            className="h-[calc(40*var(--u))] w-[calc(40*var(--u))]"
           />
         </div>
 
         <h2
-          style={{ margin: 0, fontSize: "calc(20 * var(--u))" }}
-          className={`mb-[calc(10*var(--u))] font-display font-bold leading-tight ${
+          style={{
+            margin: "0 0 calc(12 * var(--u)) 0",
+            fontSize: "calc(20 * var(--u))",
+          }}
+          className={`font-display font-bold leading-tight ${
             isDark ? "text-[#F2F2F2]" : "text-[#171717]"
           }`}
         >
           {activeCopy.title}
         </h2>
         <p
-          style={{ margin: 0, fontSize: "calc(14 * var(--u))" }}
-          className={`mb-[calc(30*var(--u))] max-w-[84%] text-balance leading-[1.55] ${
+          style={{
+            margin: "0 0 calc(38 * var(--u)) 0",
+            fontSize: "calc(14 * var(--u))",
+          }}
+          className={`max-w-[84%] text-balance leading-[1.6] ${
             isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]"
           }`}
         >
@@ -520,8 +527,7 @@ export default function ChangePinPage() {
           <p
             role="alert"
             style={{
-              margin: 0,
-              marginTop: "calc(12 * var(--u))",
+              margin: "calc(12 * var(--u)) 0 0 0",
               fontSize: "calc(12.5 * var(--u))",
             }}
             className={`moku-feedback-enter flex items-center justify-center gap-[calc(5*var(--u))] font-medium ${
