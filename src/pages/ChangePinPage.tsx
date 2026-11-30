@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent,
   type TouchEvent,
 } from "react";
 import { createPortal } from "react-dom";
@@ -26,6 +27,14 @@ const MOBILE_SCALE_VARS = {
 
 const PIN_LENGTH = 6;
 const DEMO_CURRENT_PIN = "123456";
+const EDGE_SWIPE_PX = 40;
+const MAX_SWIPE_DRAG = 220;
+const SWIPE_DAMPING = 180;
+const DISMISS_DRAG_PX = 76;
+const DISMISS_VELOCITY = 0.35;
+const TOAST_VISIBLE_MS = 3000;
+const TOAST_EXIT_MS = 400;
+const TOAST_UNMOUNT_MS = TOAST_EXIT_MS + 40;
 
 type PinStep = "current" | "new" | "confirm";
 type SavePhase = "idle" | "saving" | "saved";
@@ -57,6 +66,10 @@ const KEYPAD_ROWS = [
   ["7", "8", "9"],
   ["", "0", "backspace"],
 ];
+
+function blockContextMenu(event: MouseEvent<HTMLElement>) {
+  event.preventDefault();
+}
 
 function triggerHaptic(duration: number | number[] = 6) {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
@@ -95,10 +108,11 @@ export default function ChangePinPage() {
     y: 0,
     time: 0,
     active: false,
-    dir: 1 as 1 | -1,
     locked: false,
   });
-  const timersRef = useRef<number[]>([]);
+  const toastAutoRef = useRef<number | null>(null);
+  const toastExitRef = useRef<number | null>(null);
+  const actionTimersRef = useRef<number[]>([]);
 
   const isMobileView = !isReady || isMobile;
   const isBusy = savePhase !== "idle";
@@ -117,24 +131,35 @@ export default function ChangePinPage() {
   }, [isMobileView]);
 
   useEffect(() => {
-    return () => timersRef.current.forEach((id) => window.clearTimeout(id));
+    return () => {
+      if (toastAutoRef.current !== null) {
+        window.clearTimeout(toastAutoRef.current);
+      }
+      if (toastExitRef.current !== null) {
+        window.clearTimeout(toastExitRef.current);
+      }
+      actionTimersRef.current.forEach((id) => window.clearTimeout(id));
+    };
   }, []);
 
   const triggerToast = useCallback(
     (message: string, tone: "success" | "error" = "success") => {
+      if (toastAutoRef.current !== null) {
+        window.clearTimeout(toastAutoRef.current);
+      }
+      if (toastExitRef.current !== null) {
+        window.clearTimeout(toastExitRef.current);
+      }
       setIsToastClosing(false);
       setToast({ id: Date.now(), message, tone });
-      timersRef.current.push(
-        window.setTimeout(() => {
-          setIsToastClosing(true);
-          timersRef.current.push(
-            window.setTimeout(() => {
-              setToast(null);
-              setIsToastClosing(false);
-            }, 380)
-          );
-        }, 3000)
-      );
+      toastAutoRef.current = window.setTimeout(() => {
+        setIsToastClosing(true);
+        toastExitRef.current = window.setTimeout(() => {
+          setToast(null);
+          setIsToastClosing(false);
+          toastExitRef.current = null;
+        }, TOAST_UNMOUNT_MS);
+      }, TOAST_VISIBLE_MS);
     },
     []
   );
@@ -145,23 +170,19 @@ export default function ChangePinPage() {
     setIsShaking(false);
     window.requestAnimationFrame(() => {
       setIsShaking(true);
-      timersRef.current.push(
-        window.setTimeout(() => setIsShaking(false), 460)
+      actionTimersRef.current.push(
+        window.setTimeout(() => setIsShaking(false), 480)
       );
     });
   }, []);
 
-  const navigateBackSmooth = useCallback(() => {
-    if (isResetMode) {
-      navigateWithTransition("/profile", "backward");
-      return;
-    }
+  const navigateBackOneLevel = useCallback(() => {
     if (ionRouter.canGoBack()) {
       ionRouter.goBack();
     } else {
       navigateWithTransition("/profile", "backward");
     }
-  }, [ionRouter, isResetMode, navigateWithTransition]);
+  }, [ionRouter, navigateWithTransition]);
 
   const triggerBack = useCallback(() => {
     if (isBusy || isNavigatingBackRef.current) return;
@@ -186,12 +207,12 @@ export default function ChangePinPage() {
     triggerHaptic(6);
     setIsDragging(false);
     setDragX(0);
-    navigateBackSmooth();
+    navigateBackOneLevel();
   }, [
     currentPinValue,
     isBusy,
     isResetMode,
-    navigateBackSmooth,
+    navigateBackOneLevel,
     newPinValue,
     step,
   ]);
@@ -278,22 +299,22 @@ export default function ChangePinPage() {
       }
       triggerHaptic(10);
       setSavePhase("saving");
-      timersRef.current.push(
+      actionTimersRef.current.push(
         window.setTimeout(() => {
           setSavePhase("saved");
           triggerHaptic([8, 30, 10]);
           triggerToast(
             isResetMode
-              ? "PIN baru berhasil dibuat."
-              : "PIN berhasil diperbarui.",
+              ? "PIN baru MOKU berhasil dibuat."
+              : "PIN MOKU berhasil diperbarui.",
             "success"
           );
-          timersRef.current.push(
+          actionTimersRef.current.push(
             window.setTimeout(() => {
               navigateWithTransition("/profile", "backward");
-            }, 650)
+            }, 640)
           );
-        }, 650)
+        }, 640)
       );
     }
   };
@@ -301,9 +322,7 @@ export default function ChangePinPage() {
   const onTouchStart = (e: TouchEvent<HTMLElement>) => {
     if (isBusy || isNavigatingBackRef.current || e.touches.length !== 1) return;
     const t = e.touches[0];
-    const fromLeft = t.clientX <= 40;
-    const fromRight = t.clientX >= window.innerWidth - 40;
-    if (!fromLeft && !fromRight) {
+    if (t.clientX > EDGE_SWIPE_PX) {
       swipeRef.current.active = false;
       return;
     }
@@ -312,7 +331,6 @@ export default function ChangePinPage() {
       y: t.clientY,
       time: performance.now(),
       active: true,
-      dir: fromLeft ? 1 : -1,
       locked: false,
     };
   };
@@ -323,7 +341,6 @@ export default function ChangePinPage() {
     const t = e.touches[0];
     const dx = t.clientX - s.x;
     const dy = t.clientY - s.y;
-    const inward = dx * s.dir;
     if (!s.locked) {
       if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) {
         s.active = false;
@@ -331,12 +348,16 @@ export default function ChangePinPage() {
         setDragX(0);
         return;
       }
-      if (inward > 10) {
+      if (dx > 10) {
         s.locked = true;
         setIsDragging(true);
-      } else return;
+      } else {
+        return;
+      }
     }
-    setDragX(Math.max(0, inward));
+    const clamped = Math.max(0, dx);
+    const damped = MAX_SWIPE_DRAG * (1 - Math.exp(-clamped / SWIPE_DAMPING));
+    setDragX(damped);
   };
 
   const onTouchEnd = () => {
@@ -349,7 +370,7 @@ export default function ChangePinPage() {
       return;
     }
     const velocity = dragX / Math.max(1, performance.now() - s.time);
-    if (dragX >= 76 || velocity >= 0.35) {
+    if (dragX >= DISMISS_DRAG_PX || velocity >= DISMISS_VELOCITY) {
       triggerBack();
     } else {
       setIsDragging(false);
@@ -363,23 +384,24 @@ export default function ChangePinPage() {
 
   return (
     <main
+      onContextMenu={blockContextMenu}
       style={{
         ...MOBILE_SCALE_VARS,
         transform: dragX > 0 ? `translate3d(${dragX}px, 0, 0)` : undefined,
-        opacity: dragX > 0 ? Math.max(0.65, 1 - dragX / 480) : 1,
+        opacity: dragX > 0 ? Math.max(0.7, 1 - dragX / 520) : 1,
         transition: isDragging
           ? "none"
-          : "transform 240ms cubic-bezier(0.22,1,0.36,1), opacity 240ms ease",
+          : "transform 400ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms cubic-bezier(0.22, 1, 0.36, 1)",
       }}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
       onTouchCancel={onTouchEnd}
-      className={`flex min-h-dvh w-full min-w-0 flex-col justify-between overflow-x-clip ${
+      className={`flex min-h-dvh w-full min-w-0 select-none flex-col justify-between overflow-x-clip [-webkit-touch-callout:none] [-webkit-user-select:none] ${
         isDark ? "bg-[#121214]" : "bg-white"
       }`}
     >
-      {/* Top Header Deep Maroon (#730217) */}
+      {/* Top Header Primary Maroon (#730217) */}
       <header className="sticky top-0 z-40 w-full bg-[#730217] text-white">
         <div
           style={{
@@ -393,7 +415,7 @@ export default function ChangePinPage() {
             onClick={triggerBack}
             disabled={isBusy}
             aria-label="Kembali"
-            className="flex h-[calc(40*var(--u))] w-[calc(40*var(--u))] shrink-0 cursor-pointer items-center justify-center rounded-full text-white active:scale-90 active:bg-white/15 disabled:opacity-50"
+            className="flex h-[calc(40*var(--u))] w-[calc(40*var(--u))] shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition-[transform,background-color,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 active:bg-white/15 disabled:opacity-50"
           >
             <ArrowLeft
               weight="regular"
@@ -412,7 +434,7 @@ export default function ChangePinPage() {
       {/* Konten Utama */}
       <div
         key={step}
-        className="mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(20*var(--u))] pb-[calc(16*var(--u))] pt-[calc(34*var(--u))] text-center"
+        className="moku-step-enter mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(20*var(--u))] pb-[calc(16*var(--u))] pt-[calc(34*var(--u))] text-center"
       >
         <div
           className={`mb-[calc(22*var(--u))] flex h-[calc(76*var(--u))] w-[calc(76*var(--u))] items-center justify-center rounded-[calc(20*var(--u))] ${
@@ -451,7 +473,7 @@ export default function ChangePinPage() {
           } ${
             error
               ? isDark
-                ? "border-[#F2385A] bg-[#2A1419]"
+                ? "border-[#BF0B2C] bg-[#2A1419]"
                 : "border-[#BF0B2C] bg-[#FFF5F6]"
               : isDark
                 ? "border-[#BF0B2C]/75 bg-[#1C1C1F]"
@@ -469,7 +491,7 @@ export default function ChangePinPage() {
                 >
                   {isFilled ? (
                     <span
-                      className={`h-[calc(11*var(--u))] w-[calc(11*var(--u))] rounded-full ${
+                      className={`moku-pin-dot h-[calc(11*var(--u))] w-[calc(11*var(--u))] rounded-full ${
                         isDark ? "bg-[#F2385A]" : "bg-[#730217]"
                       }`}
                     />
@@ -502,7 +524,7 @@ export default function ChangePinPage() {
               marginTop: "calc(12 * var(--u))",
               fontSize: "calc(12.5 * var(--u))",
             }}
-            className={`flex items-center justify-center gap-[calc(5*var(--u))] font-medium ${
+            className={`moku-feedback-enter flex items-center justify-center gap-[calc(5*var(--u))] font-medium ${
               isDark ? "text-[#F2385A]" : "text-[#BF0B2C]"
             }`}
           >
@@ -525,7 +547,7 @@ export default function ChangePinPage() {
                 navigateWithTransition("/profile/forgot-pin", "forward");
               }}
               style={{ fontSize: "calc(14 * var(--u))" }}
-              className={`mb-[calc(16*var(--u))] cursor-pointer font-semibold active:opacity-70 disabled:opacity-50 ${
+              className={`mb-[calc(16*var(--u))] cursor-pointer font-semibold transition-[transform,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 active:opacity-70 disabled:opacity-50 ${
                 isDark ? "text-[#F2385A]" : "text-[#BF0B2C]"
               }`}
             >
@@ -538,7 +560,7 @@ export default function ChangePinPage() {
             onClick={handleContinue}
             disabled={isBusy || !isComplete}
             style={{ fontSize: "calc(15.5 * var(--u))" }}
-            className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer select-none items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display font-semibold text-white active:scale-[0.985] disabled:cursor-not-allowed ${
+            className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer select-none items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display font-semibold text-white transition-[transform,background-color,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:cursor-not-allowed ${
               savePhase === "saved"
                 ? "bg-[#15803D]"
                 : savePhase === "saving"
@@ -562,7 +584,7 @@ export default function ChangePinPage() {
               </>
             )}
             {savePhase === "saved" && (
-              <span className="inline-flex items-center gap-[calc(8*var(--u))]">
+              <span className="moku-saved-pop inline-flex items-center gap-[calc(8*var(--u))]">
                 <CheckCircle
                   weight="fill"
                   className="h-[calc(19*var(--u))] w-[calc(19*var(--u))] text-white"
@@ -609,7 +631,7 @@ export default function ChangePinPage() {
                   disabled={isBusy}
                   onClick={() => handleKeyPress("backspace")}
                   aria-label="Hapus digit"
-                  className={`flex h-[calc(62*var(--u))] cursor-pointer select-none items-center justify-center disabled:opacity-50 ${borders} ${
+                  className={`flex h-[calc(62*var(--u))] cursor-pointer select-none items-center justify-center transition-[transform,background-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 disabled:opacity-50 ${borders} ${
                     isDark
                       ? "text-[#F2F2F2] active:bg-[#26262B]"
                       : "text-[#171717] active:bg-[#F2F2F2]"
@@ -630,7 +652,7 @@ export default function ChangePinPage() {
                 disabled={isBusy}
                 onClick={() => handleKeyPress(key)}
                 style={{ fontSize: "calc(26 * var(--u))" }}
-                className={`flex h-[calc(62*var(--u))] cursor-pointer select-none items-center justify-center font-display font-medium disabled:opacity-50 ${borders} ${
+                className={`flex h-[calc(62*var(--u))] cursor-pointer select-none items-center justify-center font-display font-medium transition-[transform,background-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 disabled:opacity-50 ${borders} ${
                   isDark
                     ? "text-[#F2F2F2] active:bg-[#26262B]"
                     : "text-[#171717] active:bg-[#F2F2F2]"
@@ -651,14 +673,16 @@ export default function ChangePinPage() {
             style={MOBILE_SCALE_VARS}
             role="status"
             aria-live="polite"
-            className={`fixed bottom-[calc(28px+env(safe-area-inset-bottom))] left-4 right-4 z-[9998] mx-auto flex max-w-[600px] items-center gap-[calc(12*var(--u))] rounded-[calc(12*var(--u))] bg-[#22252A] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-white shadow-[0_8px_22px_rgba(0,0,0,0.26)] transition-opacity duration-300 ${
-              isToastClosing ? "pointer-events-none opacity-0" : "opacity-100"
+            className={`fixed bottom-[calc(28px+env(safe-area-inset-bottom))] left-4 right-4 z-[9998] mx-auto flex max-w-[600px] items-center gap-[calc(12*var(--u))] rounded-[calc(12*var(--u))] bg-[#22252A] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-white shadow-[0_8px_22px_rgba(0,0,0,0.26)] ${
+              isToastClosing
+                ? "moku-toast-exit pointer-events-none"
+                : "moku-toast-enter"
             }`}
           >
             {toast.tone === "error" ? (
               <WarningCircle
                 weight="fill"
-                className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 text-[#F2385A]"
+                className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 text-[#BF0B2C]"
               />
             ) : (
               <CheckCircle
@@ -677,15 +701,58 @@ export default function ChangePinPage() {
         )}
 
       <style>{`
+        .moku-step-enter { animation: moku-step-in 500ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .moku-pin-dot { animation: moku-dot-pop 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
         .moku-pin-caret { animation: moku-pin-blink 1s step-end infinite; }
-        .moku-pin-shake { animation: moku-pin-box-shake 440ms cubic-bezier(0.36,0.07,0.19,0.97) both; }
+        .moku-pin-shake { animation: moku-pin-box-shake 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .moku-feedback-enter { animation: moku-fade-slide 480ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .moku-saved-pop { animation: moku-saved-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .moku-toast-enter { animation: moku-toast-up 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .moku-toast-exit { animation: moku-toast-down 400ms cubic-bezier(0.32, 0.72, 0, 1) forwards; }
+        @keyframes moku-step-in {
+          from { opacity: 0; transform: translate3d(0, 12px, 0); }
+          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @keyframes moku-dot-pop {
+          from { opacity: 0; transform: scale(0.45); }
+          to { opacity: 1; transform: scale(1); }
+        }
         @keyframes moku-pin-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
         @keyframes moku-pin-box-shake {
-          0%, 100% { transform: translate3d(0,0,0); }
-          20% { transform: translate3d(-6px,0,0); }
-          40% { transform: translate3d(6px,0,0); }
-          60% { transform: translate3d(-4px,0,0); }
-          80% { transform: translate3d(4px,0,0); }
+          0%, 100% { transform: translate3d(0, 0, 0); }
+          20% { transform: translate3d(-6px, 0, 0); }
+          40% { transform: translate3d(6px, 0, 0); }
+          60% { transform: translate3d(-4px, 0, 0); }
+          80% { transform: translate3d(4px, 0, 0); }
+        }
+        @keyframes moku-fade-slide {
+          from { opacity: 0; transform: translate3d(0, -6px, 0); }
+          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @keyframes moku-saved-in {
+          from { opacity: 0; transform: scale(0.92); }
+          to { opacity: 1; transform: scale(1); }
+        }
+        @keyframes moku-toast-up {
+          from { opacity: 0; transform: translate3d(0, 16px, 0); }
+          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @keyframes moku-toast-down {
+          from { opacity: 1; transform: translate3d(0, 0, 0); }
+          to { opacity: 0; transform: translate3d(0, 16px, 0); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .moku-step-enter,
+          .moku-pin-dot,
+          .moku-pin-caret,
+          .moku-pin-shake,
+          .moku-feedback-enter,
+          .moku-saved-pop,
+          .moku-toast-enter,
+          .moku-toast-exit {
+            animation: none !important;
+            transition: none !important;
+          }
         }
       `}</style>
     </main>
