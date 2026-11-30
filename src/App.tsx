@@ -20,6 +20,7 @@ import ProfilePage from "@/pages/ProfilePage";
 import AccountInfoPage from "@/pages/AccountInfoPage";
 import EditAccountInfoPage from "@/pages/EditAccountInfoPage";
 import ChangePasswordPage from "@/pages/ChangePasswordPage";
+import ChangePinPage from "@/pages/ChangePinPage";
 import {
   bindAutoUpdateOnResume,
   enforceLatestBuildCache,
@@ -206,6 +207,18 @@ function ChangePasswordRoute() {
   );
 }
 
+function ChangePinRoute() {
+  return (
+    <IonPage>
+      <IonContent fullscreen scrollEvents={true}>
+        <AppShell>
+          <ChangePinPage />
+        </AppShell>
+      </IonContent>
+    </IonPage>
+  );
+}
+
 export default function App() {
   const [isSheetLocked, setIsSheetLocked] = useState(false);
   const unlockTimerRef = useRef<number | null>(null);
@@ -276,10 +289,7 @@ export default function App() {
     <IonApp>
       <IonReactRouter>
         <BottomSheetBackBlocker />
-        <IonRouterOutlet
-          animated={true}
-          swipeBackEnabled={!isSheetLocked}
-        >
+        <IonRouterOutlet animated={true} swipeBackEnabled={!isSheetLocked}>
           <Route exact path="/" component={DashboardRoute} />
           <Route exact path="/dashboard" component={DashboardRoute} />
           <Route exact path="/notifications" component={NotificationsRoute} />
@@ -313,6 +323,7 @@ export default function App() {
             path="/profile/change-password"
             component={ChangePasswordRoute}
           />
+          <Route exact path="/profile/change-pin" component={ChangePinRoute} />
         </IonRouterOutlet>
       </IonReactRouter>
     </IonApp>
