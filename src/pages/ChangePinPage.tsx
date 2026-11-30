@@ -42,12 +42,12 @@ const STEP_COPY: Record<
 > = {
   current: {
     title: "Masukkan PIN Saat Ini",
-    subtitle: "Masukkan 6 digit PIN untuk melanjutkan perubahan PIN.",
+    subtitle: "Masukkan 6 digit PIN Moku Anda untuk melanjutkan perubahan.",
     buttonLabel: "Lanjutkan",
   },
   new: {
     title: "Buat PIN Baru",
-    subtitle: "Masukkan 6 digit PIN baru untuk keamanan akun Anda.",
+    subtitle: "Masukkan 6 digit PIN baru untuk keamanan akun Moku Anda.",
     buttonLabel: "Lanjutkan",
   },
   confirm: {
@@ -426,6 +426,7 @@ export default function ChangePinPage() {
 
   const activeCopy = STEP_COPY[step];
   const isComplete = pin.length === PIN_LENGTH;
+  const gridDivider = isDark ? "border-[#2A2A2F]" : "border-[#EFEFF2]";
 
   return (
     <main
@@ -472,9 +473,9 @@ export default function ChangePinPage() {
       {/* Konten Utama */}
       <div
         key={step}
-        className="moku-pin-enter mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(20*var(--u))] pt-[calc(28*var(--u))] text-center"
+        className="moku-pin-enter mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(20*var(--u))] pb-[calc(14*var(--u))] pt-[calc(30*var(--u))] text-center"
       >
-        {/* Ikon Gembok */}
+        {/* Ikon Gembok dalam Kotak Netral */}
         <div
           style={{
             width: "calc(58 * var(--u))",
@@ -483,8 +484,8 @@ export default function ChangePinPage() {
           }}
           className={`flex items-center justify-center rounded-[calc(14*var(--u))] ${
             isDark
-              ? "bg-[#381018] text-[#F2385A]"
-              : "bg-[#FDF0F2] text-[#730217]"
+              ? "bg-[#1C1C1F] text-[#F2385A]"
+              : "bg-[#F2F2F2] text-[#730217]"
           }`}
         >
           <LockKey
@@ -503,7 +504,7 @@ export default function ChangePinPage() {
           {activeCopy.title}
         </h2>
         <p
-          style={{ margin: 0, marginBottom: "calc(26 * var(--u))" }}
+          style={{ margin: 0, marginBottom: "calc(28 * var(--u))" }}
           className={`max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] ${
             isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]"
           }`}
@@ -511,55 +512,56 @@ export default function ChangePinPage() {
           {activeCopy.subtitle}
         </p>
 
-        {/* 6 Kotak PIN */}
+        {/* Single Wide PIN Container */}
         <div
-          className={`grid w-full max-w-[360px] grid-cols-6 gap-[calc(8*var(--u))] ${
+          style={{ height: "calc(54 * var(--u))" }}
+          className={`flex w-full items-center justify-center rounded-[calc(14*var(--u))] border-[1.2px] px-[calc(20*var(--u))] ${
             isShaking ? "moku-pin-shake" : ""
+          } ${
+            error
+              ? isDark
+                ? "border-[#F2385A] bg-[#2A1419]"
+                : "border-[#BF0B2C] bg-[#FFF5F6]"
+              : isDark
+                ? "border-[#BF0B2C]/75 bg-[#1C1C1F]"
+                : "border-[#730217]/75 bg-[#F2F2F2]"
           }`}
         >
-          {Array.from({ length: PIN_LENGTH }).map((_, idx) => {
-            const isFilled = idx < pin.length;
-            const isActive = idx === pin.length && !isBusy;
+          <div className="flex items-center justify-center gap-[calc(20*var(--u))]">
+            {Array.from({ length: PIN_LENGTH }).map((_, idx) => {
+              const isFilled = idx < pin.length;
+              const isActive = idx === pin.length && !isBusy;
 
-            return (
-              <div
-                key={idx}
-                style={{ height: "calc(48 * var(--u))" }}
-                className={`flex items-center justify-center rounded-[calc(10*var(--u))] border-[1.5px] ${
-                  error
-                    ? isDark
-                      ? "border-[#F2385A] bg-[#2A1419]"
-                      : "border-[#BF0B2C] bg-[#FFF9FA]"
-                    : isActive
-                      ? isDark
-                        ? "border-[#BF0B2C] bg-[#1C1C1F] shadow-[0_0_0_3px_rgba(191,11,44,0.18)]"
-                        : "border-[#730217] bg-white shadow-[0_0_0_3px_rgba(115,2,23,0.1)]"
-                      : isFilled
-                        ? isDark
-                          ? "border-[#3F3F46] bg-[#1C1C1F]"
-                          : "border-[#D4D4DC] bg-white"
-                        : isDark
-                          ? "border-[#2B2B30] bg-[#1C1C1F]"
-                          : "border-[#E4E4EA] bg-white"
-                }`}
-              >
-                {isFilled ? (
-                  <span
-                    className={`moku-pin-dot h-[calc(10*var(--u))] w-[calc(10*var(--u))] rounded-full ${
-                      isDark ? "bg-[#F2385A]" : "bg-[#730217]"
-                    }`}
-                  />
-                ) : isActive ? (
-                  <span
-                    aria-hidden="true"
-                    className={`moku-pin-caret h-[calc(20*var(--u))] w-[1.8px] rounded-full ${
-                      isDark ? "bg-[#F2F2F2]" : "bg-[#171717]"
-                    }`}
-                  />
-                ) : null}
-              </div>
-            );
-          })}
+              return (
+                <div
+                  key={idx}
+                  className="flex h-[calc(22*var(--u))] w-[calc(12*var(--u))] items-center justify-center"
+                >
+                  {isFilled ? (
+                    <span
+                      className={`moku-pin-dot h-[calc(10.5*var(--u))] w-[calc(10.5*var(--u))] rounded-full ${
+                        isDark ? "bg-[#F2385A]" : "bg-[#730217]"
+                      }`}
+                    />
+                  ) : isActive ? (
+                    <span
+                      aria-hidden="true"
+                      className={`moku-pin-caret h-[calc(22*var(--u))] w-[2.2px] rounded-full ${
+                        isDark ? "bg-[#F2385A]" : "bg-[#730217]"
+                      }`}
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className={`h-[calc(7*var(--u))] w-[calc(7*var(--u))] rounded-full ${
+                        isDark ? "bg-[#3F3F46]" : "bg-[#D4D4DC]"
+                      }`}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* Pesan Error */}
@@ -579,34 +581,30 @@ export default function ChangePinPage() {
           </p>
         )}
 
-        {/* Lupa PIN? */}
-        {step === "current" && (
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={() => {
-              triggerHaptic(6);
-              triggerToast("Fitur reset PIN melalui OTP segera tersedia.");
-            }}
-            style={{ marginTop: "calc(20 * var(--u))" }}
-            className={`cursor-pointer text-[calc(13*var(--u))] font-semibold transition-opacity duration-200 active:opacity-70 disabled:opacity-50 ${
-              isDark ? "text-[#F2385A]" : "text-[#BF0B2C]"
-            }`}
-          >
-            Lupa PIN?
-          </button>
-        )}
+        {/* Area Bawah (Lupa PIN? + Tombol Lanjutkan) menempel di atas Keypad */}
+        <div className="mt-auto flex w-full flex-col items-center pt-[calc(24*var(--u))]">
+          {step === "current" && (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => {
+                triggerHaptic(6);
+                triggerToast("Fitur reset PIN melalui OTP segera tersedia.");
+              }}
+              style={{ marginBottom: "calc(14 * var(--u))" }}
+              className={`cursor-pointer text-[calc(13*var(--u))] font-semibold transition-opacity duration-200 active:opacity-70 disabled:opacity-50 ${
+                isDark ? "text-[#F2385A]" : "text-[#BF0B2C]"
+              }`}
+            >
+              Lupa PIN?
+            </button>
+          )}
 
-        {/* Tombol Lanjutkan / Simpan PIN */}
-        <div
-          style={{ marginTop: "calc(24 * var(--u))" }}
-          className="w-full"
-        >
           <button
             type="button"
             onClick={handleContinue}
             disabled={isBusy || !isComplete}
-            className={`flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(11*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display text-[calc(15*var(--u))] font-semibold text-white transition-[transform,background-color,opacity] duration-240 ease-out active:scale-[0.985] disabled:cursor-not-allowed ${
+            className={`flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display text-[calc(15*var(--u))] font-semibold text-white transition-[transform,background-color,opacity] duration-240 ease-out active:scale-[0.985] disabled:cursor-not-allowed ${
               savePhase === "saved"
                 ? "bg-[#15803D]"
                 : savePhase === "saving"
@@ -643,29 +641,32 @@ export default function ChangePinPage() {
         </div>
       </div>
 
-      {/* Custom Numeric Keypad */}
+      {/* Flat Grid Numeric Keypad */}
       <section
         aria-label="Keypad Numerik"
         style={{
-          paddingBottom: "calc(16 * var(--u) + env(safe-area-inset-bottom))",
+          paddingBottom: "env(safe-area-inset-bottom)",
         }}
-        className={`mt-[calc(20*var(--u))] w-full rounded-t-[calc(20*var(--u))] px-[calc(14*var(--u))] pt-[calc(10*var(--u))] ${
-          isDark
-            ? "border-t border-[#2A2A2F] bg-[#18181B]"
-            : "bg-[#F2F2F2]"
+        className={`w-full border-t ${gridDivider} ${
+          isDark ? "bg-[#121214]" : "bg-white"
         }`}
       >
-        {/* Handle bar tipis di tengah atas keypad */}
-        <div
-          className={`mx-auto mb-[calc(12*var(--u))] h-[calc(4*var(--u))] w-[calc(36*var(--u))] rounded-full ${
-            isDark ? "bg-[#3F3F46]" : "bg-[#C8C8D0]"
-          }`}
-        />
-
-        <div className="mx-auto grid w-full max-w-[460px] grid-cols-3 gap-[calc(10*var(--u))]">
+        <div className="mx-auto grid w-full max-w-[680px] grid-cols-3">
           {KEYPAD_ROWS.flat().map((key, index) => {
+            const isRightCol = (index + 1) % 3 === 0;
+            const isLastRow = index >= 9;
+            const cellBorders = `${!isRightCol ? `border-r ${gridDivider}` : ""} ${
+              !isLastRow ? `border-b ${gridDivider}` : ""
+            }`;
+
             if (key === "") {
-              return <div key={`empty-${index}`} aria-hidden="true" />;
+              return (
+                <div
+                  key={`empty-${index}`}
+                  aria-hidden="true"
+                  className={`h-[calc(58*var(--u))] ${cellBorders}`}
+                />
+              );
             }
 
             if (key === "backspace") {
@@ -676,15 +677,15 @@ export default function ChangePinPage() {
                   disabled={isBusy}
                   onClick={() => handleKeyPress("backspace")}
                   aria-label="Hapus digit"
-                  className={`flex h-[calc(50*var(--u))] cursor-pointer select-none items-center justify-center rounded-[calc(10*var(--u))] transition-[transform,background-color] duration-150 active:scale-[0.96] disabled:opacity-50 ${
+                  className={`flex h-[calc(58*var(--u))] cursor-pointer select-none items-center justify-center transition-colors duration-150 disabled:opacity-50 ${cellBorders} ${
                     isDark
-                      ? "bg-[#26262B] text-[#F2F2F2] active:bg-[#34343B]"
-                      : "bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] active:bg-[#E4E4E8]"
+                      ? "text-[#F2F2F2] active:bg-[#26262B]"
+                      : "text-[#171717] active:bg-[#F2F2F2]"
                   }`}
                 >
                   <Backspace
                     weight="regular"
-                    className="h-[calc(22*var(--u))] w-[calc(22*var(--u))]"
+                    className="h-[calc(23*var(--u))] w-[calc(23*var(--u))]"
                   />
                 </button>
               );
@@ -696,10 +697,10 @@ export default function ChangePinPage() {
                 type="button"
                 disabled={isBusy}
                 onClick={() => handleKeyPress(key)}
-                className={`flex h-[calc(50*var(--u))] cursor-pointer select-none items-center justify-center rounded-[calc(10*var(--u))] font-display text-[calc(21*var(--u))] font-medium transition-[transform,background-color] duration-150 active:scale-[0.96] disabled:opacity-50 ${
+                className={`flex h-[calc(58*var(--u))] cursor-pointer select-none items-center justify-center font-display text-[calc(22*var(--u))] font-normal transition-colors duration-150 disabled:opacity-50 ${cellBorders} ${
                   isDark
-                    ? "bg-[#26262B] text-[#F2F2F2] active:bg-[#34343B]"
-                    : "bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] active:bg-[#E4E4E8]"
+                    ? "text-[#F2F2F2] active:bg-[#26262B]"
+                    : "text-[#171717] active:bg-[#F2F2F2]"
                 }`}
               >
                 {key}
