@@ -27,6 +27,7 @@ import {
 import { useAppLayout } from "@/components/layout/app-shell";
 import MokuModalDialog from "@/components/ui/moku-modal-dialog";
 import { DEFAULT_AVATAR_URL, useAccountProfile } from "@/lib/account-profile";
+import { useAppTheme } from "@/lib/theme";
 
 const MOBILE_SCALE_VARS = {
   "--u": "clamp(0.72px, min(0.2427vw, 0.1094dvh), 1.06px)",
@@ -42,11 +43,11 @@ function triggerHaptic(duration = 8) {
 
 export default function ProfilePage() {
   const { isMobile, isReady, navigateWithTransition } = useAppLayout();
+  const { isDark, toggleTheme } = useAppTheme();
   const profile = useAccountProfile();
 
   const [avatarError, setAvatarError] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   const [toast, setToast] = useState<{ id: number; message: string } | null>(
@@ -126,11 +127,8 @@ export default function ProfilePage() {
 
   const handleToggleDarkMode = () => {
     triggerHaptic(8);
-    setDarkMode((prev) => {
-      const next = !prev;
-      triggerToast(next ? "Mode Gelap segera hadir." : "Mode Terang aktif.");
-      return next;
-    });
+    const next = toggleTheme();
+    triggerToast(next === "dark" ? "Mode Gelap aktif." : "Mode Terang aktif.");
   };
 
   const handleConfirmLogout = () => {
@@ -139,10 +137,27 @@ export default function ProfilePage() {
     navigateWithTransition("/login", "back");
   };
 
+  const pageBgClass = isDark ? "bg-[#121214]" : "bg-[#FAFAFB]";
+  const sectionTitleClass = isDark ? "text-[#F4F4F6]" : "text-[#171717]";
+  const cardClass = isDark
+    ? "divide-y divide-[#2A2A2F] border-[#2B2B30] bg-[#1C1C1F]"
+    : "divide-y divide-[#F0F0F4] border-[#EFEFF3] bg-white";
+  const rowActiveClass = isDark ? "active:bg-[#26262B]" : "active:bg-[#F4F4F7]";
+  const rowTextClass = isDark ? "text-[#F4F4F6]" : "text-[#171717]";
+  const iconClass = isDark ? "text-[#E4E4E7]" : "text-[#1E1E24]";
+  const mutedTextClass = isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]";
+  const caretClass = isDark ? "text-[#9A9AA6]" : "text-[#8A8A96]";
+  const logoutTextClass = isDark ? "text-[#F04452]" : "text-[#C8102E]";
+  const logoutActiveClass = isDark
+    ? "active:bg-[#2A191C]"
+    : "active:bg-[#FDF2F4]";
+  const switchOffBg = isDark ? "bg-[#52525B]" : "bg-[#C8C8CE]";
+  const switchOnBg = isDark ? "bg-[#E11D48]" : "bg-[#740319]";
+
   return (
     <main
       style={MOBILE_SCALE_VARS}
-      className="min-h-dvh w-full min-w-0 overflow-x-clip bg-[#FAFAFB] pb-[calc(104*var(--u)+env(safe-area-inset-bottom))]"
+      className={`min-h-dvh w-full min-w-0 overflow-x-clip pb-[calc(104*var(--u)+env(safe-area-inset-bottom))] transition-colors duration-300 ${pageBgClass}`}
     >
       <header className="w-full bg-[#740319] text-white">
         <div
@@ -215,30 +230,34 @@ export default function ProfilePage() {
         <section>
           <h2
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
-            className="px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold text-[#171717]"
+            className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold transition-colors duration-300 ${sectionTitleClass}`}
           >
             Akun
           </h2>
 
-          <div className="divide-y divide-[#F0F0F4] overflow-hidden rounded-[calc(16*var(--u))] border border-[#EFEFF3] bg-white">
+          <div
+            className={`overflow-hidden rounded-[calc(16*var(--u))] border transition-colors duration-300 ${cardClass}`}
+          >
             <button
               type="button"
               onClick={() => {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/account-info", "forward");
               }}
-              className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
             >
-              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+              <span
+                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
+              >
                 <User
                   weight="regular"
-                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
                 Informasi Akun
               </span>
               <CaretRight
                 weight="regular"
-                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] text-[#8A8A96] transition-transform duration-220 group-active:translate-x-[2px]"
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
 
@@ -248,18 +267,20 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 triggerToast("Halaman Akun Terhubung segera tersedia.");
               }}
-              className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
             >
-              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+              <span
+                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
+              >
                 <LinkSimple
                   weight="regular"
-                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
                 Akun Terhubung
               </span>
               <CaretRight
                 weight="regular"
-                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] text-[#8A8A96] transition-transform duration-220 group-active:translate-x-[2px]"
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
           </div>
@@ -269,30 +290,34 @@ export default function ProfilePage() {
         <section>
           <h2
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
-            className="px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold text-[#171717]"
+            className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold transition-colors duration-300 ${sectionTitleClass}`}
           >
             Keamanan
           </h2>
 
-          <div className="divide-y divide-[#F0F0F4] overflow-hidden rounded-[calc(16*var(--u))] border border-[#EFEFF3] bg-white">
+          <div
+            className={`overflow-hidden rounded-[calc(16*var(--u))] border transition-colors duration-300 ${cardClass}`}
+          >
             <button
               type="button"
               onClick={() => {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/change-password", "forward");
               }}
-              className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
             >
-              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+              <span
+                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
+              >
                 <Lock
                   weight="regular"
-                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
                 Ubah Kata Sandi
               </span>
               <CaretRight
                 weight="regular"
-                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] text-[#8A8A96] transition-transform duration-220 group-active:translate-x-[2px]"
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
 
@@ -300,28 +325,32 @@ export default function ProfilePage() {
               type="button"
               onClick={() => {
                 triggerHaptic(6);
-                triggerToast("Halaman Ubah PIN segera tersedia.");
+                navigateWithTransition("/profile/change-pin", "forward");
               }}
-              className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
             >
-              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+              <span
+                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
+              >
                 <DotsNine
                   weight="regular"
-                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
                 Ubah PIN
               </span>
               <CaretRight
                 weight="regular"
-                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] text-[#8A8A96] transition-transform duration-220 group-active:translate-x-[2px]"
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
 
             <div className="flex min-h-[calc(48*var(--u))] items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))]">
-              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+              <span
+                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
+              >
                 <Fingerprint
                   weight="regular"
-                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
                 Biometrik
               </span>
@@ -333,7 +362,7 @@ export default function ProfilePage() {
                 aria-label="Biometrik"
                 onClick={handleToggleBiometric}
                 className={`relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 cursor-pointer items-center rounded-full transition-colors duration-250 active:scale-95 ${
-                  biometricEnabled ? "bg-[#740319]" : "bg-[#C8C8CE]"
+                  biometricEnabled ? switchOnBg : switchOffBg
                 }`}
               >
                 <span
@@ -352,18 +381,20 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 triggerToast("Halaman Kelola Perangkat segera tersedia.");
               }}
-              className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
             >
-              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+              <span
+                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
+              >
                 <Devices
                   weight="regular"
-                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
                 Kelola Perangkat
               </span>
               <CaretRight
                 weight="regular"
-                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] text-[#8A8A96] transition-transform duration-220 group-active:translate-x-[2px]"
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
           </div>
@@ -373,38 +404,44 @@ export default function ProfilePage() {
         <section>
           <h2
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
-            className="px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold text-[#171717]"
+            className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold transition-colors duration-300 ${sectionTitleClass}`}
           >
             Preferensi
           </h2>
 
-          <div className="divide-y divide-[#F0F0F4] overflow-hidden rounded-[calc(16*var(--u))] border border-[#EFEFF3] bg-white">
+          <div
+            className={`overflow-hidden rounded-[calc(16*var(--u))] border transition-colors duration-300 ${cardClass}`}
+          >
             <button
               type="button"
               onClick={() => {
                 triggerHaptic(6);
                 navigateWithTransition("/notifications", "forward");
               }}
-              className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
             >
-              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+              <span
+                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
+              >
                 <Bell
                   weight="regular"
-                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
                 Notifikasi
               </span>
               <CaretRight
                 weight="regular"
-                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] text-[#8A8A96] transition-transform duration-220 group-active:translate-x-[2px]"
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
 
             <div className="flex min-h-[calc(48*var(--u))] items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))]">
-              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+              <span
+                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
+              >
                 <Moon
                   weight="regular"
-                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
                 Mode Gelap
               </span>
@@ -412,16 +449,16 @@ export default function ProfilePage() {
               <button
                 type="button"
                 role="switch"
-                aria-checked={darkMode}
+                aria-checked={isDark}
                 aria-label="Mode Gelap"
                 onClick={handleToggleDarkMode}
                 className={`relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 cursor-pointer items-center rounded-full transition-colors duration-250 active:scale-95 ${
-                  darkMode ? "bg-[#740319]" : "bg-[#C8C8CE]"
+                  isDark ? switchOnBg : switchOffBg
                 }`}
               >
                 <span
                   className={`inline-block h-[calc(20*var(--u))] w-[calc(20*var(--u))] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.22)] transition-transform duration-250 ${
-                    darkMode
+                    isDark
                       ? "translate-x-[calc(22*var(--u))]"
                       : "translate-x-[calc(2*var(--u))]"
                   }`}
@@ -435,23 +472,27 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 triggerToast("Bahasa aktif: Bahasa Indonesia.");
               }}
-              className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
             >
-              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+              <span
+                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
+              >
                 <Translate
                   weight="regular"
-                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
                 Bahasa
               </span>
 
               <span className="flex items-center gap-[calc(8*var(--u))]">
-                <span className="text-[calc(13.5*var(--u))] font-normal text-[#6B6B76]">
+                <span
+                  className={`text-[calc(13.5*var(--u))] font-normal ${mutedTextClass}`}
+                >
                   Bahasa Indonesia
                 </span>
                 <CaretRight
                   weight="regular"
-                  className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] text-[#8A8A96] transition-transform duration-220 group-active:translate-x-[2px]"
+                  className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
                 />
               </span>
             </button>
@@ -462,30 +503,34 @@ export default function ProfilePage() {
         <section>
           <h2
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
-            className="px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold text-[#171717]"
+            className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold transition-colors duration-300 ${sectionTitleClass}`}
           >
             Lainnya
           </h2>
 
-          <div className="divide-y divide-[#F0F0F4] overflow-hidden rounded-[calc(16*var(--u))] border border-[#EFEFF3] bg-white">
+          <div
+            className={`overflow-hidden rounded-[calc(16*var(--u))] border transition-colors duration-300 ${cardClass}`}
+          >
             <button
               type="button"
               onClick={() => {
                 triggerHaptic(6);
                 triggerToast("Halaman Kebijakan Privasi segera tersedia.");
               }}
-              className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
             >
-              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+              <span
+                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
+              >
                 <FileText
                   weight="regular"
-                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
                 Kebijakan Privasi
               </span>
               <CaretRight
                 weight="regular"
-                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] text-[#8A8A96] transition-transform duration-220 group-active:translate-x-[2px]"
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
 
@@ -495,18 +540,20 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 triggerToast("Halaman Pusat Bantuan segera tersedia.");
               }}
-              className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
             >
-              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+              <span
+                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
+              >
                 <Question
                   weight="regular"
-                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
                 Pusat Bantuan
               </span>
               <CaretRight
                 weight="regular"
-                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] text-[#8A8A96] transition-transform duration-220 group-active:translate-x-[2px]"
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
 
@@ -516,23 +563,27 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 triggerToast("MOKU — Monitoring Operasional Kunjungan Unit v1.4.0");
               }}
-              className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#F4F4F7]"
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
             >
-              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal text-[#171717]">
+              <span
+                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
+              >
                 <Info
                   weight="regular"
-                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#1E1E24]"
+                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
                 Tentang MOKU
               </span>
 
               <span className="flex items-center gap-[calc(8*var(--u))]">
-                <span className="text-[calc(13.5*var(--u))] font-normal text-[#6B6B76]">
+                <span
+                  className={`text-[calc(13.5*var(--u))] font-normal ${mutedTextClass}`}
+                >
                   v1.4.0
                 </span>
                 <CaretRight
                   weight="regular"
-                  className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] text-[#8A8A96] transition-transform duration-220 group-active:translate-x-[2px]"
+                  className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
                 />
               </span>
             </button>
@@ -543,18 +594,20 @@ export default function ProfilePage() {
                 triggerHaptic(10);
                 setShowLogoutModal(true);
               }}
-              className="group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 active:bg-[#FDF2F4]"
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${logoutActiveClass}`}
             >
-              <span className="flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-semibold text-[#C8102E]">
+              <span
+                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-semibold ${logoutTextClass}`}
+              >
                 <SignOut
                   weight="regular"
-                  className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-[#C8102E]"
+                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${logoutTextClass}`}
                 />
                 Keluar Akun
               </span>
               <CaretRight
                 weight="regular"
-                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] text-[#C8102E]/70 transition-transform duration-220 group-active:translate-x-[2px]"
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] opacity-80 transition-transform duration-220 group-active:translate-x-[2px] ${logoutTextClass}`}
               />
             </button>
           </div>
@@ -646,4 +699,4 @@ export default function ProfilePage() {
       `}</style>
     </main>
   );
-              }
+}
