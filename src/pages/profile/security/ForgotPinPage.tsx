@@ -13,10 +13,8 @@ import {
   ArrowLeft,
   CheckCircle,
   CircleNotch,
-  EnvelopeSimple,
   Key,
   WarningCircle,
-  WhatsappLogo,
 } from "@phosphor-icons/react";
 import { useAppLayout } from "@/components/layout/app-shell";
 import { useAppTheme } from "@/lib/theme";
@@ -270,7 +268,6 @@ export default function ForgotPinPage() {
         >
           {CHANNEL_OPTIONS.map((option) => {
             const isSelected = selectedChannel === option.id;
-            const isWhatsapp = option.id === "whatsapp";
 
             return (
               <button
@@ -285,7 +282,7 @@ export default function ForgotPinPage() {
                     setSelectedChannel(option.id);
                   }
                 }}
-                className={`flex w-full cursor-pointer items-center justify-between gap-[calc(14*var(--u))] rounded-[calc(16*var(--u))] border-[1.2px] px-[calc(16*var(--u))] py-[calc(16*var(--u))] transition-[transform,background-color,border-color,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`flex w-full cursor-pointer items-center justify-between gap-[calc(14*var(--u))] rounded-[calc(16*var(--u))] border-[1.2px] px-[calc(16*var(--u))] py-[calc(16*var(--u))] text-left transition-[transform,background-color,border-color,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 ${
                   isSelected
                     ? isDark
                       ? "border-[#BF0B2C] bg-[#261217]"
@@ -295,75 +292,37 @@ export default function ForgotPinPage() {
                       : "border-[#E5E5EA] bg-[#F2F2F2] active:bg-[#EAEAEF]"
                 }`}
               >
-                <div className="flex min-w-0 flex-1 items-center gap-[calc(14*var(--u))]">
-                  {/* Wadah Ikon Resmi OTP MOKU */}
-                  <div
-                    className={`relative flex h-[calc(46*var(--u))] w-[calc(46*var(--u))] shrink-0 items-center justify-center rounded-[calc(12*var(--u))] ${
-                      isSelected
-                        ? isDark
-                          ? "bg-[#381018] text-[#F2385A]"
-                          : "bg-[#FDF0F2] text-[#730217]"
-                        : isDark
-                          ? "bg-[#26262B] text-[#A1A1AA]"
-                          : "bg-white text-[#6B6B76]"
+                <div className="flex min-w-0 flex-1 flex-col items-start text-left">
+                  <span
+                    style={{ fontSize: "calc(14.5 * var(--u))" }}
+                    className={`w-full truncate text-left font-display font-semibold leading-[1.35] ${
+                      isDark ? "text-[#F2F2F2]" : "text-[#171717]"
                     }`}
                   >
-                    {isWhatsapp ? (
-                      <WhatsappLogo
-                        weight="regular"
-                        className="h-[calc(23*var(--u))] w-[calc(23*var(--u))]"
-                      />
-                    ) : (
-                      <EnvelopeSimple
-                        weight="regular"
-                        className="h-[calc(23*var(--u))] w-[calc(23*var(--u))]"
-                      />
-                    )}
-                    {isSelected && (
-                      <CheckCircle
-                        weight="fill"
-                        className={`absolute bottom-[calc(5*var(--u))] right-[calc(5*var(--u))] h-[calc(13*var(--u))] w-[calc(13*var(--u))] rounded-full ${
-                          isDark
-                            ? "bg-[#381018] text-[#F2385A]"
-                            : "bg-[#FDF0F2] text-[#730217]"
-                        }`}
-                      />
-                    )}
-                  </div>
-
-                  {/* Teks Kartu Tersusun Rapi 3 Baris */}
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <span
-                      style={{ fontSize: "calc(14.5 * var(--u))" }}
-                      className={`truncate font-display font-semibold leading-[1.35] ${
-                        isDark ? "text-[#F2F2F2]" : "text-[#171717]"
-                      }`}
-                    >
-                      {option.title}
-                    </span>
-                    <span
-                      style={{ fontSize: "calc(13 * var(--u))" }}
-                      className={`mt-[calc(3*var(--u))] truncate font-medium leading-[1.4] ${
-                        isSelected
-                          ? isDark
-                            ? "text-[#F2385A]"
-                            : "text-[#730217]"
-                          : isDark
-                            ? "text-[#D4D4DC]"
-                            : "text-[#3F3F46]"
-                      }`}
-                    >
-                      {option.target}
-                    </span>
-                    <span
-                      style={{ fontSize: "calc(11.5 * var(--u))" }}
-                      className={`mt-[calc(2*var(--u))] truncate leading-[1.4] ${
-                        isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]"
-                      }`}
-                    >
-                      {option.subtitle}
-                    </span>
-                  </div>
+                    {option.title}
+                  </span>
+                  <span
+                    style={{ fontSize: "calc(13 * var(--u))" }}
+                    className={`mt-[calc(4*var(--u))] w-full truncate text-left font-medium leading-[1.4] ${
+                      isSelected
+                        ? isDark
+                          ? "text-[#F2385A]"
+                          : "text-[#730217]"
+                        : isDark
+                          ? "text-[#D4D4DC]"
+                          : "text-[#3F3F46]"
+                    }`}
+                  >
+                    {option.target}
+                  </span>
+                  <span
+                    style={{ fontSize: "calc(11.5 * var(--u))" }}
+                    className={`mt-[calc(2*var(--u))] w-full truncate text-left leading-[1.4] ${
+                      isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]"
+                    }`}
+                  >
+                    {option.subtitle}
+                  </span>
                 </div>
 
                 {/* Indikator Radio */}
