@@ -8,7 +8,7 @@ import {
   type TouchEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { useLocation } from "react-router-dom";
+import { useHistory, useLocation } from "react-router-dom";
 import { useIonRouter } from "@ionic/react";
 import {
   ArrowLeft,
@@ -36,8 +36,14 @@ const TOAST_VISIBLE_MS = 3000;
 const TOAST_EXIT_MS = 400;
 const TOAST_UNMOUNT_MS = TOAST_EXIT_MS + 40;
 
+type PinMode = "change" | "reset";
 type PinStep = "current" | "new" | "confirm";
+type StepDirection = "forward" | "backward";
 type SavePhase = "idle" | "saving" | "saved";
+
+interface ChangePinPageProps {
+  mode?: PinMode;
+}
 
 const STEP_COPY: Record<
   PinStep,
@@ -77,16 +83,29 @@ function triggerHaptic(duration: number | number[] = 6) {
   }
 }
 
-export default function ChangePinPage() {
+export default function ChangePinPage({ mode }: ChangePinPageProps) {
   const { isMobile, isReady, navigateWithTransition } = useAppLayout();
   const { isDark } = useAppTheme();
   const location = useLocation();
+  const history = useHistory();
   const ionRouter = useIonRouter();
 
   const isResetMode =
+    mode === "reset" ||
+    location.pathname === "/profile/reset-pin" ||
     new URLSearchParams(location.search).get("mode") === "reset";
 
+  const expectedPath =
+    mode === "reset"
+      ? "/profile/reset-pin"
+      : mode === "change"
+        ? "/profile/change-pin"
+        : location.pathname;
+
+  const isPageActive = location.pathname === expectedPath;
+
   const [step, setStep] = useState<PinStep>(isResetMode ? "new" : "current");
+  const [stepDir, setStepDir] = useState<StepDirection>("forward");
   const [pin, setPin] = useState("");
   const [currentPinValue, setCurrentPinValue] = useState("");
   const [newPinValue, setNewPinValue] = useState("");
@@ -102,6 +121,7 @@ export default function ChangePinPage() {
   } | null>(null);
   const [isToastClosing, setIsToastClosing] = useState(false);
 
+  const allowRouteExitRef = useRef(false);
   const isNavigatingBackRef = useRef(false);
   const swipeRef = useRef({
     x: 0,
@@ -116,19 +136,21 @@ export default function ChangePinPage() {
 
   const isMobileView = !isReady || isMobile;
   const isBusy = savePhase !== "idle";
+  const hasInternalPrevStep =
+    step === "confirm" || (step === "new" && !isResetMode);
 
   useEffect(() => {
-    setStep(isResetMode ? "new" : "current");
-    setPin("");
-    setError(null);
-  }, [isResetMode]);
+    if (!isPageActive) return;
+    isNavigatingBackRef.current = false;
+    allowRouteExitRef.current = false;
+  }, [isPageActive]);
 
   useEffect(() => {
-    if (!isMobileView) return;
+    if (!isMobileView || !isPageActive) return;
     document
       .querySelectorAll('meta[name="theme-color"]')
       .forEach((m) => m.setAttribute("content", "#730217"));
-  }, [isMobileView]);
+  }, [isMobileView, isPageActive]);
 
   useEffect(() => {
     return () => {
@@ -176,30 +198,42 @@ export default function ChangePinPage() {
     });
   }, []);
 
-  const navigateBackOneLevel = useCallback(() => {
-    if (ionRouter.canGoBack()) {
-      ionRouter.goBack();
-    } else {
-      navigateWithTransition("/profile", "backward");
-    }
-  }, [ionRouter, navigateWithTransition]);
-
-  const triggerBack = useCallback(() => {
-    if (isBusy || isNavigatingBackRef.current) return;
+  const stepBackInternal = useCallback(() => {
+    triggerHaptic(6);
+    setIsDragging(false);
+    setDragX(0);
+    setStepDir("backward");
+    setError(null);
 
     if (step === "confirm") {
-      triggerHaptic(6);
       setStep("new");
       setPin(newPinValue);
-      setError(null);
       return;
     }
 
     if (step === "new" && !isResetMode) {
-      triggerHaptic(6);
       setStep("current");
       setPin(currentPinValue);
-      setError(null);
+    }
+  }, [currentPinValue, isResetMode, newPinValue, step]);
+
+  const navigateBackOneLevel = useCallback(() => {
+    allowRouteExitRef.current = true;
+    if (ionRouter.canGoBack()) {
+      ionRouter.goBack();
+    } else {
+      navigateWithTransition(
+        isResetMode ? "/profile/verify-otp" : "/profile",
+        "backward"
+      );
+    }
+  }, [ionRouter, isResetMode, navigateWithTransition]);
+
+  const triggerBack = useCallback(() => {
+    if (isBusy || isNavigatingBackRef.current) return;
+
+    if (hasInternalPrevStep) {
+      stepBackInternal();
       return;
     }
 
@@ -208,16 +242,44 @@ export default function ChangePinPage() {
     setIsDragging(false);
     setDragX(0);
     navigateBackOneLevel();
-  }, [
-    currentPinValue,
-    isBusy,
-    isResetMode,
-    navigateBackOneLevel,
-    newPinValue,
-    step,
-  ]);
+  }, [hasInternalPrevStep, isBusy, navigateBackOneLevel, stepBackInternal]);
 
+  // Cegat browser/Android system back (POP) saat masih di langkah internal
   useEffect(() => {
+    if (!isPageActive || !hasInternalPrevStep) return;
+
+    const unblock = history.block((_nextLocation, action) => {
+      if (action === "POP" && !allowRouteExitRef.current) {
+        stepBackInternal();
+        return false;
+      }
+      return undefined;
+    });
+
+    return () => {
+      unblock();
+    };
+  }, [hasInternalPrevStep, history, isPageActive, stepBackInternal]);
+
+  // Cegat swipe-back bawaan IonRouterOutlet saat masih di langkah internal
+  useEffect(() => {
+    if (!isPageActive || !hasInternalPrevStep) return;
+
+    const blockIonicSwipe = (ev: Event) => {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    };
+
+    document.addEventListener("ionSwipeBackStart", blockIonicSwipe, true);
+    return () => {
+      document.removeEventListener("ionSwipeBackStart", blockIonicSwipe, true);
+    };
+  }, [hasInternalPrevStep, isPageActive]);
+
+  // Sinkronkan hardware back button Capacitor/Ionic
+  useEffect(() => {
+    if (!isPageActive) return;
+
     const onBack = (ev: Event) => {
       const detail = (
         ev as CustomEvent<{ register?: (p: number, fn: () => void) => void }>
@@ -226,7 +288,7 @@ export default function ChangePinPage() {
     };
     document.addEventListener("ionBackButton", onBack);
     return () => document.removeEventListener("ionBackButton", onBack);
-  }, [triggerBack]);
+  }, [isPageActive, triggerBack]);
 
   const handleKeyPress = useCallback(
     (key: string) => {
@@ -247,6 +309,8 @@ export default function ChangePinPage() {
   );
 
   useEffect(() => {
+    if (!isPageActive) return;
+
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
       if (isBusy) return;
       if (/^[0-9]$/.test(e.key)) {
@@ -259,7 +323,7 @@ export default function ChangePinPage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleKeyPress, isBusy]);
+  }, [handleKeyPress, isBusy, isPageActive]);
 
   const handleContinue = () => {
     if (isBusy || pin.length < PIN_LENGTH) return;
@@ -275,6 +339,7 @@ export default function ChangePinPage() {
       setCurrentPinValue(pin);
       setPin("");
       setError(null);
+      setStepDir("forward");
       setStep("new");
       return;
     }
@@ -288,6 +353,7 @@ export default function ChangePinPage() {
       setNewPinValue(pin);
       setPin("");
       setError(null);
+      setStepDir("forward");
       setStep("confirm");
       return;
     }
@@ -311,6 +377,7 @@ export default function ChangePinPage() {
           );
           actionTimersRef.current.push(
             window.setTimeout(() => {
+              allowRouteExitRef.current = true;
               navigateWithTransition("/profile", "backward");
             }, 640)
           );
@@ -319,8 +386,10 @@ export default function ChangePinPage() {
     }
   };
 
+  // Gestur swipe-back manual aktif HANYA saat mundur antar-langkah internal
+  // Pada langkah awal, swipe-back ditangani native oleh IonRouterOutlet agar tidak double-pop
   const onTouchStart = (e: TouchEvent<HTMLElement>) => {
-    if (isBusy || isNavigatingBackRef.current || e.touches.length !== 1) return;
+    if (!hasInternalPrevStep || isBusy || e.touches.length !== 1) return;
     const t = e.touches[0];
     if (t.clientX > EDGE_SWIPE_PX) {
       swipeRef.current.active = false;
@@ -337,7 +406,9 @@ export default function ChangePinPage() {
 
   const onTouchMove = (e: TouchEvent<HTMLElement>) => {
     const s = swipeRef.current;
-    if (!s.active || isBusy || e.touches.length !== 1) return;
+    if (!hasInternalPrevStep || !s.active || isBusy || e.touches.length !== 1) {
+      return;
+    }
     const t = e.touches[0];
     const dx = t.clientX - s.x;
     const dy = t.clientY - s.y;
@@ -371,7 +442,7 @@ export default function ChangePinPage() {
     }
     const velocity = dragX / Math.max(1, performance.now() - s.time);
     if (dragX >= DISMISS_DRAG_PX || velocity >= DISMISS_VELOCITY) {
-      triggerBack();
+      stepBackInternal();
     } else {
       setIsDragging(false);
       setDragX(0);
@@ -434,7 +505,9 @@ export default function ChangePinPage() {
       {/* Konten Utama */}
       <div
         key={step}
-        className="moku-step-enter mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(20*var(--u))] pb-[calc(16*var(--u))] pt-[calc(34*var(--u))] text-center"
+        className={`${
+          stepDir === "backward" ? "moku-step-back" : "moku-step-enter"
+        } mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(20*var(--u))] pb-[calc(16*var(--u))] pt-[calc(34*var(--u))] text-center`}
       >
         {/* Ikon PIN (sama dengan menu Ubah PIN di Profil) */}
         <div
@@ -707,7 +780,8 @@ export default function ChangePinPage() {
         )}
 
       <style>{`
-        .moku-step-enter { animation: moku-step-in 500ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .moku-step-enter { animation: moku-step-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .moku-step-back { animation: moku-step-in-back 480ms cubic-bezier(0.16, 1, 0.3, 1) both; }
         .moku-pin-dot { animation: moku-dot-pop 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
         .moku-pin-caret { animation: moku-pin-blink 1s step-end infinite; }
         .moku-pin-shake { animation: moku-pin-box-shake 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
@@ -716,7 +790,11 @@ export default function ChangePinPage() {
         .moku-toast-enter { animation: moku-toast-up 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
         .moku-toast-exit { animation: moku-toast-down 400ms cubic-bezier(0.32, 0.72, 0, 1) forwards; }
         @keyframes moku-step-in {
-          from { opacity: 0; transform: translate3d(0, 12px, 0); }
+          from { opacity: 0; transform: translate3d(18px, 0, 0); }
+          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @keyframes moku-step-in-back {
+          from { opacity: 0; transform: translate3d(-18px, 0, 0); }
           to { opacity: 1; transform: translate3d(0, 0, 0); }
         }
         @keyframes moku-dot-pop {
@@ -749,6 +827,7 @@ export default function ChangePinPage() {
         }
         @media (prefers-reduced-motion: reduce) {
           .moku-step-enter,
+          .moku-step-back,
           .moku-pin-dot,
           .moku-pin-caret,
           .moku-pin-shake,
