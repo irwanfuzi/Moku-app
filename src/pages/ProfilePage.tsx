@@ -127,8 +127,7 @@ export default function ProfilePage() {
 
   const handleToggleDarkMode = () => {
     triggerHaptic(8);
-    const next = toggleTheme();
-    triggerToast(next === "dark" ? "Mode Gelap aktif." : "Mode Terang aktif.");
+    toggleTheme();
   };
 
   const handleConfirmLogout = () => {
@@ -157,7 +156,7 @@ export default function ProfilePage() {
   return (
     <main
       style={MOBILE_SCALE_VARS}
-      className={`min-h-dvh w-full min-w-0 overflow-x-clip pb-[calc(104*var(--u)+env(safe-area-inset-bottom))] transition-colors duration-300 ${pageBgClass}`}
+      className={`min-h-dvh w-full min-w-0 overflow-x-clip pb-[calc(104*var(--u)+env(safe-area-inset-bottom))] ${pageBgClass}`}
     >
       <header className="w-full bg-[#740319] text-white">
         <div
@@ -230,13 +229,13 @@ export default function ProfilePage() {
         <section>
           <h2
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
-            className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold transition-colors duration-300 ${sectionTitleClass}`}
+            className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold ${sectionTitleClass}`}
           >
             Akun
           </h2>
 
           <div
-            className={`overflow-hidden rounded-[calc(16*var(--u))] border transition-colors duration-300 ${cardClass}`}
+            className={`overflow-hidden rounded-[calc(16*var(--u))] border ${cardClass}`}
           >
             <button
               type="button"
@@ -244,7 +243,7 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/account-info", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -267,7 +266,7 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 triggerToast("Halaman Akun Terhubung segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -290,13 +289,13 @@ export default function ProfilePage() {
         <section>
           <h2
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
-            className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold transition-colors duration-300 ${sectionTitleClass}`}
+            className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold ${sectionTitleClass}`}
           >
             Keamanan
           </h2>
 
           <div
-            className={`overflow-hidden rounded-[calc(16*var(--u))] border transition-colors duration-300 ${cardClass}`}
+            className={`overflow-hidden rounded-[calc(16*var(--u))] border ${cardClass}`}
           >
             <button
               type="button"
@@ -304,7 +303,7 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/change-password", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -327,7 +326,7 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/change-pin", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -381,7 +380,7 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 triggerToast("Halaman Kelola Perangkat segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -404,13 +403,13 @@ export default function ProfilePage() {
         <section>
           <h2
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
-            className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold transition-colors duration-300 ${sectionTitleClass}`}
+            className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold ${sectionTitleClass}`}
           >
             Preferensi
           </h2>
 
           <div
-            className={`overflow-hidden rounded-[calc(16*var(--u))] border transition-colors duration-300 ${cardClass}`}
+            className={`overflow-hidden rounded-[calc(16*var(--u))] border ${cardClass}`}
           >
             <button
               type="button"
@@ -418,7 +417,7 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 navigateWithTransition("/notifications", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -472,7 +471,7 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 triggerToast("Bahasa aktif: Bahasa Indonesia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -503,13 +502,13 @@ export default function ProfilePage() {
         <section>
           <h2
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
-            className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold transition-colors duration-300 ${sectionTitleClass}`}
+            className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold ${sectionTitleClass}`}
           >
             Lainnya
           </h2>
 
           <div
-            className={`overflow-hidden rounded-[calc(16*var(--u))] border transition-colors duration-300 ${cardClass}`}
+            className={`overflow-hidden rounded-[calc(16*var(--u))] border ${cardClass}`}
           >
             <button
               type="button"
@@ -517,7 +516,7 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 triggerToast("Halaman Kebijakan Privasi segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -540,7 +539,7 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 triggerToast("Halaman Pusat Bantuan segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -563,7 +562,7 @@ export default function ProfilePage() {
                 triggerHaptic(6);
                 triggerToast("MOKU — Monitoring Operasional Kunjungan Unit v1.4.0");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -594,7 +593,7 @@ export default function ProfilePage() {
                 triggerHaptic(10);
                 setShowLogoutModal(true);
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-220 ${logoutActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${logoutActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-semibold ${logoutTextClass}`}
@@ -699,4 +698,4 @@ export default function ProfilePage() {
       `}</style>
     </main>
   );
-}
+              }
