@@ -17,6 +17,7 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react";
 import { useAppLayout } from "@/components/layout/app-shell";
+import { useAppTheme } from "@/lib/theme";
 
 const MOBILE_SCALE_VARS = {
   "--u": "clamp(0.72px, min(0.2427vw, 0.1094dvh), 1.06px)",
@@ -71,6 +72,7 @@ function triggerHaptic(duration: number | number[] = 6) {
 
 export default function ChangePinPage() {
   const { isMobile, isReady, navigateWithTransition } = useAppLayout();
+  const { isDark } = useAppTheme();
   const ionRouter = useIonRouter();
 
   const [step, setStep] = useState<PinStep>("current");
@@ -121,7 +123,7 @@ export default function ChangePinPage() {
   useEffect(() => {
     if (!isMobileView) return;
     const metas = document.querySelectorAll('meta[name="theme-color"]');
-    metas.forEach((meta) => meta.setAttribute("content", "#740319"));
+    metas.forEach((meta) => meta.setAttribute("content", "#730217"));
   }, [isMobileView]);
 
   useEffect(() => {
@@ -197,7 +199,7 @@ export default function ChangePinPage() {
     if (ionRouter.canGoBack()) {
       ionRouter.goBack();
     } else {
-      navigateWithTransition("/profile", "back");
+      navigateWithTransition("/profile", "backward");
     }
   }, [ionRouter, navigateWithTransition]);
 
@@ -265,7 +267,6 @@ export default function ChangePinPage() {
     [isBusy, pin.length]
   );
 
-  // Dukungan keyboard fisik saat pengujian di desktop
   useEffect(() => {
     const handlePhysicalKeyDown = (e: globalThis.KeyboardEvent) => {
       if (isBusy) return;
@@ -289,7 +290,9 @@ export default function ChangePinPage() {
 
     if (step === "current") {
       if (pin !== DEMO_CURRENT_PIN) {
-        triggerErrorShake(`PIN saat ini tidak sesuai (gunakan ${DEMO_CURRENT_PIN}).`);
+        triggerErrorShake(
+          `PIN saat ini tidak sesuai (gunakan ${DEMO_CURRENT_PIN}).`
+        );
         return;
       }
       triggerHaptic(8);
@@ -431,10 +434,12 @@ export default function ChangePinPage() {
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
-      className="flex min-h-dvh w-full min-w-0 flex-col justify-between overflow-x-clip bg-white"
+      className={`flex min-h-dvh w-full min-w-0 flex-col justify-between overflow-x-clip ${
+        isDark ? "bg-[#121214]" : "bg-white"
+      }`}
     >
-      {/* Top Header Marun */}
-      <header className="sticky top-0 z-40 w-full bg-[#740319] text-white">
+      {/* Top Header Deep Maroon (#730217) */}
+      <header className="sticky top-0 z-40 w-full bg-[#730217] text-white">
         <div
           style={{
             paddingTop: "calc(env(safe-area-inset-top) + 12 * var(--u))",
@@ -469,14 +474,18 @@ export default function ChangePinPage() {
         key={step}
         className="moku-pin-enter mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(20*var(--u))] pt-[calc(28*var(--u))] text-center"
       >
-        {/* Ikon Gembok dalam Kotak Soft Pink */}
+        {/* Ikon Gembok */}
         <div
           style={{
             width: "calc(58 * var(--u))",
             height: "calc(58 * var(--u))",
             marginBottom: "calc(18 * var(--u))",
           }}
-          className="flex items-center justify-center rounded-[calc(14*var(--u))] bg-[#FCECEF] text-[#740319]"
+          className={`flex items-center justify-center rounded-[calc(14*var(--u))] ${
+            isDark
+              ? "bg-[#381018] text-[#F2385A]"
+              : "bg-[#FDF0F2] text-[#730217]"
+          }`}
         >
           <LockKey
             weight="regular"
@@ -487,13 +496,17 @@ export default function ChangePinPage() {
         {/* Judul & Deskripsi */}
         <h2
           style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
-          className="font-display text-[calc(19*var(--u))] font-bold leading-tight tracking-[-0.015em] text-[#171717]"
+          className={`font-display text-[calc(19*var(--u))] font-bold leading-tight tracking-[-0.015em] ${
+            isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+          }`}
         >
           {activeCopy.title}
         </h2>
         <p
           style={{ margin: 0, marginBottom: "calc(26 * var(--u))" }}
-          className="max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] text-[#6B6B76]"
+          className={`max-w-[85%] text-[calc(13*var(--u))] font-normal leading-[1.45] ${
+            isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]"
+          }`}
         >
           {activeCopy.subtitle}
         </p>
@@ -512,22 +525,36 @@ export default function ChangePinPage() {
               <div
                 key={idx}
                 style={{ height: "calc(48 * var(--u))" }}
-                className={`flex items-center justify-center rounded-[calc(10*var(--u))] border-[1.5px] transition-[border-color,background-color,box-shadow] duration-200 ${
+                className={`flex items-center justify-center rounded-[calc(10*var(--u))] border-[1.5px] ${
                   error
-                    ? "border-[#C8102E] bg-[#FFF9FA]"
+                    ? isDark
+                      ? "border-[#F2385A] bg-[#2A1419]"
+                      : "border-[#BF0B2C] bg-[#FFF9FA]"
                     : isActive
-                    ? "border-[#740319] bg-white shadow-[0_0_0_3px_rgba(116,3,25,0.08)]"
-                    : isFilled
-                    ? "border-[#D4D4DC] bg-white"
-                    : "border-[#E4E4EA] bg-white"
+                      ? isDark
+                        ? "border-[#BF0B2C] bg-[#1C1C1F] shadow-[0_0_0_3px_rgba(191,11,44,0.18)]"
+                        : "border-[#730217] bg-white shadow-[0_0_0_3px_rgba(115,2,23,0.1)]"
+                      : isFilled
+                        ? isDark
+                          ? "border-[#3F3F46] bg-[#1C1C1F]"
+                          : "border-[#D4D4DC] bg-white"
+                        : isDark
+                          ? "border-[#2B2B30] bg-[#1C1C1F]"
+                          : "border-[#E4E4EA] bg-white"
                 }`}
               >
                 {isFilled ? (
-                  <span className="moku-pin-dot h-[calc(10*var(--u))] w-[calc(10*var(--u))] rounded-full bg-[#740319]" />
+                  <span
+                    className={`moku-pin-dot h-[calc(10*var(--u))] w-[calc(10*var(--u))] rounded-full ${
+                      isDark ? "bg-[#F2385A]" : "bg-[#730217]"
+                    }`}
+                  />
                 ) : isActive ? (
                   <span
                     aria-hidden="true"
-                    className="moku-pin-caret h-[calc(20*var(--u))] w-[1.8px] rounded-full bg-[#171717]"
+                    className={`moku-pin-caret h-[calc(20*var(--u))] w-[1.8px] rounded-full ${
+                      isDark ? "bg-[#F2F2F2]" : "bg-[#171717]"
+                    }`}
                   />
                 ) : null}
               </div>
@@ -540,7 +567,9 @@ export default function ChangePinPage() {
           <p
             role="alert"
             style={{ margin: 0, marginTop: "calc(12 * var(--u))" }}
-            className="moku-pin-fade flex items-center justify-center gap-[calc(5*var(--u))] text-[calc(12*var(--u))] font-medium text-[#C8102E]"
+            className={`moku-pin-fade flex items-center justify-center gap-[calc(5*var(--u))] text-[calc(12*var(--u))] font-medium ${
+              isDark ? "text-[#F2385A]" : "text-[#BF0B2C]"
+            }`}
           >
             <WarningCircle
               weight="fill"
@@ -550,7 +579,7 @@ export default function ChangePinPage() {
           </p>
         )}
 
-        {/* Lupa PIN? (hanya di langkah PIN Saat Ini) */}
+        {/* Lupa PIN? */}
         {step === "current" && (
           <button
             type="button"
@@ -560,7 +589,9 @@ export default function ChangePinPage() {
               triggerToast("Fitur reset PIN melalui OTP segera tersedia.");
             }}
             style={{ marginTop: "calc(20 * var(--u))" }}
-            className="cursor-pointer text-[calc(13*var(--u))] font-semibold text-[#C8102E] transition-opacity duration-200 active:opacity-70 disabled:opacity-50"
+            className={`cursor-pointer text-[calc(13*var(--u))] font-semibold transition-opacity duration-200 active:opacity-70 disabled:opacity-50 ${
+              isDark ? "text-[#F2385A]" : "text-[#BF0B2C]"
+            }`}
           >
             Lupa PIN?
           </button>
@@ -579,10 +610,14 @@ export default function ChangePinPage() {
               savePhase === "saved"
                 ? "bg-[#15803D]"
                 : savePhase === "saving"
-                ? "bg-[#5B0213]"
-                : isComplete
-                ? "bg-[#740319] hover:bg-[#620215] active:bg-[#5B0213]"
-                : "bg-[#740319]/45"
+                  ? "bg-[#5B0112]"
+                  : isComplete
+                    ? isDark
+                      ? "bg-[#BF0B2C] hover:bg-[#A60926] active:bg-[#8E0720]"
+                      : "bg-[#730217] hover:bg-[#5E0213] active:bg-[#520110]"
+                    : isDark
+                      ? "bg-[#BF0B2C]/35"
+                      : "bg-[#730217]/40"
             }`}
           >
             {savePhase === "saving" && (
@@ -614,10 +649,18 @@ export default function ChangePinPage() {
         style={{
           paddingBottom: "calc(16 * var(--u) + env(safe-area-inset-bottom))",
         }}
-        className="mt-[calc(20*var(--u))] w-full rounded-t-[calc(20*var(--u))] bg-[#F2F2F5] px-[calc(14*var(--u))] pt-[calc(10*var(--u))]"
+        className={`mt-[calc(20*var(--u))] w-full rounded-t-[calc(20*var(--u))] px-[calc(14*var(--u))] pt-[calc(10*var(--u))] ${
+          isDark
+            ? "border-t border-[#2A2A2F] bg-[#18181B]"
+            : "bg-[#F2F2F2]"
+        }`}
       >
         {/* Handle bar tipis di tengah atas keypad */}
-        <div className="mx-auto mb-[calc(12*var(--u))] h-[calc(4*var(--u))] w-[calc(36*var(--u))] rounded-full bg-[#C8C8D0]" />
+        <div
+          className={`mx-auto mb-[calc(12*var(--u))] h-[calc(4*var(--u))] w-[calc(36*var(--u))] rounded-full ${
+            isDark ? "bg-[#3F3F46]" : "bg-[#C8C8D0]"
+          }`}
+        />
 
         <div className="mx-auto grid w-full max-w-[460px] grid-cols-3 gap-[calc(10*var(--u))]">
           {KEYPAD_ROWS.flat().map((key, index) => {
@@ -633,7 +676,11 @@ export default function ChangePinPage() {
                   disabled={isBusy}
                   onClick={() => handleKeyPress("backspace")}
                   aria-label="Hapus digit"
-                  className="flex h-[calc(50*var(--u))] cursor-pointer select-none items-center justify-center rounded-[calc(10*var(--u))] bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-[transform,background-color] duration-150 active:scale-[0.96] active:bg-[#E8E8EE] disabled:opacity-50"
+                  className={`flex h-[calc(50*var(--u))] cursor-pointer select-none items-center justify-center rounded-[calc(10*var(--u))] transition-[transform,background-color] duration-150 active:scale-[0.96] disabled:opacity-50 ${
+                    isDark
+                      ? "bg-[#26262B] text-[#F2F2F2] active:bg-[#34343B]"
+                      : "bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] active:bg-[#E4E4E8]"
+                  }`}
                 >
                   <Backspace
                     weight="regular"
@@ -649,7 +696,11 @@ export default function ChangePinPage() {
                 type="button"
                 disabled={isBusy}
                 onClick={() => handleKeyPress(key)}
-                className="flex h-[calc(50*var(--u))] cursor-pointer select-none items-center justify-center rounded-[calc(10*var(--u))] bg-white font-display text-[calc(21*var(--u))] font-medium text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-[transform,background-color] duration-150 active:scale-[0.96] active:bg-[#E8E8EE] disabled:opacity-50"
+                className={`flex h-[calc(50*var(--u))] cursor-pointer select-none items-center justify-center rounded-[calc(10*var(--u))] font-display text-[calc(21*var(--u))] font-medium transition-[transform,background-color] duration-150 active:scale-[0.96] disabled:opacity-50 ${
+                  isDark
+                    ? "bg-[#26262B] text-[#F2F2F2] active:bg-[#34343B]"
+                    : "bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] active:bg-[#E4E4E8]"
+                }`}
               >
                 {key}
               </button>
@@ -675,7 +726,7 @@ export default function ChangePinPage() {
             {toast.tone === "error" ? (
               <WarningCircle
                 weight="fill"
-                className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 text-[#F87171]"
+                className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 text-[#F2385A]"
               />
             ) : (
               <CheckCircle
