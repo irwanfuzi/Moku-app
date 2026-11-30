@@ -18,6 +18,7 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react";
 import { useAppLayout } from "@/components/layout/app-shell";
+import { useAppTheme } from "@/lib/theme";
 
 const MOBILE_SCALE_VARS = {
   "--u": "clamp(0.72px, min(0.2427vw, 0.1094dvh), 1.06px)",
@@ -42,6 +43,7 @@ function triggerHaptic(duration: number | number[] = 8) {
 
 export default function ChangePasswordPage() {
   const { isMobile, isReady, navigateWithTransition } = useAppLayout();
+  const { isDark } = useAppTheme();
   const ionRouter = useIonRouter();
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -90,7 +92,6 @@ export default function ChangePasswordPage() {
   const isMobileView = !isReady || isMobile;
   const isBusy = savePhase !== "idle";
 
-  // Ketentuan kata sandi real-time
   const rules = [
     {
       id: "min-length",
@@ -119,7 +120,7 @@ export default function ChangePasswordPage() {
   useEffect(() => {
     if (!isMobileView) return;
     const metas = document.querySelectorAll('meta[name="theme-color"]');
-    metas.forEach((meta) => meta.setAttribute("content", "#740319"));
+    metas.forEach((meta) => meta.setAttribute("content", "#730217"));
   }, [isMobileView]);
 
   useEffect(() => {
@@ -176,7 +177,7 @@ export default function ChangePasswordPage() {
     if (ionRouter.canGoBack()) {
       ionRouter.goBack();
     } else {
-      navigateWithTransition("/profile", "back");
+      navigateWithTransition("/profile", "backward");
     }
   }, [ionRouter, navigateWithTransition]);
 
@@ -357,11 +358,21 @@ export default function ChangePasswordPage() {
   };
 
   const getInputClass = (hasError: boolean) =>
-    `moku-cp-input h-[calc(46*var(--u))] w-full rounded-[calc(11*var(--u))] border pl-[calc(14*var(--u))] pr-[calc(44*var(--u))] text-[calc(14*var(--u))] font-normal text-[#171717] !outline-none focus:outline-none focus-visible:outline-none transition-[border-color,box-shadow,background-color] duration-260 ease-out placeholder:text-[#9E9EA9] ${
+    `moku-cp-input h-[calc(46*var(--u))] w-full rounded-[calc(11*var(--u))] border pl-[calc(14*var(--u))] pr-[calc(44*var(--u))] text-[calc(14*var(--u))] font-normal !outline-none focus:outline-none focus-visible:outline-none ${
       hasError
-        ? "border-[#C8102E] bg-[#FFF9FA] focus:border-[#C8102E] focus:ring-2 focus:ring-[#C8102E]/15"
-        : "border-[#D8D8E0] bg-white focus:border-[#740319] focus:ring-2 focus:ring-[#740319]/15"
+        ? isDark
+          ? "border-[#F2385A] bg-[#2A1419] text-[#F2F2F2] placeholder:text-[#A1A1AA] focus:border-[#F2385A] focus:ring-2 focus:ring-[#F2385A]/20"
+          : "border-[#BF0B2C] bg-[#FFF9FA] text-[#171717] placeholder:text-[#9E9EA9] focus:border-[#BF0B2C] focus:ring-2 focus:ring-[#BF0B2C]/15"
+        : isDark
+          ? "border-[#2B2B30] bg-[#1C1C1F] text-[#F2F2F2] placeholder:text-[#71717A] focus:border-[#BF0B2C] focus:ring-2 focus:ring-[#BF0B2C]/20"
+          : "border-[#D8D8E0] bg-white text-[#171717] placeholder:text-[#9E9EA9] focus:border-[#730217] focus:ring-2 focus:ring-[#730217]/15"
     }`;
+
+  const labelClass = isDark ? "text-[#F2F2F2]" : "text-[#171717]";
+  const eyeBtnClass = isDark
+    ? "text-[#A1A1AA] active:bg-[#2A2A2F]"
+    : "text-[#3F3F46] active:bg-[#F2F2F2]";
+  const errorTextClass = isDark ? "text-[#F2385A]" : "text-[#BF0B2C]";
 
   const pageStyle: CSSProperties = {
     ...MOBILE_SCALE_VARS,
@@ -379,10 +390,12 @@ export default function ChangePasswordPage() {
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
-      className="min-h-dvh w-full min-w-0 overflow-x-clip bg-white pb-[calc(40*var(--u)+env(safe-area-inset-bottom))]"
+      className={`min-h-dvh w-full min-w-0 overflow-x-clip pb-[calc(40*var(--u)+env(safe-area-inset-bottom))] ${
+        isDark ? "bg-[#121214]" : "bg-white"
+      }`}
     >
-      {/* Top Header Marun */}
-      <header className="sticky top-0 z-40 w-full bg-[#740319] text-white">
+      {/* Top Header Deep Maroon (#730217) */}
+      <header className="sticky top-0 z-40 w-full bg-[#730217] text-white">
         <div
           style={{
             paddingTop: "calc(env(safe-area-inset-top) + 12 * var(--u))",
@@ -422,9 +435,9 @@ export default function ChangePasswordPage() {
           <div>
             <label
               htmlFor="cp-current"
-              className="mb-[calc(8*var(--u))] block font-display text-[calc(13.5*var(--u))] font-bold text-[#171717]"
+              className={`mb-[calc(8*var(--u))] block font-display text-[calc(13.5*var(--u))] font-bold ${labelClass}`}
             >
-              Kata Sandi Saat Ini <span className="text-[#E11D48]">*</span>
+              Kata Sandi Saat Ini <span className="text-[#BF0B2C]">*</span>
             </label>
             <div className="relative flex items-center">
               <input
@@ -449,7 +462,7 @@ export default function ChangePasswordPage() {
                     ? "Sembunyikan kata sandi saat ini"
                     : "Tampilkan kata sandi saat ini"
                 }
-                className="absolute right-[calc(6*var(--u))] flex h-[calc(34*var(--u))] w-[calc(34*var(--u))] cursor-pointer items-center justify-center rounded-full text-[#3F3F46] transition-colors duration-200 active:bg-[#F4F4F6]"
+                className={`absolute right-[calc(6*var(--u))] flex h-[calc(34*var(--u))] w-[calc(34*var(--u))] cursor-pointer items-center justify-center rounded-full ${eyeBtnClass}`}
               >
                 {showCurrent ? (
                   <Eye
@@ -468,7 +481,7 @@ export default function ChangePasswordPage() {
               <p
                 role="alert"
                 style={{ margin: 0, marginTop: "calc(5 * var(--u))" }}
-                className="moku-cp-fade flex items-center gap-[calc(4*var(--u))] text-[calc(11.5*var(--u))] font-medium text-[#C8102E]"
+                className={`moku-cp-fade flex items-center gap-[calc(4*var(--u))] text-[calc(11.5*var(--u))] font-medium ${errorTextClass}`}
               >
                 <WarningCircle
                   weight="fill"
@@ -483,9 +496,9 @@ export default function ChangePasswordPage() {
           <div>
             <label
               htmlFor="cp-new"
-              className="mb-[calc(8*var(--u))] block font-display text-[calc(13.5*var(--u))] font-bold text-[#171717]"
+              className={`mb-[calc(8*var(--u))] block font-display text-[calc(13.5*var(--u))] font-bold ${labelClass}`}
             >
-              Kata Sandi Baru <span className="text-[#E11D48]">*</span>
+              Kata Sandi Baru <span className="text-[#BF0B2C]">*</span>
             </label>
             <div className="relative flex items-center">
               <input
@@ -513,7 +526,7 @@ export default function ChangePasswordPage() {
                     ? "Sembunyikan kata sandi baru"
                     : "Tampilkan kata sandi baru"
                 }
-                className="absolute right-[calc(6*var(--u))] flex h-[calc(34*var(--u))] w-[calc(34*var(--u))] cursor-pointer items-center justify-center rounded-full text-[#3F3F46] transition-colors duration-200 active:bg-[#F4F4F6]"
+                className={`absolute right-[calc(6*var(--u))] flex h-[calc(34*var(--u))] w-[calc(34*var(--u))] cursor-pointer items-center justify-center rounded-full ${eyeBtnClass}`}
               >
                 {showNew ? (
                   <Eye
@@ -532,7 +545,7 @@ export default function ChangePasswordPage() {
               <p
                 role="alert"
                 style={{ margin: 0, marginTop: "calc(5 * var(--u))" }}
-                className="moku-cp-fade flex items-center gap-[calc(4*var(--u))] text-[calc(11.5*var(--u))] font-medium text-[#C8102E]"
+                className={`moku-cp-fade flex items-center gap-[calc(4*var(--u))] text-[calc(11.5*var(--u))] font-medium ${errorTextClass}`}
               >
                 <WarningCircle
                   weight="fill"
@@ -543,11 +556,19 @@ export default function ChangePasswordPage() {
             )}
           </div>
 
-          {/* Kartu Ketentuan Kata Sandi (Background Netral + Aksen Monokrom Marun) */}
-          <section className="rounded-[calc(12*var(--u))] border border-[#ECECF0] bg-[#F7F7F9] px-[calc(16*var(--u))] py-[calc(14*var(--u))]">
+          {/* Kartu Ketentuan Kata Sandi (Netral #F2F2F2 / Gelap + Aksen Monokrom Marun) */}
+          <section
+            className={`rounded-[calc(12*var(--u))] border px-[calc(16*var(--u))] py-[calc(14*var(--u))] ${
+              isDark
+                ? "border-[#2B2B30] bg-[#1C1C1F]"
+                : "border-[#E6E6EA] bg-[#F2F2F2]"
+            }`}
+          >
             <h2
               style={{ margin: 0, marginBottom: "calc(10 * var(--u))" }}
-              className="font-display text-[calc(13.5*var(--u))] font-bold text-[#740319]"
+              className={`font-display text-[calc(13.5*var(--u))] font-bold ${
+                isDark ? "text-[#F2385A]" : "text-[#730217]"
+              }`}
             >
               Ketentuan Kata Sandi
             </h2>
@@ -564,20 +585,28 @@ export default function ChangePasswordPage() {
                   {rule.met ? (
                     <CheckCircle
                       weight="fill"
-                      className="h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 text-[#740319] transition-transform duration-200"
+                      className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${
+                        isDark ? "text-[#F2385A]" : "text-[#730217]"
+                      }`}
                     />
                   ) : (
                     <span
                       aria-hidden="true"
-                      className="mx-[calc(3*var(--u))] inline-block h-[calc(8*var(--u))] w-[calc(8*var(--u))] shrink-0 rounded-full bg-[#B8B8C2] transition-colors duration-200"
+                      className={`mx-[calc(3*var(--u))] inline-block h-[calc(8*var(--u))] w-[calc(8*var(--u))] shrink-0 rounded-full ${
+                        isDark ? "bg-[#52525B]" : "bg-[#B8B8C2]"
+                      }`}
                     />
                   )}
                   <span
-                    className={`transition-colors duration-200 ${
+                    className={
                       rule.met
-                        ? "font-medium text-[#171717]"
-                        : "font-normal text-[#6B6B76]"
-                    }`}
+                        ? isDark
+                          ? "font-medium text-[#F2F2F2]"
+                          : "font-medium text-[#171717]"
+                        : isDark
+                          ? "font-normal text-[#A1A1AA]"
+                          : "font-normal text-[#6B6B76]"
+                    }
                   >
                     {rule.label}
                   </span>
@@ -590,10 +619,10 @@ export default function ChangePasswordPage() {
           <div>
             <label
               htmlFor="cp-confirm"
-              className="mb-[calc(8*var(--u))] block font-display text-[calc(13.5*var(--u))] font-bold text-[#171717]"
+              className={`mb-[calc(8*var(--u))] block font-display text-[calc(13.5*var(--u))] font-bold ${labelClass}`}
             >
               Konfirmasi Kata Sandi Baru{" "}
-              <span className="text-[#E11D48]">*</span>
+              <span className="text-[#BF0B2C]">*</span>
             </label>
             <div className="relative flex items-center">
               <input
@@ -618,7 +647,7 @@ export default function ChangePasswordPage() {
                     ? "Sembunyikan konfirmasi kata sandi baru"
                     : "Tampilkan konfirmasi kata sandi baru"
                 }
-                className="absolute right-[calc(6*var(--u))] flex h-[calc(34*var(--u))] w-[calc(34*var(--u))] cursor-pointer items-center justify-center rounded-full text-[#3F3F46] transition-colors duration-200 active:bg-[#F4F4F6]"
+                className={`absolute right-[calc(6*var(--u))] flex h-[calc(34*var(--u))] w-[calc(34*var(--u))] cursor-pointer items-center justify-center rounded-full ${eyeBtnClass}`}
               >
                 {showConfirm ? (
                   <Eye
@@ -637,7 +666,7 @@ export default function ChangePasswordPage() {
               <p
                 role="alert"
                 style={{ margin: 0, marginTop: "calc(5 * var(--u))" }}
-                className="moku-cp-fade flex items-center gap-[calc(4*var(--u))] text-[calc(11.5*var(--u))] font-medium text-[#C8102E]"
+                className={`moku-cp-fade flex items-center gap-[calc(4*var(--u))] text-[calc(11.5*var(--u))] font-medium ${errorTextClass}`}
               >
                 <WarningCircle
                   weight="fill"
@@ -658,8 +687,10 @@ export default function ChangePasswordPage() {
               savePhase === "saved"
                 ? "bg-[#15803D]"
                 : savePhase === "saving"
-                ? "bg-[#5B0213]"
-                : "bg-[#740319] hover:bg-[#620215] active:bg-[#5B0213]"
+                  ? "bg-[#5B0112]"
+                  : isDark
+                    ? "bg-[#BF0B2C] hover:bg-[#A60926] active:bg-[#8E0720]"
+                    : "bg-[#730217] hover:bg-[#5E0213] active:bg-[#520110]"
             }`}
           >
             {savePhase === "saving" && (
@@ -702,7 +733,7 @@ export default function ChangePasswordPage() {
             {toast.tone === "error" ? (
               <WarningCircle
                 weight="fill"
-                className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 text-[#F87171]"
+                className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 text-[#F2385A]"
               />
             ) : (
               <CheckCircle
@@ -805,4 +836,4 @@ export default function ChangePasswordPage() {
       `}</style>
     </main>
   );
-                }
+}
