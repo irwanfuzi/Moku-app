@@ -384,7 +384,7 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
 
   const isMobileMode = layoutMeta.mode === "mobile";
   const hideMobileBottomNav = isMobileMode && isMobileSubpage(pathname);
-  const mobileSurfaceBg = isDark ? "bg-[#121214]" : "bg-[#F8F8FA]";
+  const mobileSurfaceBg = isDark ? "bg-[#121214]" : "bg-[#F2F2F2]";
 
   const contextValue: AppLayoutContextValue = {
     ...layoutMeta,
@@ -400,7 +400,7 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
         data-layout-ready={layoutMeta.isReady}
         data-pwa={layoutMeta.isPWA}
         data-sidebar-collapsed={sidebarCollapsed}
-        className={`moku-app-shell min-h-dvh w-full overflow-x-clip text-foreground transition-colors duration-300 ${
+        className={`moku-app-shell min-h-dvh w-full overflow-x-clip text-foreground ${
           isMobileMode ? mobileSurfaceBg : "bg-background"
         }`}
       >
@@ -418,7 +418,7 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
           <main
             id="main-content"
             className={`
-              relative min-h-0 w-full min-w-0 flex-1 overflow-x-clip transition-colors duration-300
+              relative min-h-0 w-full min-w-0 flex-1 overflow-x-clip
               ${
                 layoutMeta.mode === "desktop"
                   ? "bg-background px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7"
@@ -452,13 +452,13 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
         {isMobileMode && (
           <div
             aria-hidden="true"
-            className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[env(safe-area-inset-bottom)] transition-colors duration-300 ${
+            className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[env(safe-area-inset-bottom)] ${
               isDark
                 ? hideMobileBottomNav
                   ? "bg-[#121214]"
                   : "bg-[#1C1C1F]"
                 : hideMobileBottomNav
-                ? "bg-[#F8F8FA]"
+                ? "bg-[#F2F2F2]"
                 : "bg-white"
             }`}
           />
