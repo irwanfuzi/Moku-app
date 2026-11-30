@@ -11,18 +11,18 @@ import {
 import { IonReactRouter } from "@ionic/react-router";
 
 import AppShell from "@/components/layout/app-shell";
-import DashboardPage from "@/pages/DashboardPage";
-import NotificationsPage from "@/pages/NotificationsPage";
-import CreateVisitPage from "@/pages/CreateVisitPage";
-import VisitDetailPage from "@/pages/VisitDetailPage";
-import EditVisitPage from "@/pages/EditVisitPage";
-import ProfilePage from "@/pages/ProfilePage";
-import AccountInfoPage from "@/pages/AccountInfoPage";
-import EditAccountInfoPage from "@/pages/EditAccountInfoPage";
-import ChangePasswordPage from "@/pages/ChangePasswordPage";
-import ChangePinPage from "@/pages/ChangePinPage";
-import ForgotPinPage from "@/pages/ForgotPinPage";
-import VerifyOtpPage from "@/pages/VerifyOtpPage";
+import DashboardPage from "@/pages/dashboard/DashboardPage";
+import NotificationsPage from "@/pages/notifications/NotificationsPage";
+import CreateVisitPage from "@/pages/visits/CreateVisitPage";
+import VisitDetailPage from "@/pages/visits/VisitDetailPage";
+import EditVisitPage from "@/pages/visits/EditVisitPage";
+import ProfilePage from "@/pages/profile/ProfilePage";
+import AccountInfoPage from "@/pages/profile/AccountInfoPage";
+import EditAccountInfoPage from "@/pages/profile/EditAccountInfoPage";
+import ChangePasswordPage from "@/pages/profile/security/ChangePasswordPage";
+import ChangePinPage from "@/pages/profile/security/ChangePinPage";
+import ForgotPinPage from "@/pages/profile/security/ForgotPinPage";
+import VerifyOtpPage from "@/pages/profile/security/VerifyOtpPage";
 import {
   bindAutoUpdateOnResume,
   enforceLatestBuildCache,
