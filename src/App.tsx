@@ -209,7 +209,19 @@ function ChangePinRoute() {
     <IonPage>
       <IonContent fullscreen scrollEvents={true}>
         <AppShell>
-          <ChangePinPage />
+          <ChangePinPage mode="change" />
+        </AppShell>
+      </IonContent>
+    </IonPage>
+  );
+}
+
+function ResetPinRoute() {
+  return (
+    <IonPage>
+      <IonContent fullscreen scrollEvents={true}>
+        <AppShell>
+          <ChangePinPage mode="reset" />
         </AppShell>
       </IonContent>
     </IonPage>
@@ -345,6 +357,7 @@ export default function App() {
             component={ChangePasswordRoute}
           />
           <Route exact path="/profile/change-pin" component={ChangePinRoute} />
+          <Route exact path="/profile/reset-pin" component={ResetPinRoute} />
           <Route exact path="/profile/forgot-pin" component={ForgotPinRoute} />
           <Route exact path="/profile/verify-otp" component={VerifyOtpRoute} />
         </IonRouterOutlet>
