@@ -22,6 +22,7 @@ import EditAccountInfoPage from "@/pages/EditAccountInfoPage";
 import ChangePasswordPage from "@/pages/ChangePasswordPage";
 import ChangePinPage from "@/pages/ChangePinPage";
 import ForgotPinPage from "@/pages/ForgotPinPage";
+import VerifyOtpPage from "@/pages/VerifyOtpPage";
 import {
   bindAutoUpdateOnResume,
   enforceLatestBuildCache,
@@ -227,6 +228,18 @@ function ForgotPinRoute() {
   );
 }
 
+function VerifyOtpRoute() {
+  return (
+    <IonPage>
+      <IonContent fullscreen scrollEvents={true}>
+        <AppShell>
+          <VerifyOtpPage />
+        </AppShell>
+      </IonContent>
+    </IonPage>
+  );
+}
+
 export default function App() {
   const [isSheetLocked, setIsSheetLocked] = useState(false);
   const unlockTimerRef = useRef<number | null>(null);
@@ -333,8 +346,9 @@ export default function App() {
           />
           <Route exact path="/profile/change-pin" component={ChangePinRoute} />
           <Route exact path="/profile/forgot-pin" component={ForgotPinRoute} />
+          <Route exact path="/profile/verify-otp" component={VerifyOtpRoute} />
         </IonRouterOutlet>
       </IonReactRouter>
     </IonApp>
   );
-} 
+}
