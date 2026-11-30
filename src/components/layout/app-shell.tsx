@@ -12,6 +12,7 @@ import { useIonRouter } from "@ionic/react";
 import AppSidebar from "@/components/layout/app-sidebar";
 import AppHeader from "@/components/layout/app-header";
 import BottomNavigation from "@/components/layout/bottom-navigation";
+import { useAppTheme } from "@/lib/theme";
 
 /* =========================================================
    TYPES
@@ -144,6 +145,7 @@ const MOBILE_ROOT_TAB_PATHS = new Set([
   "/",
   "/dashboard",
   "/monitoring",
+  "/equipment",
   "/visit-history",
   "/reports",
   "/profile",
@@ -268,6 +270,7 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
   const location = useLocation();
   const pathname = location.pathname;
   const ionRouter = useIonRouter();
+  const { isDark } = useAppTheme();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const userToggledSidebarRef = useRef(false);
@@ -381,6 +384,7 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
 
   const isMobileMode = layoutMeta.mode === "mobile";
   const hideMobileBottomNav = isMobileMode && isMobileSubpage(pathname);
+  const mobileSurfaceBg = isDark ? "bg-[#121214]" : "bg-[#F8F8FA]";
 
   const contextValue: AppLayoutContextValue = {
     ...layoutMeta,
@@ -396,8 +400,8 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
         data-layout-ready={layoutMeta.isReady}
         data-pwa={layoutMeta.isPWA}
         data-sidebar-collapsed={sidebarCollapsed}
-        className={`moku-app-shell min-h-dvh w-full overflow-x-clip text-foreground ${
-          isMobileMode ? "bg-[#F8F8FA]" : "bg-background"
+        className={`moku-app-shell min-h-dvh w-full overflow-x-clip text-foreground transition-colors duration-300 ${
+          isMobileMode ? mobileSurfaceBg : "bg-background"
         }`}
       >
         <AppSidebar
@@ -414,11 +418,11 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
           <main
             id="main-content"
             className={`
-              relative min-h-0 w-full min-w-0 flex-1 overflow-x-clip
+              relative min-h-0 w-full min-w-0 flex-1 overflow-x-clip transition-colors duration-300
               ${
                 layoutMeta.mode === "desktop"
                   ? "bg-background px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7"
-                  : "bg-[#F8F8FA] p-0"
+                  : `${mobileSurfaceBg} p-0`
               }
             `}
           >
@@ -448,8 +452,14 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
         {isMobileMode && (
           <div
             aria-hidden="true"
-            className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[env(safe-area-inset-bottom)] ${
-              hideMobileBottomNav ? "bg-[#F8F8FA]" : "bg-white"
+            className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[env(safe-area-inset-bottom)] transition-colors duration-300 ${
+              isDark
+                ? hideMobileBottomNav
+                  ? "bg-[#121214]"
+                  : "bg-[#1C1C1F]"
+                : hideMobileBottomNav
+                ? "bg-[#F8F8FA]"
+                : "bg-white"
             }`}
           />
         )}
