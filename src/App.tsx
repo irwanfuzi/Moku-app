@@ -21,6 +21,7 @@ import AccountInfoPage from "@/pages/AccountInfoPage";
 import EditAccountInfoPage from "@/pages/EditAccountInfoPage";
 import ChangePasswordPage from "@/pages/ChangePasswordPage";
 import ChangePinPage from "@/pages/ChangePinPage";
+import ForgotPinPage from "@/pages/ForgotPinPage";
 import {
   bindAutoUpdateOnResume,
   enforceLatestBuildCache,
@@ -74,11 +75,6 @@ setupIonicReact({
   navAnimation: seamlessSlideAnimation,
 });
 
-/**
- * Mencegat system swipe-back (POP) di level React Router.
- * Jika ada bottom sheet terbuka -> batalkan pindah halaman (return false) dan turunkan sheet.
- * Jika semua sheet sudah tertutup -> izinkan pindah ke halaman sebelumnya.
- */
 function BottomSheetBackBlocker() {
   const history = useHistory();
 
@@ -219,6 +215,18 @@ function ChangePinRoute() {
   );
 }
 
+function ForgotPinRoute() {
+  return (
+    <IonPage>
+      <IonContent fullscreen scrollEvents={true}>
+        <AppShell>
+          <ForgotPinPage />
+        </AppShell>
+      </IonContent>
+    </IonPage>
+  );
+}
+
 export default function App() {
   const [isSheetLocked, setIsSheetLocked] = useState(false);
   const unlockTimerRef = useRef<number | null>(null);
@@ -324,6 +332,7 @@ export default function App() {
             component={ChangePasswordRoute}
           />
           <Route exact path="/profile/change-pin" component={ChangePinRoute} />
+          <Route exact path="/profile/forgot-pin" component={ForgotPinRoute} />
         </IonRouterOutlet>
       </IonReactRouter>
     </IonApp>
