@@ -233,7 +233,7 @@ export default function ForgotPinPage() {
           }`}
         >
           <Key
-            weight="fill"
+            weight="regular"
             className="h-[calc(38*var(--u))] w-[calc(38*var(--u))]"
           />
         </div>
@@ -296,27 +296,37 @@ export default function ForgotPinPage() {
                 }`}
               >
                 <div className="flex min-w-0 flex-1 items-center gap-[calc(14*var(--u))]">
-                  {/* Ikon Aplikasi Penuh (Filled App Badge) */}
+                  {/* Wadah Ikon Resmi OTP MOKU */}
                   <div
-                    className={`flex h-[calc(48*var(--u))] w-[calc(48*var(--u))] shrink-0 items-center justify-center rounded-[calc(14*var(--u))] text-white transition-colors duration-[240ms] ${
+                    className={`relative flex h-[calc(46*var(--u))] w-[calc(46*var(--u))] shrink-0 items-center justify-center rounded-[calc(12*var(--u))] ${
                       isSelected
                         ? isDark
-                          ? "bg-[#BF0B2C]"
-                          : "bg-[#730217]"
+                          ? "bg-[#381018] text-[#F2385A]"
+                          : "bg-[#FDF0F2] text-[#730217]"
                         : isDark
-                          ? "bg-[#2C2C32] text-[#F2F2F2]"
-                          : "bg-[#52525B] text-white"
+                          ? "bg-[#26262B] text-[#A1A1AA]"
+                          : "bg-white text-[#6B6B76]"
                     }`}
                   >
                     {isWhatsapp ? (
                       <WhatsappLogo
-                        weight="fill"
-                        className="h-[calc(25*var(--u))] w-[calc(25*var(--u))]"
+                        weight="regular"
+                        className="h-[calc(23*var(--u))] w-[calc(23*var(--u))]"
                       />
                     ) : (
                       <EnvelopeSimple
+                        weight="regular"
+                        className="h-[calc(23*var(--u))] w-[calc(23*var(--u))]"
+                      />
+                    )}
+                    {isSelected && (
+                      <CheckCircle
                         weight="fill"
-                        className="h-[calc(25*var(--u))] w-[calc(25*var(--u))]"
+                        className={`absolute bottom-[calc(5*var(--u))] right-[calc(5*var(--u))] h-[calc(13*var(--u))] w-[calc(13*var(--u))] rounded-full ${
+                          isDark
+                            ? "bg-[#381018] text-[#F2385A]"
+                            : "bg-[#FDF0F2] text-[#730217]"
+                        }`}
                       />
                     )}
                   </div>
