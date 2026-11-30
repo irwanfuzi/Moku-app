@@ -589,7 +589,7 @@ export default function ChangePinPage() {
               disabled={isBusy}
               onClick={() => {
                 triggerHaptic(6);
-                triggerToast("Fitur reset PIN melalui OTP segera tersedia.");
+                navigateWithTransition("/profile/forgot-pin", "forward");
               }}
               style={{ marginBottom: "calc(14 * var(--u))" }}
               className={`cursor-pointer text-[calc(13*var(--u))] font-semibold transition-opacity duration-200 active:opacity-70 disabled:opacity-50 ${
