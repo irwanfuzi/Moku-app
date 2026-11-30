@@ -41,7 +41,7 @@ const STEP_COPY: Record<
   },
   new: {
     title: "Buat PIN Baru",
-    subtitle: "Masukkan 6 digit PIN baru untuk keamanan akun Moku Anda.",
+    subtitle: "Buat PIN 6 digit untuk keamanan akun Moku Anda.",
     buttonLabel: "Lanjutkan",
   },
   confirm: {
@@ -404,7 +404,7 @@ export default function ChangePinPage() {
             style={{ margin: 0 }}
             className="font-display text-[calc(19*var(--u))] font-bold leading-tight tracking-[-0.015em] text-white"
           >
-            {isResetMode ? "Atur Ulang PIN" : "Ubah PIN"}
+            {isResetMode ? "Buat PIN Baru" : "Ubah PIN"}
           </h1>
         </div>
       </header>
@@ -680,4 +680,4 @@ export default function ChangePinPage() {
       `}</style>
     </main>
   );
-}
+              }
