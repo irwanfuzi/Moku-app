@@ -36,12 +36,12 @@ const STEP_COPY: Record<
 > = {
   current: {
     title: "Masukkan PIN Saat Ini",
-    subtitle: "Masukkan 6 digit PIN Moku Anda untuk melanjutkan perubahan.",
+    subtitle: "Masukkan 6 digit PIN MOKU Anda untuk melanjutkan perubahan.",
     buttonLabel: "Lanjutkan",
   },
   new: {
     title: "Buat PIN Baru",
-    subtitle: "Buat PIN 6 digit untuk keamanan akun Moku Anda.",
+    subtitle: "Buat PIN 6 digit untuk keamanan akun MOKU Anda.",
     buttonLabel: "Lanjutkan",
   },
   confirm: {
@@ -401,8 +401,8 @@ export default function ChangePinPage() {
             />
           </button>
           <h1
-            style={{ margin: 0 }}
-            className="font-display text-[calc(19*var(--u))] font-bold leading-tight tracking-[-0.015em] text-white"
+            style={{ margin: 0, fontSize: "calc(19 * var(--u))" }}
+            className="font-display font-bold leading-tight tracking-[-0.015em] text-white"
           >
             {isResetMode ? "Buat PIN Baru" : "Ubah PIN"}
           </h1>
@@ -412,10 +412,10 @@ export default function ChangePinPage() {
       {/* Konten Utama */}
       <div
         key={step}
-        className="mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(20*var(--u))] pb-[calc(14*var(--u))] pt-[calc(30*var(--u))] text-center"
+        className="mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(20*var(--u))] pb-[calc(16*var(--u))] pt-[calc(34*var(--u))] text-center"
       >
         <div
-          className={`mb-[calc(18*var(--u))] flex h-[calc(58*var(--u))] w-[calc(58*var(--u))] items-center justify-center rounded-[calc(14*var(--u))] ${
+          className={`mb-[calc(22*var(--u))] flex h-[calc(76*var(--u))] w-[calc(76*var(--u))] items-center justify-center rounded-[calc(20*var(--u))] ${
             isDark
               ? "bg-[#1C1C1F] text-[#F2385A]"
               : "bg-[#F2F2F2] text-[#730217]"
@@ -423,21 +423,21 @@ export default function ChangePinPage() {
         >
           <LockKey
             weight="regular"
-            className="h-[calc(28*var(--u))] w-[calc(28*var(--u))]"
+            className="h-[calc(38*var(--u))] w-[calc(38*var(--u))]"
           />
         </div>
 
         <h2
-          style={{ margin: 0 }}
-          className={`mb-[calc(8*var(--u))] font-display text-[calc(19*var(--u))] font-bold leading-tight ${
+          style={{ margin: 0, fontSize: "calc(20 * var(--u))" }}
+          className={`mb-[calc(10*var(--u))] font-display font-bold leading-tight ${
             isDark ? "text-[#F2F2F2]" : "text-[#171717]"
           }`}
         >
           {activeCopy.title}
         </h2>
         <p
-          style={{ margin: 0 }}
-          className={`mb-[calc(28*var(--u))] max-w-[85%] text-[calc(13*var(--u))] leading-[1.45] ${
+          style={{ margin: 0, fontSize: "calc(14 * var(--u))" }}
+          className={`mb-[calc(30*var(--u))] max-w-[84%] text-balance leading-[1.55] ${
             isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]"
           }`}
         >
@@ -446,7 +446,7 @@ export default function ChangePinPage() {
 
         {/* Single Wide PIN Container */}
         <div
-          className={`flex h-[calc(54*var(--u))] w-full items-center justify-center rounded-[calc(14*var(--u))] border-[1.2px] px-[calc(20*var(--u))] ${
+          className={`flex h-[calc(56*var(--u))] w-full items-center justify-center rounded-[calc(14*var(--u))] border-[1.2px] px-[calc(20*var(--u))] ${
             isShaking ? "moku-pin-shake" : ""
           } ${
             error
@@ -465,25 +465,25 @@ export default function ChangePinPage() {
               return (
                 <div
                   key={idx}
-                  className="flex h-[calc(22*var(--u))] w-[calc(12*var(--u))] items-center justify-center"
+                  className="flex h-[calc(24*var(--u))] w-[calc(12*var(--u))] items-center justify-center"
                 >
                   {isFilled ? (
                     <span
-                      className={`h-[calc(10.5*var(--u))] w-[calc(10.5*var(--u))] rounded-full ${
+                      className={`h-[calc(11*var(--u))] w-[calc(11*var(--u))] rounded-full ${
                         isDark ? "bg-[#F2385A]" : "bg-[#730217]"
                       }`}
                     />
                   ) : isActive ? (
                     <span
                       aria-hidden="true"
-                      className={`moku-pin-caret h-[calc(22*var(--u))] w-[2.2px] rounded-full ${
+                      className={`moku-pin-caret h-[calc(24*var(--u))] w-[2.2px] rounded-full ${
                         isDark ? "bg-[#F2385A]" : "bg-[#730217]"
                       }`}
                     />
                   ) : (
                     <span
                       aria-hidden="true"
-                      className={`h-[calc(7*var(--u))] w-[calc(7*var(--u))] rounded-full ${
+                      className={`h-[calc(7.5*var(--u))] w-[calc(7.5*var(--u))] rounded-full ${
                         isDark ? "bg-[#3F3F46]" : "bg-[#D4D4DC]"
                       }`}
                     />
@@ -497,14 +497,18 @@ export default function ChangePinPage() {
         {error && (
           <p
             role="alert"
-            style={{ margin: 0, marginTop: "calc(12 * var(--u))" }}
-            className={`flex items-center justify-center gap-[calc(5*var(--u))] text-[calc(12*var(--u))] font-medium ${
+            style={{
+              margin: 0,
+              marginTop: "calc(12 * var(--u))",
+              fontSize: "calc(12.5 * var(--u))",
+            }}
+            className={`flex items-center justify-center gap-[calc(5*var(--u))] font-medium ${
               isDark ? "text-[#F2385A]" : "text-[#BF0B2C]"
             }`}
           >
             <WarningCircle
               weight="fill"
-              className="h-[calc(14*var(--u))] w-[calc(14*var(--u))] shrink-0"
+              className="h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0"
             />
             <span>{error}</span>
           </p>
@@ -520,7 +524,8 @@ export default function ChangePinPage() {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/forgot-pin", "forward");
               }}
-              className={`mb-[calc(14*var(--u))] cursor-pointer text-[calc(13*var(--u))] font-semibold active:opacity-70 disabled:opacity-50 ${
+              style={{ fontSize: "calc(14 * var(--u))" }}
+              className={`mb-[calc(16*var(--u))] cursor-pointer font-semibold active:opacity-70 disabled:opacity-50 ${
                 isDark ? "text-[#F2385A]" : "text-[#BF0B2C]"
               }`}
             >
@@ -532,7 +537,8 @@ export default function ChangePinPage() {
             type="button"
             onClick={handleContinue}
             disabled={isBusy || !isComplete}
-            className={`flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display text-[calc(15*var(--u))] font-semibold text-white active:scale-[0.985] disabled:cursor-not-allowed ${
+            style={{ fontSize: "calc(15.5 * var(--u))" }}
+            className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer select-none items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display font-semibold text-white active:scale-[0.985] disabled:cursor-not-allowed ${
               savePhase === "saved"
                 ? "bg-[#15803D]"
                 : savePhase === "saving"
@@ -590,7 +596,7 @@ export default function ChangePinPage() {
                 <div
                   key={`empty-${index}`}
                   aria-hidden="true"
-                  className={`h-[calc(58*var(--u))] ${borders}`}
+                  className={`h-[calc(62*var(--u))] ${borders}`}
                 />
               );
             }
@@ -603,7 +609,7 @@ export default function ChangePinPage() {
                   disabled={isBusy}
                   onClick={() => handleKeyPress("backspace")}
                   aria-label="Hapus digit"
-                  className={`flex h-[calc(58*var(--u))] cursor-pointer select-none items-center justify-center disabled:opacity-50 ${borders} ${
+                  className={`flex h-[calc(62*var(--u))] cursor-pointer select-none items-center justify-center disabled:opacity-50 ${borders} ${
                     isDark
                       ? "text-[#F2F2F2] active:bg-[#26262B]"
                       : "text-[#171717] active:bg-[#F2F2F2]"
@@ -611,7 +617,7 @@ export default function ChangePinPage() {
                 >
                   <Backspace
                     weight="regular"
-                    className="h-[calc(23*var(--u))] w-[calc(23*var(--u))]"
+                    className="h-[calc(26*var(--u))] w-[calc(26*var(--u))]"
                   />
                 </button>
               );
@@ -623,7 +629,8 @@ export default function ChangePinPage() {
                 type="button"
                 disabled={isBusy}
                 onClick={() => handleKeyPress(key)}
-                className={`flex h-[calc(58*var(--u))] cursor-pointer select-none items-center justify-center font-display text-[calc(22*var(--u))] font-normal disabled:opacity-50 ${borders} ${
+                style={{ fontSize: "calc(26 * var(--u))" }}
+                className={`flex h-[calc(62*var(--u))] cursor-pointer select-none items-center justify-center font-display font-medium disabled:opacity-50 ${borders} ${
                   isDark
                     ? "text-[#F2F2F2] active:bg-[#26262B]"
                     : "text-[#171717] active:bg-[#F2F2F2]"
@@ -659,7 +666,10 @@ export default function ChangePinPage() {
                 className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 text-[#22C55E]"
               />
             )}
-            <span className="truncate text-[calc(12.5*var(--u))] font-medium text-white">
+            <span
+              style={{ fontSize: "calc(12.5 * var(--u))" }}
+              className="truncate font-medium text-white"
+            >
               {toast.message}
             </span>
           </div>,
@@ -680,4 +690,4 @@ export default function ChangePinPage() {
       `}</style>
     </main>
   );
-              }
+}
