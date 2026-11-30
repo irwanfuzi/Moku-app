@@ -182,17 +182,16 @@ export default function ForgotPinPage() {
     }
     triggerHaptic(10);
     setIsSending(true);
+    const target = selectedChannel === "email" ? maskedEmail : maskedPhone;
     timersRef.current.push(
       window.setTimeout(() => {
         setIsSending(false);
         triggerHaptic([8, 30, 10]);
-        triggerToast(
-          selectedChannel === "email"
-            ? `Kode OTP telah dikirim ke ${maskedEmail}.`
-            : `Kode OTP telah dikirim ke ${maskedPhone}.`,
-          "success"
+        navigateWithTransition(
+          `/profile/verify-otp?channel=${selectedChannel}&target=${encodeURIComponent(target)}`,
+          "forward"
         );
-      }, 700)
+      }, 650)
     );
   };
 
