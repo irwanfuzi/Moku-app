@@ -357,7 +357,7 @@ export default function ChangePasswordPage() {
   };
 
   const getInputClass = (hasError: boolean) =>
-    `h-[calc(46*var(--u))] w-full rounded-[calc(11*var(--u))] border pl-[calc(14*var(--u))] pr-[calc(44*var(--u))] text-[calc(14*var(--u))] font-normal text-[#171717] outline-none transition-[border-color,box-shadow,background-color] duration-260 ease-out placeholder:text-[#9E9EA9] ${
+    `moku-cp-input h-[calc(46*var(--u))] w-full rounded-[calc(11*var(--u))] border pl-[calc(14*var(--u))] pr-[calc(44*var(--u))] text-[calc(14*var(--u))] font-normal text-[#171717] !outline-none focus:outline-none focus-visible:outline-none transition-[border-color,box-shadow,background-color] duration-260 ease-out placeholder:text-[#9E9EA9] ${
       hasError
         ? "border-[#C8102E] bg-[#FFF9FA] focus:border-[#C8102E] focus:ring-2 focus:ring-[#C8102E]/15"
         : "border-[#D8D8E0] bg-white focus:border-[#740319] focus:ring-2 focus:ring-[#740319]/15"
@@ -543,8 +543,8 @@ export default function ChangePasswordPage() {
             )}
           </div>
 
-          {/* Kartu Ketentuan Kata Sandi */}
-          <section className="rounded-[calc(12*var(--u))] bg-[#FDF2F4] px-[calc(16*var(--u))] py-[calc(14*var(--u))]">
+          {/* Kartu Ketentuan Kata Sandi (Background Netral + Aksen Monokrom Marun) */}
+          <section className="rounded-[calc(12*var(--u))] border border-[#ECECF0] bg-[#F7F7F9] px-[calc(16*var(--u))] py-[calc(14*var(--u))]">
             <h2
               style={{ margin: 0, marginBottom: "calc(10 * var(--u))" }}
               className="font-display text-[calc(13.5*var(--u))] font-bold text-[#740319]"
@@ -564,19 +564,19 @@ export default function ChangePasswordPage() {
                   {rule.met ? (
                     <CheckCircle
                       weight="fill"
-                      className="h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 text-[#16A34A] transition-transform duration-200"
+                      className="h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 text-[#740319] transition-transform duration-200"
                     />
                   ) : (
                     <span
                       aria-hidden="true"
-                      className="mx-[calc(2*var(--u))] inline-block h-[calc(9*var(--u))] w-[calc(9*var(--u))] shrink-0 rounded-full bg-[#A1A1AA] transition-colors duration-200"
+                      className="mx-[calc(3*var(--u))] inline-block h-[calc(8*var(--u))] w-[calc(8*var(--u))] shrink-0 rounded-full bg-[#B8B8C2] transition-colors duration-200"
                     />
                   )}
                   <span
                     className={`transition-colors duration-200 ${
                       rule.met
-                        ? "font-medium text-[#15803D]"
-                        : "font-normal text-[#171717]"
+                        ? "font-medium text-[#171717]"
+                        : "font-normal text-[#6B6B76]"
                     }`}
                   >
                     {rule.label}
@@ -718,6 +718,10 @@ export default function ChangePasswordPage() {
         )}
 
       <style>{`
+        .moku-cp-input:focus,
+        .moku-cp-input:focus-visible {
+          outline: none !important;
+        }
         .moku-cp-enter {
           animation: moku-cp-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
@@ -801,4 +805,4 @@ export default function ChangePasswordPage() {
       `}</style>
     </main>
   );
-      }
+                }
