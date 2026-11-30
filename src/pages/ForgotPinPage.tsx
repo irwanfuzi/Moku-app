@@ -24,15 +24,7 @@ const MOBILE_SCALE_VARS = {
   "--u": "clamp(0.72px, min(0.2427vw, 0.1094dvh), 1.06px)",
 } as CSSProperties;
 
-const EDGE_SWIPE_ZONE_PX = 40;
-const DISMISS_DISTANCE_PX = 76;
-const DISMISS_VELOCITY_PX_MS = 0.35;
-
-const SNACKBAR_VISIBLE_MS = 3200;
-const SNACKBAR_EXIT_MS = 420;
-
 type OtpChannel = "email" | "whatsapp";
-type SendPhase = "idle" | "sending" | "sent";
 
 function triggerHaptic(duration: number | number[] = 6) {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
@@ -56,9 +48,7 @@ function maskPhone(phone?: string): string {
     : digits.startsWith("62")
       ? digits
       : `62${digits}`;
-  const prefix = normalized.slice(2, 5);
-  const suffix = normalized.slice(-4);
-  return `+62 ${prefix}-****-${suffix}`;
+  return `+62 ${normalized.slice(2, 5)}-****-${normalized.slice(-4)}`;
 }
 
 export default function ForgotPinPage() {
@@ -67,208 +57,116 @@ export default function ForgotPinPage() {
   const profile = useAccountProfile();
   const ionRouter = useIonRouter();
 
-  const [selectedChannel, setSelectedChannel] = useState<OtpChannel | null>(
-    null
-  );
-  const [sendPhase, setSendPhase] = useState<SendPhase>("idle");
-
+  const [selectedChannel, setSelectedChannel] = useState<OtpChannel | null>(null);
+  const [isSending, setIsSending] = useState(false);
   const [dragX, setDragX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-
-  const [toast, setToast] = useState<{
-    id: number;
-    message: string;
-    tone: "success" | "error";
-  } | null>(null);
+  const [toast, setToast] = useState<{ id: number; message: string; tone: "success" | "error" } | null>(null);
   const [isToastClosing, setIsToastClosing] = useState(false);
 
   const isNavigatingBackRef = useRef(false);
-  const swipeStartRef = useRef<{
-    x: number;
-    y: number;
-    time: number;
-    active: boolean;
-    direction: 1 | -1;
-    lockedHorizontal: boolean;
-  }>({
-    x: 0,
-    y: 0,
-    time: 0,
-    active: false,
-    direction: 1,
-    lockedHorizontal: false,
-  });
-
-  const toastAutoRef = useRef<number | null>(null);
-  const toastExitRef = useRef<number | null>(null);
-  const sendTimerRef = useRef<number | null>(null);
+  const swipeRef = useRef({ x: 0, y: 0, time: 0, active: false, dir: 1 as 1 | -1, locked: false });
+  const timersRef = useRef<number[]>([]);
 
   const isMobileView = !isReady || isMobile;
-  const isBusy = sendPhase === "sending";
-
   const maskedEmail = maskEmail(profile.email);
   const maskedPhone = maskPhone((profile as { phone?: string }).phone);
 
   useEffect(() => {
     if (!isMobileView) return;
-    const metas = document.querySelectorAll('meta[name="theme-color"]');
-    metas.forEach((meta) => meta.setAttribute("content", "#730217"));
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", "#730217"));
   }, [isMobileView]);
 
   useEffect(() => {
-    return () => {
-      if (toastAutoRef.current !== null) {
-        window.clearTimeout(toastAutoRef.current);
-      }
-      if (toastExitRef.current !== null) {
-        window.clearTimeout(toastExitRef.current);
-      }
-      if (sendTimerRef.current !== null) {
-        window.clearTimeout(sendTimerRef.current);
-      }
-    };
+    return () => timersRef.current.forEach((id) => window.clearTimeout(id));
   }, []);
 
-  const dismissToast = useCallback(() => {
-    if (toastAutoRef.current !== null) {
-      window.clearTimeout(toastAutoRef.current);
-      toastAutoRef.current = null;
-    }
-    setIsToastClosing(true);
-    if (toastExitRef.current !== null) {
-      window.clearTimeout(toastExitRef.current);
-    }
-    toastExitRef.current = window.setTimeout(() => {
-      setToast(null);
-      setIsToastClosing(false);
-      toastExitRef.current = null;
-    }, SNACKBAR_EXIT_MS);
+  const triggerToast = useCallback((message: string, tone: "success" | "error" = "success") => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+    setIsToastClosing(false);
+    setToast({ id: Date.now(), message, tone });
+    timersRef.current.push(
+      window.setTimeout(() => {
+        setIsToastClosing(true);
+        timersRef.current.push(
+          window.setTimeout(() => {
+            setToast(null);
+            setIsToastClosing(false);
+          }, 400)
+        );
+      }, 3000)
+    );
   }, []);
 
-  const triggerToast = useCallback(
-    (message: string, tone: "success" | "error" = "success") => {
-      if (toastAutoRef.current !== null) {
-        window.clearTimeout(toastAutoRef.current);
-      }
-      if (toastExitRef.current !== null) {
-        window.clearTimeout(toastExitRef.current);
-      }
-      setIsToastClosing(false);
-      setToast({ id: Date.now(), message, tone });
-      toastAutoRef.current = window.setTimeout(() => {
-        dismissToast();
-      }, SNACKBAR_VISIBLE_MS);
-    },
-    [dismissToast]
-  );
-
-  const navigateBackSmooth = useCallback(() => {
+  const triggerBack = useCallback(() => {
+    if (isSending || isNavigatingBackRef.current) return;
+    isNavigatingBackRef.current = true;
+    triggerHaptic(6);
+    setIsDragging(false);
+    setDragX(0);
     if (ionRouter.canGoBack()) {
       ionRouter.goBack();
     } else {
       navigateWithTransition("/profile/change-pin", "backward");
     }
-  }, [ionRouter, navigateWithTransition]);
-
-  const triggerBackAction = useCallback(() => {
-    if (isBusy || isNavigatingBackRef.current) return;
-    isNavigatingBackRef.current = true;
-    triggerHaptic(6);
-    setIsDragging(false);
-    setDragX(0);
-    navigateBackSmooth();
-  }, [isBusy, navigateBackSmooth]);
+  }, [ionRouter, isSending, navigateWithTransition]);
 
   useEffect(() => {
-    const handleIonBack = (ev: Event) => {
-      const customEv = ev as CustomEvent<{
-        register: (priority: number, handler: () => void) => void;
-      }>;
-      if (customEv.detail?.register) {
-        customEv.detail.register(100, () => {
-          triggerBackAction();
-        });
-      }
+    const onBack = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ register?: (p: number, fn: () => void) => void }>).detail;
+      detail?.register?.(100, triggerBack);
     };
+    document.addEventListener("ionBackButton", onBack);
+    return () => document.removeEventListener("ionBackButton", onBack);
+  }, [triggerBack]);
 
-    document.addEventListener("ionBackButton", handleIonBack);
-    return () => {
-      document.removeEventListener("ionBackButton", handleIonBack);
-    };
-  }, [triggerBackAction]);
-
-  const handleTouchStart = (e: TouchEvent<HTMLElement>) => {
-    if (isBusy || isNavigatingBackRef.current || e.touches.length !== 1) return;
-    const touch = e.touches[0];
-    const vw = window.innerWidth;
-    const isFromLeftEdge = touch.clientX <= EDGE_SWIPE_ZONE_PX;
-    const isFromRightEdge = touch.clientX >= vw - EDGE_SWIPE_ZONE_PX;
-
-    if (!isFromLeftEdge && !isFromRightEdge) {
-      swipeStartRef.current.active = false;
+  const onTouchStart = (e: TouchEvent<HTMLElement>) => {
+    if (isSending || isNavigatingBackRef.current || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const fromLeft = t.clientX <= 40;
+    const fromRight = t.clientX >= window.innerWidth - 40;
+    if (!fromLeft && !fromRight) {
+      swipeRef.current.active = false;
       return;
     }
-
-    swipeStartRef.current = {
-      x: touch.clientX,
-      y: touch.clientY,
-      time: performance.now(),
-      active: true,
-      direction: isFromLeftEdge ? 1 : -1,
-      lockedHorizontal: false,
-    };
+    swipeRef.current = { x: t.clientX, y: t.clientY, time: performance.now(), active: true, dir: fromLeft ? 1 : -1, locked: false };
   };
 
-  const handleTouchMove = (e: TouchEvent<HTMLElement>) => {
-    const state = swipeStartRef.current;
-    if (
-      !state.active ||
-      isBusy ||
-      isNavigatingBackRef.current ||
-      e.touches.length !== 1
-    ) {
-      return;
-    }
-
-    const touch = e.touches[0];
-    const rawDx = touch.clientX - state.x;
-    const dy = touch.clientY - state.y;
-    const inwardDelta = rawDx * state.direction;
-
-    if (!state.lockedHorizontal) {
-      if (Math.abs(dy) > Math.abs(rawDx) && Math.abs(dy) > 10) {
-        state.active = false;
+  const onTouchMove = (e: TouchEvent<HTMLElement>) => {
+    const s = swipeRef.current;
+    if (!s.active || isSending || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - s.x;
+    const dy = t.clientY - s.y;
+    const inward = dx * s.dir;
+    if (!s.locked) {
+      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) {
+        s.active = false;
         setIsDragging(false);
         setDragX(0);
         return;
       }
-      if (inwardDelta > 10) {
-        state.lockedHorizontal = true;
+      if (inward > 10) {
+        s.locked = true;
         setIsDragging(true);
-      } else {
-        return;
-      }
+      } else return;
     }
-
-    setDragX(Math.max(0, inwardDelta));
+    setDragX(Math.max(0, inward));
   };
 
-  const handleTouchEnd = () => {
-    const state = swipeStartRef.current;
-    if (!state.active) return;
-    state.active = false;
-
-    if (!state.lockedHorizontal) {
+  const onTouchEnd = () => {
+    const s = swipeRef.current;
+    if (!s.active) return;
+    s.active = false;
+    if (!s.locked) {
       setIsDragging(false);
       setDragX(0);
       return;
     }
-
-    const elapsed = Math.max(1, performance.now() - state.time);
-    const velocity = dragX / elapsed;
-
-    if (dragX >= DISMISS_DISTANCE_PX || velocity >= DISMISS_VELOCITY_PX_MS) {
-      triggerBackAction();
+    const velocity = dragX / Math.max(1, performance.now() - s.time);
+    if (dragX >= 76 || velocity >= 0.35) {
+      triggerBack();
     } else {
       setIsDragging(false);
       setDragX(0);
@@ -276,106 +174,175 @@ export default function ForgotPinPage() {
   };
 
   const handleSendOtp = () => {
-    if (isBusy) return;
-
+    if (isSending) return;
     if (!selectedChannel) {
       triggerHaptic(12);
       triggerToast("Pilih metode verifikasi terlebih dahulu.", "error");
       return;
     }
-
     triggerHaptic(10);
-    setSendPhase("sending");
-
-    sendTimerRef.current = window.setTimeout(() => {
-      setSendPhase("sent");
-      triggerHaptic([8, 30, 10]);
-      triggerToast(
-        selectedChannel === "email"
-          ? `Kode OTP telah dikirim ke ${maskedEmail}.`
-          : `Kode OTP telah dikirim ke ${maskedPhone}.`,
-        "success"
-      );
-      setSendPhase("idle");
-    }, 700);
+    setIsSending(true);
+    timersRef.current.push(
+      window.setTimeout(() => {
+        setIsSending(false);
+        triggerHaptic([8, 30, 10]);
+        triggerToast(
+          selectedChannel === "email"
+            ? `Kode OTP telah dikirim ke ${maskedEmail}.`
+            : `Kode OTP telah dikirim ke ${maskedPhone}.`,
+          "success"
+        );
+      }, 700)
+    );
   };
 
-  const pageStyle: CSSProperties = {
-    ...MOBILE_SCALE_VARS,
-    transform: dragX > 0 ? `translate3d(${dragX}px, 0, 0)` : undefined,
-    opacity: dragX > 0 ? Math.max(0.65, 1 - dragX / 480) : 1,
-    transition: isDragging
-      ? "none"
-      : "transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1)",
-  };
-
-  const options: {
-    id: OtpChannel;
-    title: string;
-    subtitle: string;
-    icon: typeof EnvelopeSimple;
-  }[] = [
-    {
-      id: "email",
-      title: "Kirim OTP ke Email",
-      subtitle: maskedEmail,
-      icon: EnvelopeSimple,
-    },
-    {
-      id: "whatsapp",
-      title: "Kirim OTP ke WhatsApp",
-      subtitle: maskedPhone,
-      icon: WhatsappLogo,
-    },
+  const options = [
+    { id: "email" as OtpChannel, title: "Kirim OTP ke Email", subtitle: maskedEmail, icon: EnvelopeSimple },
+    { id: "whatsapp" as OtpChannel, title: "Kirim OTP ke WhatsApp", subtitle: maskedPhone, icon: WhatsappLogo },
   ];
 
   return (
     <main
-      style={pageStyle}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-      onTouchCancel={handleTouchEnd}
-      className={`flex min-h-dvh w-full min-w-0 flex-col justify-between overflow-x-clip ${
-        isDark ? "bg-[#121214]" : "bg-white"
-      }`}
+      style={{
+        ...MOBILE_SCALE_VARS,
+        transform: dragX > 0 ? `translate3d(${dragX}px, 0, 0)` : undefined,
+        opacity: dragX > 0 ? Math.max(0.65, 1 - dragX / 480) : 1,
+        transition: isDragging ? "none" : "transform 240ms cubic-bezier(0.22,1,0.36,1), opacity 240ms ease",
+      }}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchEnd}
+      className={`flex min-h-dvh w-full min-w-0 flex-col justify-between overflow-x-clip ${isDark ? "bg-[#121214]" : "bg-white"}`}
     >
-      {/* Top Header Deep Maroon (#730217) */}
       <header className="sticky top-0 z-40 w-full bg-[#730217] text-white">
         <div
-          style={{
-            paddingTop: "calc(env(safe-area-inset-top) + 12 * var(--u))",
-            paddingBottom: "calc(12 * var(--u))",
-          }}
+          style={{ paddingTop: "calc(env(safe-area-inset-top) + 12 * var(--u))", paddingBottom: "calc(12 * var(--u))" }}
           className="mx-auto flex w-full max-w-[680px] items-center gap-[calc(8*var(--u))] px-[calc(12*var(--u))]"
         >
           <button
             type="button"
-            onClick={triggerBackAction}
-            disabled={isBusy}
+            onClick={triggerBack}
+            disabled={isSending}
             aria-label="Kembali"
-            className="flex h-[calc(40*var(--u))] w-[calc(40*var(--u))] shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition-[transform,background-color,opacity] duration-260 ease-out active:scale-90 active:bg-white/15 disabled:opacity-50"
+            className="flex h-[calc(40*var(--u))] w-[calc(40*var(--u))] shrink-0 cursor-pointer items-center justify-center rounded-full text-white active:scale-90 active:bg-white/15 disabled:opacity-50"
           >
-            <ArrowLeft
-              weight="regular"
-              className="h-[calc(22*var(--u))] w-[calc(22*var(--u))]"
-            />
+            <ArrowLeft weight="regular" className="h-[calc(22*var(--u))] w-[calc(22*var(--u))]" />
           </button>
-
-          <h1
-            style={{ margin: 0 }}
-            className="font-display text-[calc(19*var(--u))] font-bold leading-tight tracking-[-0.015em] text-white"
-          >
+          <h1 style={{ margin: 0 }} className="font-display text-[calc(19*var(--u))] font-bold leading-tight tracking-[-0.015em] text-white">
             Lupa PIN
           </h1>
         </div>
       </header>
 
-      {/* Konten Utama */}
-      <div className="moku-fp-enter mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(16*var(--u))] pt-[calc(32*var(--u))] text-center">
-        {/* Ikon Gembok Reset dalam Kotak Netral */}
+      <div className="mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(16*var(--u))] pt-[calc(32*var(--u))] text-center">
         <div
-          style={{
-            width: "calc(62 * var(--u))",
-            height: "calc(62 * var(--u))",
-            marginBottom: "calc(18 * var
+          className={`mb-[calc(18*var(--u))] flex h-[calc(62*var(--u))] w-[calc(62*var(--u))] items-center justify-center rounded-[calc(16*var(--u))] ${
+            isDark ? "bg-[#1C1C1F] text-[#F2385A]" : "bg-[#F2F2F2] text-[#730217]"
+          }`}
+        >
+          <svg viewBox="0 0 28 28" fill="none" className="h-[calc(30*var(--u))] w-[calc(30*var(--u))]" aria-hidden="true">
+            <path d="M9.5 12V9a4.5 4.5 0 0 1 9 0v3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <path d="M18 22H8.5A2.5 2.5 0 0 1 6 19.5v-5A2.5 2.5 0 0 1 8.5 12h11a2.5 2.5 0 0 1 2.5 2.5v.8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="13.5" cy="17" r="1.2" fill="currentColor" />
+            <path d="M22.2 19.8a3.2 3.2 0 1 1-.6-3.1m0 0V14.8m0 1.9h-1.9" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+
+        <h2 style={{ margin: 0 }} className={`mb-[calc(8*var(--u))] font-display text-[calc(20*var(--u))] font-bold leading-tight ${isDark ? "text-[#F2F2F2]" : "text-[#171717]"}`}>
+          Atur Ulang PIN
+        </h2>
+        <p style={{ margin: 0 }} className={`mb-[calc(28*var(--u))] max-w-[82%] text-[calc(13*var(--u))] leading-[1.45] ${isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]"}`}>
+          Pilih metode verifikasi untuk mengatur ulang PIN Moku Anda.
+        </p>
+
+        <div role="radiogroup" aria-label="Metode verifikasi OTP" className="w-full space-y-[calc(12*var(--u))]">
+          {options.map(({ id, title, subtitle, icon: Icon }) => {
+            const active = selectedChannel === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={isSending}
+                onClick={() => {
+                  triggerHaptic(6);
+                  setSelectedChannel(id);
+                }}
+                className={`flex w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] rounded-[calc(14*var(--u))] border px-[calc(14*var(--u))] py-[calc(13*var(--u))] text-left active:scale-[0.985] disabled:opacity-60 ${
+                  active
+                    ? isDark
+                      ? "border-[#BF0B2C] bg-[#241216]"
+                      : "border-[#730217] bg-[#FDF6F7]"
+                    : isDark
+                      ? "border-[#2B2B30] bg-[#1C1C1F] active:bg-[#26262B]"
+                      : "border-[#ECECF0] bg-white active:bg-[#F2F2F2]"
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-[calc(12*var(--u))]">
+                  <span className={`flex h-[calc(42*var(--u))] w-[calc(42*var(--u))] shrink-0 items-center justify-center rounded-[calc(11*var(--u))] ${isDark ? "bg-[#381018] text-[#F2385A]" : "bg-[#FDF0F2] text-[#730217]"}`}>
+                    <Icon weight="regular" className="h-[calc(22*var(--u))] w-[calc(22*var(--u))]" />
+                  </span>
+                  <div className="min-w-0">
+                    <p style={{ margin: 0 }} className={`truncate font-display text-[calc(14*var(--u))] font-bold ${isDark ? "text-[#F2F2F2]" : "text-[#171717]"}`}>
+                      {title}
+                    </p>
+                    <p style={{ margin: 0 }} className={`mt-[calc(2*var(--u))] truncate text-[calc(12.5*var(--u))] ${isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]"}`}>
+                      {subtitle}
+                    </p>
+                  </div>
+                </div>
+                <span className={`flex h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 items-center justify-center rounded-full border-[1.8px] ${active ? (isDark ? "border-[#F2385A]" : "border-[#730217]") : isDark ? "border-[#52525B]" : "border-[#B8B8C2]"}`}>
+                  {active && <span className={`h-[calc(10*var(--u))] w-[calc(10*var(--u))] rounded-full ${isDark ? "bg-[#F2385A]" : "bg-[#730217]"}`} />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div style={{ paddingBottom: "calc(24 * var(--u) + env(safe-area-inset-bottom))" }} className="mx-auto w-full max-w-[680px] px-[calc(16*var(--u))] pt-[calc(16*var(--u))]">
+        <button
+          type="button"
+          onClick={handleSendOtp}
+          disabled={isSending}
+          className={`flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display text-[calc(15*var(--u))] font-semibold text-white active:scale-[0.985] disabled:cursor-not-allowed ${
+            isSending ? "bg-[#5B0112]" : isDark ? "bg-[#BF0B2C] active:bg-[#8E0720]" : "bg-[#730217] active:bg-[#520110]"
+          }`}
+        >
+          {isSending ? (
+            <>
+              <CircleNotch weight="bold" className="h-[calc(18*var(--u))] w-[calc(18*var(--u))] animate-spin text-white" />
+              <span>Mengirim Kode OTP...</span>
+            </>
+          ) : (
+            <span>Kirim Kode OTP</span>
+          )}
+        </button>
+      </div>
+
+      {toast &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            key={toast.id}
+            style={MOBILE_SCALE_VARS}
+            role="status"
+            aria-live="polite"
+            className={`fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-4 right-4 z-[9998] mx-auto flex max-w-[600px] items-center gap-[calc(12*var(--u))] rounded-[calc(12*var(--u))] bg-[#22252A] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-white shadow-[0_8px_22px_rgba(0,0,0,0.26)] transition-opacity duration-300 ${
+              isToastClosing ? "pointer-events-none opacity-0" : "opacity-100"
+            }`}
+          >
+            {toast.tone === "error" ? (
+              <WarningCircle weight="fill" className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 text-[#F2385A]" />
+            ) : (
+              <CheckCircle weight="fill" className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 text-[#22C55E]" />
+            )}
+            <span className="truncate text-[calc(12.5*var(--u))] font-medium text-white">{toast.message}</span>
+          </div>,
+          document.body
+        )}
+    </main>
+  );
+}
