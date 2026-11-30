@@ -25,16 +25,16 @@ export default function BottomNavigation() {
 
   if (!isReady || !isMobile) return null;
 
-  const activeColor = isDark ? "#F04452" : "#BF0B2C";
+  const activeColor = isDark ? "#F2385A" : "#BF0B2C";
   const inactiveColor = isDark ? "#A1A1AA" : "#85858D";
 
   return (
     <nav
       aria-label="Navigasi utama"
-      className={`fixed inset-x-0 bottom-0 z-50 w-full border-t transition-colors duration-300 ${
+      className={`fixed inset-x-0 bottom-0 z-50 w-full border-t ${
         isDark
           ? "border-[#2A2A2F] bg-[#1C1C1F]"
-          : "border-[#EEEEEE] bg-white"
+          : "border-[#F2F2F2] bg-white"
       }`}
       style={{
         paddingBottom: "env(safe-area-inset-bottom)",
@@ -63,13 +63,12 @@ export default function BottomNavigation() {
                   weight={isActive ? "fill" : "regular"}
                   color={isActive ? activeColor : inactiveColor}
                   aria-hidden="true"
-                  className="transition-[color,font-variation-settings] duration-200 ease-in-out"
                 />
               </span>
 
               <span
                 style={{ color: isActive ? activeColor : inactiveColor }}
-                className={`w-full truncate text-center text-[11px] leading-[14px] transition-colors duration-200 ease-in-out ${
+                className={`w-full truncate text-center text-[11px] leading-[14px] ${
                   isActive ? "font-semibold" : "font-normal"
                 }`}
               >
