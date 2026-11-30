@@ -8,6 +8,7 @@ import {
 } from "@phosphor-icons/react";
 
 import { useAppLayout } from "@/components/layout/app-shell";
+import { useAppTheme } from "@/lib/theme";
 
 const navigationItems = [
   { label: "Dashboard", href: "/", icon: House },
@@ -20,13 +21,21 @@ const navigationItems = [
 export default function BottomNavigation() {
   const { pathname } = useLocation();
   const { isMobile, isReady } = useAppLayout();
+  const { isDark } = useAppTheme();
 
   if (!isReady || !isMobile) return null;
+
+  const activeColor = isDark ? "#F04452" : "#BF0B2C";
+  const inactiveColor = isDark ? "#A1A1AA" : "#85858D";
 
   return (
     <nav
       aria-label="Navigasi utama"
-      className="fixed inset-x-0 bottom-0 z-50 w-full border-t border-[#EEEEEE] bg-white"
+      className={`fixed inset-x-0 bottom-0 z-50 w-full border-t transition-colors duration-300 ${
+        isDark
+          ? "border-[#2A2A2F] bg-[#1C1C1F]"
+          : "border-[#EEEEEE] bg-white"
+      }`}
       style={{
         paddingBottom: "env(safe-area-inset-bottom)",
       }}
@@ -35,7 +44,7 @@ export default function BottomNavigation() {
         {navigationItems.map((item) => {
           const isActive =
             item.href === "/"
-              ? pathname === "/"
+              ? pathname === "/" || pathname === "/dashboard"
               : pathname === item.href ||
                 pathname.startsWith(`${item.href}/`);
 
@@ -52,17 +61,16 @@ export default function BottomNavigation() {
                 <Icon
                   size={24}
                   weight={isActive ? "fill" : "regular"}
-                  color={isActive ? "#BF0B2C" : "#85858D"}
+                  color={isActive ? activeColor : inactiveColor}
                   aria-hidden="true"
                   className="transition-[color,font-variation-settings] duration-200 ease-in-out"
                 />
               </span>
 
               <span
+                style={{ color: isActive ? activeColor : inactiveColor }}
                 className={`w-full truncate text-center text-[11px] leading-[14px] transition-colors duration-200 ease-in-out ${
-                  isActive
-                    ? "font-semibold text-[#BF0B2C]"
-                    : "font-normal text-[#85858D]"
+                  isActive ? "font-semibold" : "font-normal"
                 }`}
               >
                 {item.label}
