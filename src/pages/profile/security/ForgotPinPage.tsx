@@ -31,19 +31,24 @@ const TOAST_UNMOUNT_MS = TOAST_EXIT_MS + 40;
 
 type OtpChannel = "email" | "whatsapp";
 
-const CHANNEL_OPTIONS: {
+interface ChannelOption {
   id: OtpChannel;
-  label: string;
+  title: string;
+  subtitle: string;
   target: string;
-}[] = [
+}
+
+const CHANNEL_OPTIONS: ChannelOption[] = [
   {
     id: "email",
-    label: "Kirim OTP ke Email",
+    title: "Kirim OTP ke Email",
+    subtitle: "Kode verifikasi dikirim ke alamat email terdaftar",
     target: "irwanfuzi***@gmail.com",
   },
   {
     id: "whatsapp",
-    label: "Kirim OTP ke WhatsApp",
+    title: "Kirim OTP ke WhatsApp",
+    subtitle: "Kode verifikasi dikirim ke nomor WhatsApp aktif",
     target: "+62 812-****-1234",
   },
 ];
@@ -228,7 +233,7 @@ export default function ForgotPinPage() {
           }`}
         >
           <Key
-            weight="regular"
+            weight="fill"
             className="h-[calc(38*var(--u))] w-[calc(38*var(--u))]"
           />
         </div>
@@ -290,51 +295,68 @@ export default function ForgotPinPage() {
                       : "border-[#E5E5EA] bg-[#F2F2F2] active:bg-[#EAEAEF]"
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-[calc(14*var(--u))]">
+                <div className="flex min-w-0 flex-1 items-center gap-[calc(14*var(--u))]">
+                  {/* Ikon Aplikasi Penuh (Filled App Badge) */}
                   <div
-                    className={`flex h-[calc(44*var(--u))] w-[calc(44*var(--u))] shrink-0 items-center justify-center rounded-[calc(12*var(--u))] ${
+                    className={`flex h-[calc(48*var(--u))] w-[calc(48*var(--u))] shrink-0 items-center justify-center rounded-[calc(14*var(--u))] text-white transition-colors duration-[240ms] ${
                       isSelected
                         ? isDark
-                          ? "bg-[#BF0B2C]/20 text-[#F2385A]"
-                          : "bg-[#730217]/10 text-[#730217]"
+                          ? "bg-[#BF0B2C]"
+                          : "bg-[#730217]"
                         : isDark
-                          ? "bg-[#26262B] text-[#A1A1AA]"
-                          : "bg-white text-[#6B6B76]"
+                          ? "bg-[#2C2C32] text-[#F2F2F2]"
+                          : "bg-[#52525B] text-white"
                     }`}
                   >
                     {isWhatsapp ? (
                       <WhatsappLogo
-                        weight="regular"
-                        className="h-[calc(22*var(--u))] w-[calc(22*var(--u))]"
+                        weight="fill"
+                        className="h-[calc(25*var(--u))] w-[calc(25*var(--u))]"
                       />
                     ) : (
                       <EnvelopeSimple
-                        weight="regular"
-                        className="h-[calc(22*var(--u))] w-[calc(22*var(--u))]"
+                        weight="fill"
+                        className="h-[calc(25*var(--u))] w-[calc(25*var(--u))]"
                       />
                     )}
                   </div>
 
-                  <div className="min-w-0">
-                    <div
+                  {/* Teks Kartu Tersusun Rapi 3 Baris */}
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span
                       style={{ fontSize: "calc(14.5 * var(--u))" }}
-                      className={`truncate font-display font-semibold leading-snug ${
+                      className={`truncate font-display font-semibold leading-[1.35] ${
                         isDark ? "text-[#F2F2F2]" : "text-[#171717]"
                       }`}
                     >
-                      {option.label}
-                    </div>
-                    <div
-                      style={{ fontSize: "calc(12.5 * var(--u))" }}
-                      className={`mt-[calc(2*var(--u))] truncate ${
-                        isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]"
+                      {option.title}
+                    </span>
+                    <span
+                      style={{ fontSize: "calc(13 * var(--u))" }}
+                      className={`mt-[calc(3*var(--u))] truncate font-medium leading-[1.4] ${
+                        isSelected
+                          ? isDark
+                            ? "text-[#F2385A]"
+                            : "text-[#730217]"
+                          : isDark
+                            ? "text-[#D4D4DC]"
+                            : "text-[#3F3F46]"
                       }`}
                     >
                       {option.target}
-                    </div>
+                    </span>
+                    <span
+                      style={{ fontSize: "calc(11.5 * var(--u))" }}
+                      className={`mt-[calc(2*var(--u))] truncate leading-[1.4] ${
+                        isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]"
+                      }`}
+                    >
+                      {option.subtitle}
+                    </span>
                   </div>
                 </div>
 
+                {/* Indikator Radio */}
                 <span
                   aria-hidden="true"
                   className={`flex h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 items-center justify-center rounded-full border-[1.6px] transition-[border-color,background-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -360,7 +382,7 @@ export default function ForgotPinPage() {
           })}
         </div>
 
-        {/* Tombol Kirim OTP di area jangkauan nyaman */}
+        {/* Tombol Kirim OTP */}
         <button
           type="button"
           onClick={handleSendOtp}
