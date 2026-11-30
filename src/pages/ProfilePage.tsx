@@ -67,7 +67,7 @@ export default function ProfilePage() {
   useEffect(() => {
     if (!isMobileView) return;
     const metas = document.querySelectorAll('meta[name="theme-color"]');
-    metas.forEach((meta) => meta.setAttribute("content", "#740319"));
+    metas.forEach((meta) => meta.setAttribute("content", "#730217"));
   }, [isMobileView]);
 
   const dismissToast = useCallback(() => {
@@ -136,29 +136,29 @@ export default function ProfilePage() {
     navigateWithTransition("/login", "back");
   };
 
-  const pageBgClass = isDark ? "bg-[#121214]" : "bg-[#FAFAFB]";
-  const sectionTitleClass = isDark ? "text-[#F4F4F6]" : "text-[#171717]";
+  const pageBgClass = isDark ? "bg-[#121214]" : "bg-[#F2F2F2]";
+  const sectionTitleClass = isDark ? "text-[#F2F2F2]" : "text-[#171717]";
   const cardClass = isDark
     ? "divide-y divide-[#2A2A2F] border-[#2B2B30] bg-[#1C1C1F]"
-    : "divide-y divide-[#F0F0F4] border-[#EFEFF3] bg-white";
-  const rowActiveClass = isDark ? "active:bg-[#26262B]" : "active:bg-[#F4F4F7]";
-  const rowTextClass = isDark ? "text-[#F4F4F6]" : "text-[#171717]";
+    : "divide-y divide-[#F2F2F2] border-[#E8E8EC] bg-white";
+  const rowActiveClass = isDark ? "active:bg-[#26262B]" : "active:bg-[#F2F2F2]";
+  const rowTextClass = isDark ? "text-[#F2F2F2]" : "text-[#171717]";
   const iconClass = isDark ? "text-[#E4E4E7]" : "text-[#1E1E24]";
   const mutedTextClass = isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]";
   const caretClass = isDark ? "text-[#9A9AA6]" : "text-[#8A8A96]";
-  const logoutTextClass = isDark ? "text-[#F04452]" : "text-[#C8102E]";
+  const logoutTextClass = isDark ? "text-[#F2385A]" : "text-[#BF0B2C]";
   const logoutActiveClass = isDark
-    ? "active:bg-[#2A191C]"
+    ? "active:bg-[#2A1419]"
     : "active:bg-[#FDF2F4]";
   const switchOffBg = isDark ? "bg-[#52525B]" : "bg-[#C8C8CE]";
-  const switchOnBg = isDark ? "bg-[#E11D48]" : "bg-[#740319]";
+  const switchOnBg = isDark ? "bg-[#BF0B2C]" : "bg-[#730217]";
 
   return (
     <main
       style={MOBILE_SCALE_VARS}
       className={`min-h-dvh w-full min-w-0 overflow-x-clip pb-[calc(104*var(--u)+env(safe-area-inset-bottom))] ${pageBgClass}`}
     >
-      <header className="w-full bg-[#740319] text-white">
+      <header className="w-full bg-[#730217] text-white">
         <div
           style={{
             paddingTop: "calc(env(safe-area-inset-top) + 24 * var(--u))",
@@ -172,7 +172,7 @@ export default function ProfilePage() {
               height: "calc(112 * var(--u))",
               marginBottom: "calc(12 * var(--u))",
             }}
-            className="flex items-center justify-center overflow-hidden rounded-full border-[calc(3.5*var(--u))] border-white bg-[#FCECEF]"
+            className="flex items-center justify-center overflow-hidden rounded-full border-[calc(3.5*var(--u))] border-white bg-[#F2F2F2]"
           >
             {!avatarError ? (
               <img
@@ -184,7 +184,7 @@ export default function ProfilePage() {
             ) : (
               <User
                 weight="fill"
-                className="h-[calc(44*var(--u))] w-[calc(44*var(--u))] text-[#740319]"
+                className="h-[calc(44*var(--u))] w-[calc(44*var(--u))] text-[#730217]"
               />
             )}
           </div>
@@ -623,7 +623,7 @@ export default function ProfilePage() {
         icon={
           <SignOut
             weight="bold"
-            className="h-[calc(24*var(--u))] w-[calc(24*var(--u))] text-[#8E001C]"
+            className="h-[calc(24*var(--u))] w-[calc(24*var(--u))] text-[#730217]"
           />
         }
         onConfirm={handleConfirmLogout}
@@ -698,4 +698,4 @@ export default function ProfilePage() {
       `}</style>
     </main>
   );
-              }
+}
