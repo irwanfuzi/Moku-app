@@ -36,9 +36,15 @@ import {
   loadNotifications,
   subscribeNotifications,
 } from "@/lib/notification-store";
+import { useAppTheme } from "@/lib/theme";
 
 /* =========================================================
-   DESIGN SYSTEM & CONSTANTS
+   DESIGN SYSTEM & CONSTANTS (OFFICIAL MOKU PALETTE)
+   - Deep Maroon  : #730217
+   - Crimson Red  : #BF0B2C
+   - Amber Orange : #F28C0F
+   - Burnt Orange : #EB5513
+   - Light Gray   : #F2F2F2
 ========================================================= */
 const MONTHS = [
   "Agustus 2026",
@@ -57,7 +63,7 @@ const REFRESH_DURATION_MS = 1800;
 
 const ICON_SCROLL_START = 16;
 const ICON_SCROLL_RANGE = 56;
-const MAROON_HEX = "#83051C";
+const MAROON_HEX = "#730217";
 
 const SHEET_TRANSITION_MS = 420;
 const SHEET_UNMOUNT_MS = 460;
@@ -88,25 +94,31 @@ const monitoringData = [
     label: "Sudah Dikunjungi",
     value: 32,
     percentage: 66,
-    color: "#8E001C",
-    desktopColor: "#8E001C",
-    badge: "bg-[#FCECEF] text-[#B81432]",
+    color: "#730217",
+    darkColor: "#BF0B2C",
+    desktopColor: "#730217",
+    badge: "bg-[#FDF0F2] text-[#BF0B2C]",
+    darkBadge: "bg-[#381018] text-[#F2385A]",
   },
   {
     label: "Belum Dikunjungi",
     value: 12,
     percentage: 25,
-    color: "#E2E2E5",
+    color: "#D8D8DE",
+    darkColor: "#52525B",
     desktopColor: "#B8B8C0",
-    badge: "bg-[#F2F2F4] text-[#66636A]",
+    badge: "bg-[#F2F2F2] text-[#5E5A63]",
+    darkBadge: "bg-[#2A2A2F] text-[#A1A1AA]",
   },
   {
     label: "Perlu Perhatian",
     value: 4,
     percentage: 9,
     color: "#F28C0F",
-    desktopColor: "#DCDCE0",
-    badge: "bg-[#FFF1E6] text-[#E06D10]",
+    darkColor: "#F28C0F",
+    desktopColor: "#F28C0F",
+    badge: "bg-[#FFF3E6] text-[#EB5513]",
+    darkBadge: "bg-[#36220E] text-[#F28C0F]",
   },
 ];
 
@@ -216,9 +228,19 @@ function formatGreetingName(fullName: string) {
   return words.slice(0, 2).join(" ");
 }
 
-function SectionTitle({ children }: { children: ReactNode }) {
+function SectionTitle({
+  children,
+  isDark = false,
+}: {
+  children: ReactNode;
+  isDark?: boolean;
+}) {
   return (
-    <h2 className="min-w-0 whitespace-nowrap font-display text-[calc(15.5*var(--u))] font-bold leading-[1.2] tracking-[-0.025em] text-[#171717]">
+    <h2
+      className={`min-w-0 whitespace-nowrap font-display text-[calc(15.5*var(--u))] font-bold leading-[1.2] tracking-[-0.025em] ${
+        isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+      }`}
+    >
       {children}
     </h2>
   );
@@ -227,13 +249,19 @@ function SectionTitle({ children }: { children: ReactNode }) {
 function MobileCard({
   children,
   className = "",
+  isDark = false,
 }: {
   children: ReactNode;
   className?: string;
+  isDark?: boolean;
 }) {
   return (
     <section
-      className={`min-w-0 rounded-[calc(19*var(--u))] border border-[#EEEEEE] bg-white shadow-[0_1px_4px_rgba(41,35,42,0.025)] ${className}`}
+      className={`min-w-0 rounded-[calc(19*var(--u))] border ${
+        isDark
+          ? "border-[#2B2B30] bg-[#1C1C1F] shadow-none"
+          : "border-[#E8E8EC] bg-white shadow-[0_1px_4px_rgba(41,35,42,0.025)]"
+      } ${className}`}
     >
       {children}
     </section>
@@ -255,11 +283,13 @@ function QuickAction({
   label,
   children,
   separated = false,
+  isDark = false,
 }: {
   href: string;
   label: ReactNode;
   children: ReactNode;
   separated?: boolean;
+  isDark?: boolean;
 }) {
   return (
     <Link
@@ -267,13 +297,27 @@ function QuickAction({
       onContextMenu={blockContextMenu}
       draggable={false}
       className={`group flex min-w-0 select-none flex-col items-center justify-start gap-[calc(5*var(--u))] px-[calc(4*var(--u))] text-center [-webkit-touch-callout:none] [-webkit-user-select:none] transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
-        separated ? "border-l border-[#EAEAEF]" : ""
+        separated
+          ? isDark
+            ? "border-l border-[#2A2A2F]"
+            : "border-l border-[#F2F2F2]"
+          : ""
       }`}
     >
-      <span className="flex h-[calc(44*var(--u))] w-[calc(44*var(--u))] shrink-0 items-center justify-center rounded-[calc(12*var(--u))] bg-[#8E001C] text-white shadow-none transition-colors duration-[260ms] group-active:bg-[#730217]">
+      <span
+        className={`flex h-[calc(44*var(--u))] w-[calc(44*var(--u))] shrink-0 items-center justify-center rounded-[calc(12*var(--u))] text-white shadow-none ${
+          isDark
+            ? "bg-[#730217] group-active:bg-[#BF0B2C]"
+            : "bg-[#730217] group-active:bg-[#5B0112]"
+        }`}
+      >
         {children}
       </span>
-      <span className="text-[calc(11.5*var(--u))] font-medium leading-[1.2] tracking-[-0.02em] text-[#1F1B20]">
+      <span
+        className={`text-[calc(11.5*var(--u))] font-medium leading-[1.2] tracking-[-0.02em] ${
+          isDark ? "text-[#E4E4E7]" : "text-[#1F1B20]"
+        }`}
+      >
         {label}
       </span>
     </Link>
@@ -288,11 +332,13 @@ function MonthPickerSheet({
   selectedMonth,
   onSelect,
   onClose,
+  isDark = false,
 }: {
   isOpen: boolean;
   selectedMonth: string;
   onSelect: (month: string) => void;
   onClose: () => void;
+  isDark?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -432,7 +478,7 @@ function MonthPickerSheet({
   if (!mounted || typeof document === "undefined") return null;
 
   const backdropOpacity = visible
-    ? Math.max(0.08, 0.45 - Math.max(0, dragY) / 480)
+    ? Math.max(0.08, (isDark ? 0.65 : 0.45) - Math.max(0, dragY) / 480)
     : 0;
 
   return createPortal(
@@ -473,20 +519,36 @@ function MonthPickerSheet({
               : `transform ${SHEET_TRANSITION_MS}ms cubic-bezier(0.32, 0.72, 0, 1)`,
           willChange: "transform",
         }}
-        className="relative z-10 -mb-[100px] w-full max-w-[600px] rounded-t-[calc(24*var(--u))] bg-white px-[calc(18*var(--u))] pb-[calc(122px+env(safe-area-inset-bottom))] pt-[calc(10*var(--u))] shadow-[0_-8px_30px_rgba(23,23,23,0.18)]"
+        className={`relative z-10 -mb-[100px] w-full max-w-[600px] rounded-t-[calc(24*var(--u))] px-[calc(18*var(--u))] pb-[calc(122px+env(safe-area-inset-bottom))] pt-[calc(10*var(--u))] ${
+          isDark
+            ? "border-t border-[#2B2B30] bg-[#1C1C1F] shadow-[0_-8px_30px_rgba(0,0,0,0.5)]"
+            : "bg-white shadow-[0_-8px_30px_rgba(23,23,23,0.18)]"
+        }`}
       >
         {/* Drag Handle */}
-        <div className="mx-auto mb-[calc(12*var(--u))] h-[calc(4*var(--u))] w-[calc(40*var(--u))] cursor-grab rounded-full bg-[#DCDCE2] active:cursor-grabbing" />
+        <div
+          className={`mx-auto mb-[calc(12*var(--u))] h-[calc(4*var(--u))] w-[calc(40*var(--u))] cursor-grab rounded-full active:cursor-grabbing ${
+            isDark ? "bg-[#3F3F46]" : "bg-[#DCDCE2]"
+          }`}
+        />
 
         <div className="mb-[calc(10*var(--u))] flex items-center justify-between">
-          <h3 className="font-display text-[calc(16*var(--u))] font-bold tracking-[-0.02em] text-[#171717]">
+          <h3
+            className={`font-display text-[calc(16*var(--u))] font-bold tracking-[-0.02em] ${
+              isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+            }`}
+          >
             Pilih Periode
           </h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="flex h-[calc(32*var(--u))] w-[calc(32*var(--u))] items-center justify-center rounded-full text-[#5A555F] transition-colors duration-[260ms] active:bg-[#F2F2F5]"
+            className={`flex h-[calc(32*var(--u))] w-[calc(32*var(--u))] items-center justify-center rounded-full ${
+              isDark
+                ? "text-[#A1A1AA] active:bg-[#2A2A2F]"
+                : "text-[#5A555F] active:bg-[#F2F2F2]"
+            }`}
           >
             <X
               weight="bold"
@@ -503,24 +565,36 @@ function MonthPickerSheet({
                 key={month}
                 type="button"
                 onClick={() => handleOptionClick(month)}
-                className={`flex w-full items-center justify-between rounded-[calc(14*var(--u))] px-[calc(14*var(--u))] py-[calc(12*var(--u))] text-left transition-all duration-300 ease-out active:scale-[0.985] ${
+                className={`flex w-full items-center justify-between rounded-[calc(14*var(--u))] px-[calc(14*var(--u))] py-[calc(12*var(--u))] text-left transition-transform duration-200 ease-out active:scale-[0.985] ${
                   isActive
-                    ? "bg-[#FCECEF] font-bold text-[#8E001C]"
-                    : "bg-white font-medium text-[#29232A] active:bg-[#F7F7F9]"
+                    ? isDark
+                      ? "bg-[#381018] font-bold text-[#F2385A]"
+                      : "bg-[#FDF0F2] font-bold text-[#730217]"
+                    : isDark
+                      ? "bg-[#1C1C1F] font-medium text-[#E4E4E7] active:bg-[#26262B]"
+                      : "bg-white font-medium text-[#29232A] active:bg-[#F2F2F2]"
                 }`}
               >
                 <span className="flex items-center gap-[calc(10*var(--u))] text-[calc(14*var(--u))]">
                   <CalendarBlank
                     weight={isActive ? "fill" : "regular"}
-                    className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] transition-colors duration-300 ${
-                      isActive ? "text-[#8E001C]" : "text-[#7A7480]"
+                    className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] ${
+                      isActive
+                        ? isDark
+                          ? "text-[#F2385A]"
+                          : "text-[#730217]"
+                        : isDark
+                          ? "text-[#A1A1AA]"
+                          : "text-[#7A7480]"
                     }`}
                   />
                   {month}
                 </span>
 
                 <span
-                  className={`flex h-[calc(22*var(--u))] w-[calc(22*var(--u))] items-center justify-center rounded-full bg-[#8E001C] text-white transition-all duration-300 ease-[cubic-bezier(0.22,1.28,0.36,1)] ${
+                  className={`flex h-[calc(22*var(--u))] w-[calc(22*var(--u))] items-center justify-center rounded-full text-white transition-all duration-300 ease-[cubic-bezier(0.22,1.28,0.36,1)] ${
+                    isDark ? "bg-[#BF0B2C]" : "bg-[#730217]"
+                  } ${
                     isActive
                       ? "scale-100 opacity-100"
                       : "pointer-events-none scale-50 opacity-0"
@@ -610,11 +684,11 @@ function DesktopDashboard() {
                 ? `Notifikasi (${unreadCount} belum dibaca)`
                 : "Notifikasi"
             }
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#29232A] transition duration-[260ms] hover:bg-[#F3ECEF]"
+            className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#29232A] transition duration-[260ms] hover:bg-[#F2F2F2]"
           >
             <Bell size={23} weight="regular" />
             {unreadCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#BF0B2C] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-[#FAFAFC]">
+              <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#BF0B2C] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-[#F2F2F2]">
                 {badgeText}
               </span>
             )}
@@ -624,9 +698,9 @@ function DesktopDashboard() {
 
           <Link
             to="/profile"
-            className="flex items-center gap-2.5 rounded-xl py-1 pr-1 transition duration-[260ms] hover:bg-[#F3ECEF]/60"
+            className="flex items-center gap-2.5 rounded-xl py-1 pr-1 transition duration-[260ms] hover:bg-[#F2F2F2]"
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1E9EC] font-display text-sm font-bold text-[#730217]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FDF0F2] font-display text-sm font-bold text-[#730217]">
               BS
             </span>
             <span className="hidden text-left sm:block">
@@ -647,7 +721,7 @@ function DesktopDashboard() {
             key={label}
             className="flex min-h-[96px] items-center gap-4 rounded-[18px] border border-[#ECECEF] bg-white px-4 py-4 shadow-[0_1px_4px_rgba(41,35,42,0.025)] md:px-5"
           >
-            <span className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-[13px] bg-[#8E001C] text-white">
+            <span className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-[13px] bg-[#730217] text-white">
               <Icon size={25} weight="bold" />
             </span>
             <div className="min-w-0">
@@ -675,7 +749,7 @@ function DesktopDashboard() {
               className="relative h-[168px] w-[168px] shrink-0 rounded-full"
               style={{
                 background:
-                  "conic-gradient(from 0deg, #8E001C 0deg 240deg, #D5D5DA 240deg 330deg, #E8E8EC 330deg 360deg)",
+                  "conic-gradient(from 0deg, #730217 0deg 240deg, #D5D5DA 240deg 330deg, #F28C0F 330deg 360deg)",
               }}
               role="img"
               aria-label="48 Total Mesin"
@@ -723,7 +797,7 @@ function DesktopDashboard() {
 
             <div className="flex items-center gap-4 text-xs font-medium text-[#5A5660]">
               <span className="flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-[3px] bg-[#8E001C]" />
+                <span className="h-3 w-3 rounded-[3px] bg-[#730217]" />
                 Kunjungan
               </span>
               <span className="flex items-center gap-1.5">
@@ -747,7 +821,7 @@ function DesktopDashboard() {
                 {Y_AXIS_TICKS.map((tick) => (
                   <div
                     key={tick}
-                    className="w-full border-t border-dashed border-[#EFEFF2]"
+                    className="w-full border-t border-dashed border-[#F2F2F2]"
                   />
                 ))}
               </div>
@@ -760,7 +834,7 @@ function DesktopDashboard() {
                   >
                     <div className="flex h-full w-full items-end justify-center gap-1">
                       <div
-                        className="w-[38%] max-w-[18px] rounded-t-[4px] bg-[#8E001C] transition-all duration-300"
+                        className="w-[38%] max-w-[18px] rounded-t-[4px] bg-[#730217] transition-all duration-300"
                         style={{ height: `${(item.visits / 20) * 100}%` }}
                         title={`Kunjungan ${item.day}: ${item.visits}`}
                       />
@@ -794,7 +868,7 @@ function DesktopDashboard() {
         </h2>
 
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
-          <label className="flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-full border border-[#E4E4E8] bg-[#FAFAFB] px-3.5">
+          <label className="flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-full border border-[#E4E4E8] bg-[#F2F2F2] px-3.5">
             <MagnifyingGlass size={16} className="shrink-0 text-[#77727A]" />
             <input
               value={search}
@@ -835,7 +909,7 @@ function DesktopDashboard() {
 
           <Link
             to="/equipment"
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#8E001C] px-4 text-xs font-semibold text-white transition duration-[260ms] hover:bg-[#730217] sm:text-sm"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#730217] px-4 text-xs font-semibold text-white transition duration-[260ms] hover:bg-[#BF0B2C] sm:text-sm"
           >
             <Plus size={16} weight="bold" />
             Tambah
@@ -845,7 +919,7 @@ function DesktopDashboard() {
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[700px] border-collapse text-left">
             <thead>
-              <tr className="border-y border-[#EFEFF2] bg-[#F8F8FA] text-xs font-bold text-[#29232A]">
+              <tr className="border-y border-[#E8E8EC] bg-[#F2F2F2] text-xs font-bold text-[#29232A]">
                 <th className="px-3.5 py-3">No.</th>
                 <th className="px-3.5 py-3">Kode Mesin</th>
                 <th className="px-3.5 py-3">Nama Mesin</th>
@@ -859,7 +933,7 @@ function DesktopDashboard() {
               {filteredRows.map((row) => (
                 <tr
                   key={row.code}
-                  className="border-b border-[#EFEFF2] text-sm transition duration-[260ms] hover:bg-[#FCFAFB]"
+                  className="border-b border-[#F2F2F2] text-sm transition duration-[260ms] hover:bg-[#FAFAFA]"
                 >
                   <td className="px-3.5 py-3.5 text-[#5A5660]">{row.no}</td>
                   <td className="px-3.5 py-3.5 font-semibold text-[#171717]">
@@ -873,10 +947,10 @@ function DesktopDashboard() {
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
                         row.status === "Sudah Dikunjungi"
-                          ? "bg-[#FCECEF] text-[#8E001C]"
+                          ? "bg-[#FDF0F2] text-[#730217]"
                           : row.status === "Perlu Perhatian"
-                            ? "bg-[#FDECEE] text-[#B81432]"
-                            : "bg-[#F1F1F4] text-[#55525A]"
+                            ? "bg-[#FFF3E6] text-[#EB5513]"
+                            : "bg-[#F2F2F2] text-[#55525A]"
                       }`}
                     >
                       {row.status === "Sudah Dikunjungi" ? (
@@ -899,7 +973,7 @@ function DesktopDashboard() {
                       onClick={() =>
                         setOpenAction(openAction === row.code ? null : row.code)
                       }
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#5A5660] transition-colors duration-[260ms] hover:bg-[#F3ECEF]"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#5A5660] transition-colors duration-[260ms] hover:bg-[#F2F2F2]"
                     >
                       <DotsThreeVertical size={18} weight="bold" />
                     </button>
@@ -908,14 +982,14 @@ function DesktopDashboard() {
                       <div className="absolute right-8 top-11 z-20 w-40 rounded-xl border border-[#E7E2E5] bg-white p-1 text-left shadow-lg">
                         <Link
                           to={`/equipment/${row.code}`}
-                          className="block rounded-lg px-3 py-2 text-sm hover:bg-[#F8F2F4]"
+                          className="block rounded-lg px-3 py-2 text-sm hover:bg-[#F2F2F2]"
                           onClick={() => setOpenAction(null)}
                         >
                           Lihat Detail
                         </Link>
                         <Link
                           to={`/visits/new?equipment=${row.code}`}
-                          className="block rounded-lg px-3 py-2 text-sm hover:bg-[#F8F2F4]"
+                          className="block rounded-lg px-3 py-2 text-sm hover:bg-[#F2F2F2]"
                           onClick={() => setOpenAction(null)}
                         >
                           Buat Kunjungan
@@ -949,6 +1023,7 @@ function DesktopDashboard() {
 ========================================================= */
 function MobileDashboard() {
   const { isPWA, navigateWithTransition } = useAppLayout();
+  const { isDark } = useAppTheme();
   const unreadCount = useUnreadNotificationCount();
   const [selectedMonth, setSelectedMonth] = useState("Oktober 2026");
   const [isMonthJustChanged, setIsMonthJustChanged] = useState(false);
@@ -1223,6 +1298,13 @@ function MobileDashboard() {
   const badgeText = unreadCount > 99 ? "99+" : String(unreadCount);
 
   const isChipHighlighted = showMonthPicker || isMonthJustChanged;
+  const canvasBg = isDark ? "bg-[#121214]" : "bg-[#F2F2F2]";
+  const primaryText = isDark ? "text-[#F2F2F2]" : "text-[#171717]";
+  const strongNumberText = isDark ? "text-[#FFFFFF]" : "text-[#111111]";
+  const secondaryText = isDark ? "text-[#A1A1AA]" : "text-[#51474E]";
+  const mutedText = isDark ? "text-[#9A9AA6]" : "text-[#5E5863]";
+  const dividerBorder = isDark ? "border-[#2A2A2F]" : "border-[#F2F2F2]";
+  const accentText = isDark ? "text-[#F2385A]" : "text-[#BF0B2C]";
 
   return (
     <main
@@ -1232,12 +1314,12 @@ function MobileDashboard() {
         ...MOBILE_SCALE_VARS,
         overscrollBehaviorY: isPwaMode ? "none" : "auto",
       }}
-      className="min-h-dvh w-full select-none bg-[#FAFAFC] pb-[calc(72*var(--u)+env(safe-area-inset-bottom))] [-webkit-touch-callout:none] [-webkit-user-select:none]"
+      className={`min-h-dvh w-full select-none pb-[calc(72*var(--u)+env(safe-area-inset-bottom))] [-webkit-touch-callout:none] [-webkit-user-select:none] ${canvasBg}`}
     >
-      {/* Sticky Compact Top Bar */}
+      {/* Sticky Compact Top Bar (RGB 115, 2, 23 = #730217) */}
       <div
         style={{
-          backgroundColor: `rgba(131, 5, 28, ${iconProgress})`,
+          backgroundColor: `rgba(115, 2, 23, ${iconProgress})`,
           boxShadow: `0 4px 14px rgba(45, 0, 10, ${iconProgress * 0.18})`,
         }}
         className="sticky top-0 z-40 w-full"
@@ -1304,7 +1386,7 @@ function MobileDashboard() {
               />
 
               {unreadCount > 0 && (
-                <span className="absolute -right-[calc(1*var(--u))] top-[calc(1*var(--u))] flex h-[calc(16*var(--u))] min-w-[calc(16*var(--u))] items-center justify-center rounded-full bg-[#FF3B30] px-[calc(4*var(--u))] text-[calc(9.5*var(--u))] font-bold leading-none tabular-nums text-white ring-[1.5px] ring-[#83051C]">
+                <span className="absolute -right-[calc(1*var(--u))] top-[calc(1*var(--u))] flex h-[calc(16*var(--u))] min-w-[calc(16*var(--u))] items-center justify-center rounded-full bg-[#BF0B2C] px-[calc(4*var(--u))] text-[calc(9.5*var(--u))] font-bold leading-none tabular-nums text-white ring-[1.5px] ring-[#730217]">
                   {badgeText}
                 </span>
               )}
@@ -1328,19 +1410,29 @@ function MobileDashboard() {
             }}
             className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+calc(42*var(--u)))] z-50 flex justify-center will-change-[transform,opacity]"
           >
-            <div className="relative flex h-[calc(40*var(--u))] w-[calc(40*var(--u))] items-center justify-center rounded-full bg-white shadow-[0_6px_18px_rgba(45,0,10,0.28)]">
+            <div
+              className={`relative flex h-[calc(40*var(--u))] w-[calc(40*var(--u))] items-center justify-center rounded-full shadow-[0_6px_18px_rgba(45,0,10,0.28)] ${
+                isDark ? "bg-[#1C1C1F]" : "bg-white"
+              }`}
+            >
               <span
                 aria-hidden="true"
                 style={{
                   background: isRefreshing
-                    ? "conic-gradient(from 0deg, #8E001C 0deg, #F28C0F 180deg, rgba(142,0,28,0.12) 360deg)"
-                    : `conic-gradient(from -90deg, #8E001C 0deg ${ringDeg}deg, #EFEFF4 ${ringDeg}deg 360deg)`,
+                    ? "conic-gradient(from 0deg, #730217 0deg, #F28C0F 180deg, rgba(115,2,23,0.12) 360deg)"
+                    : `conic-gradient(from -90deg, #730217 0deg ${ringDeg}deg, ${
+                        isDark ? "#2A2A2F" : "#F2F2F2"
+                      } ${ringDeg}deg 360deg)`,
                 }}
                 className={`absolute inset-0 rounded-full p-[calc(2.5*var(--u))] ${
                   isRefreshing ? "animate-spin" : ""
                 }`}
               >
-                <span className="block h-full w-full rounded-full bg-white" />
+                <span
+                  className={`block h-full w-full rounded-full ${
+                    isDark ? "bg-[#1C1C1F]" : "bg-white"
+                  }`}
+                />
               </span>
 
               <div
@@ -1369,7 +1461,7 @@ function MobileDashboard() {
         {/* Latar belakang marun menerus ke atas */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-[180px] h-[calc(400*var(--u)+env(safe-area-inset-top))] bg-[#83051C]"
+          className="pointer-events-none absolute inset-x-0 -top-[180px] h-[calc(400*var(--u)+env(safe-area-inset-top))] bg-[#730217]"
         />
 
         {/* Konten bergerak elastis saat ditarik, balik mulus tanpa overshoot */}
@@ -1386,24 +1478,24 @@ function MobileDashboard() {
           className="relative"
         >
           {/* Header Banner */}
-          <header className="relative isolate h-[calc(206*var(--u)+env(safe-area-inset-top))] overflow-hidden bg-[#83051C] text-white">
-            {/* Gradasi dasar marun yang lebih halus tanpa banding tajam */}
+          <header className="relative isolate h-[calc(206*var(--u)+env(safe-area-inset-top))] overflow-hidden bg-[#730217] text-white">
+            {/* Gradasi dasar Deep Maroon #730217 */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 -top-[180px] bottom-0"
               style={{
                 background:
-                  "linear-gradient(180deg, #83051C 0%, #83051C 52%, #750317 80%, #660113 100%)",
+                  "linear-gradient(180deg, #730217 0%, #730217 55%, #610214 84%, #520110 100%)",
               }}
             />
 
-            {/* Ambient radial glow lembut tepat di belakang robot */}
+            {/* Ambient radial glow lembut dari aksen Crimson Red #BF0B2C */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-[2]"
               style={{
                 background:
-                  "radial-gradient(circle at 82% 66%, rgba(255, 110, 130, 0.16) 0%, rgba(217, 22, 58, 0.10) 34%, rgba(131, 5, 28, 0) 68%)",
+                  "radial-gradient(circle at 82% 66%, rgba(191, 11, 44, 0.24) 0%, rgba(191, 11, 44, 0.10) 36%, rgba(115, 2, 23, 0) 68%)",
               }}
             />
 
@@ -1435,72 +1527,112 @@ function MobileDashboard() {
           </header>
 
           {/* Canvas Konten */}
-          <div className="relative z-20 -mt-[calc(28*var(--u))] flex flex-col gap-[calc(14*var(--u))] rounded-t-[calc(24*var(--u))] bg-[#FAFAFC] px-[calc(14*var(--u))] pt-[calc(15*var(--u))]">
+          <div
+            className={`relative z-20 -mt-[calc(28*var(--u))] flex flex-col gap-[calc(14*var(--u))] rounded-t-[calc(24*var(--u))] px-[calc(14*var(--u))] pt-[calc(15*var(--u))] ${canvasBg}`}
+          >
             {/* 1. Status Monitoring Mesin */}
             <section className="min-w-0">
               <div className="flex min-w-0 items-center justify-between gap-[calc(8*var(--u))] px-[2px]">
-                <SectionTitle>Status Monitoring Mesin</SectionTitle>
+                <SectionTitle isDark={isDark}>
+                  Status Monitoring Mesin
+                </SectionTitle>
 
                 <button
                   type="button"
                   onClick={openMonthPicker}
                   aria-haspopup="dialog"
                   aria-expanded={showMonthPicker}
-                  className={`group flex h-[calc(33*var(--u))] shrink-0 items-center gap-[calc(5*var(--u))] overflow-hidden rounded-full border px-[calc(11*var(--u))] ring-2 transition-[transform,background-color,border-color,box-shadow] duration-500 ease-out active:scale-[0.94] active:duration-[240ms] ${
+                  className={`group flex h-[calc(33*var(--u))] shrink-0 items-center gap-[calc(5*var(--u))] overflow-hidden rounded-full border px-[calc(11*var(--u))] ring-2 transition-transform duration-200 ease-out active:scale-[0.94] ${
                     showMonthPicker
-                      ? "border-[#8E001C]/35 bg-[#FDF2F4] ring-[#8E001C]/12 shadow-[0_2px_10px_rgba(142,0,28,0.09)]"
+                      ? isDark
+                        ? "border-[#BF0B2C]/60 bg-[#381018] ring-[#BF0B2C]/20"
+                        : "border-[#730217]/35 bg-[#FDF0F2] ring-[#730217]/12 shadow-[0_2px_10px_rgba(115,2,23,0.09)]"
                       : isMonthJustChanged
-                        ? "moku-chip-confirm border-[#8E001C]/30 bg-[#FDF2F4] ring-[#8E001C]/10 shadow-[0_2px_8px_rgba(142,0,28,0.07)]"
-                        : "border-[#E6E6EA] bg-white ring-transparent shadow-[0_1px_2px_rgba(41,35,42,0.02)] active:bg-[#F7F7F9]"
+                        ? isDark
+                          ? "moku-chip-confirm border-[#BF0B2C]/50 bg-[#381018] ring-[#BF0B2C]/15"
+                          : "moku-chip-confirm border-[#730217]/30 bg-[#FDF0F2] ring-[#730217]/10 shadow-[0_2px_8px_rgba(115,2,23,0.07)]"
+                        : isDark
+                          ? "border-[#2B2B30] bg-[#1C1C1F] ring-transparent active:bg-[#26262B]"
+                          : "border-[#E4E4E8] bg-white ring-transparent shadow-[0_1px_2px_rgba(41,35,42,0.02)] active:bg-[#F2F2F2]"
                   }`}
                 >
                   <CalendarBlank
                     weight={isChipHighlighted ? "fill" : "bold"}
-                    className={`h-[calc(14*var(--u))] w-[calc(14*var(--u))] shrink-0 transition-[color,transform] duration-500 ease-out ${
+                    className={`h-[calc(14*var(--u))] w-[calc(14*var(--u))] shrink-0 ${
                       isChipHighlighted
-                        ? "scale-105 text-[#8E001C]"
-                        : "scale-100 text-[#171717] group-active:scale-90"
+                        ? isDark
+                          ? "scale-105 text-[#F2385A]"
+                          : "scale-105 text-[#730217]"
+                        : isDark
+                          ? "scale-100 text-[#E4E4E7] group-active:scale-90"
+                          : "scale-100 text-[#171717] group-active:scale-90"
                     }`}
                   />
                   <span
                     key={selectedMonth}
-                    className={`moku-month-swap whitespace-nowrap text-[calc(11.5*var(--u))] font-bold transition-colors duration-500 ease-out ${
-                      isChipHighlighted ? "text-[#8E001C]" : "text-[#171717]"
+                    className={`moku-month-swap whitespace-nowrap text-[calc(11.5*var(--u))] font-bold ${
+                      isChipHighlighted
+                        ? isDark
+                          ? "text-[#F2385A]"
+                          : "text-[#730217]"
+                        : isDark
+                          ? "text-[#F2F2F2]"
+                          : "text-[#171717]"
                     }`}
                   >
                     {selectedMonth}
                   </span>
                   <CaretDown
                     weight="bold"
-                    className={`h-[calc(13*var(--u))] w-[calc(13*var(--u))] shrink-0 transition-[transform,color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    className={`h-[calc(13*var(--u))] w-[calc(13*var(--u))] shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                       showMonthPicker
-                        ? "rotate-180 text-[#8E001C]"
+                        ? isDark
+                          ? "rotate-180 text-[#F2385A]"
+                          : "rotate-180 text-[#730217]"
                         : isMonthJustChanged
-                          ? "rotate-0 text-[#8E001C]"
-                          : "rotate-0 text-[#171717]"
+                          ? isDark
+                            ? "rotate-0 text-[#F2385A]"
+                            : "rotate-0 text-[#730217]"
+                          : isDark
+                            ? "rotate-0 text-[#E4E4E7]"
+                            : "rotate-0 text-[#171717]"
                     }`}
                   />
                 </button>
               </div>
 
-              <MobileCard className="relative mt-[calc(8*var(--u))] overflow-hidden px-[calc(12*var(--u))] py-[calc(12*var(--u))]">
+              <MobileCard
+                isDark={isDark}
+                className="relative mt-[calc(8*var(--u))] overflow-hidden px-[calc(12*var(--u))] py-[calc(12*var(--u))]"
+              >
                 <ShimmerOverlay active={showPwaShimmer} />
                 <div className="grid grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)] items-center gap-[calc(10*var(--u))]">
-                  <div className="flex items-center justify-center border-r border-[#EAEAEF] pr-[calc(10*var(--u))]">
+                  <div
+                    className={`flex items-center justify-center border-r pr-[calc(10*var(--u))] ${dividerBorder}`}
+                  >
                     <div
                       className="relative aspect-square w-full max-w-[calc(114*var(--u))] rounded-full"
                       style={{
-                        background:
-                          "conic-gradient(from -32deg, #F28C0F 0deg 32deg, #8E001C 32deg 270deg, #E2E2E5 270deg 360deg)",
+                        background: isDark
+                          ? "conic-gradient(from -32deg, #F28C0F 0deg 32deg, #BF0B2C 32deg 270deg, #3F3F46 270deg 360deg)"
+                          : "conic-gradient(from -32deg, #F28C0F 0deg 32deg, #730217 32deg 270deg, #D8D8DE 270deg 360deg)",
                       }}
                       role="img"
                       aria-label="48 mesin"
                     >
-                      <div className="absolute inset-[15%] flex flex-col items-center justify-center rounded-full bg-white">
-                        <span className="font-display text-[calc(30*var(--u))] font-extrabold leading-none tracking-[-0.05em] text-[#111111]">
+                      <div
+                        className={`absolute inset-[15%] flex flex-col items-center justify-center rounded-full ${
+                          isDark ? "bg-[#1C1C1F]" : "bg-white"
+                        }`}
+                      >
+                        <span
+                          className={`font-display text-[calc(30*var(--u))] font-extrabold leading-none tracking-[-0.05em] ${strongNumberText}`}
+                        >
                           48
                         </span>
-                        <span className="mt-[2px] text-[calc(12*var(--u))] font-medium text-[#51474E]">
+                        <span
+                          className={`mt-[2px] text-[calc(12*var(--u))] font-medium ${secondaryText}`}
+                        >
                           Mesin
                         </span>
                       </div>
@@ -1515,16 +1647,26 @@ function MobileDashboard() {
                       >
                         <span
                           className="h-[calc(11*var(--u))] w-[calc(11*var(--u))] rounded-[3px]"
-                          style={{ backgroundColor: item.color }}
+                          style={{
+                            backgroundColor: isDark
+                              ? item.darkColor
+                              : item.color,
+                          }}
                         />
-                        <span className="min-w-0 truncate text-[calc(12*var(--u))] font-bold tracking-[-0.02em] text-[#171717]">
+                        <span
+                          className={`min-w-0 truncate text-[calc(12*var(--u))] font-bold tracking-[-0.02em] ${primaryText}`}
+                        >
                           {item.label}
                         </span>
-                        <span className="whitespace-nowrap text-[calc(11.5*var(--u))] text-[#51474E]">
+                        <span
+                          className={`whitespace-nowrap text-[calc(11.5*var(--u))] ${secondaryText}`}
+                        >
                           {item.value} Mesin
                         </span>
                         <span
-                          className={`min-w-[calc(36*var(--u))] rounded-full px-[calc(6*var(--u))] py-[calc(2.5*var(--u))] text-center text-[calc(10.5*var(--u))] font-bold ${item.badge}`}
+                          className={`min-w-[calc(36*var(--u))] rounded-full px-[calc(6*var(--u))] py-[calc(2.5*var(--u))] text-center text-[calc(10.5*var(--u))] font-bold ${
+                            isDark ? item.darkBadge : item.badge
+                          }`}
                         >
                           {item.percentage}%
                         </span>
@@ -1538,40 +1680,65 @@ function MobileDashboard() {
             {/* 2. Kunjungan Bulan Ini */}
             <section className="min-w-0">
               <div className="flex min-w-0 items-center justify-between gap-[calc(8*var(--u))] px-[2px]">
-                <SectionTitle>Kunjungan Bulan Ini</SectionTitle>
+                <SectionTitle isDark={isDark}>Kunjungan Bulan Ini</SectionTitle>
                 <div className="flex shrink-0 items-center gap-[calc(5*var(--u))]">
                   <Target
                     weight="bold"
-                    className="h-[calc(15*var(--u))] w-[calc(15*var(--u))] text-[#C81032]"
+                    className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] ${accentText}`}
                   />
-                  <span className="whitespace-nowrap text-[calc(12*var(--u))] font-medium text-[#29232A]">
+                  <span
+                    className={`whitespace-nowrap text-[calc(12*var(--u))] font-medium ${
+                      isDark ? "text-[#D4D4D8]" : "text-[#29232A]"
+                    }`}
+                  >
                     Target: 40 Kunjungan
                   </span>
                 </div>
               </div>
 
-              <MobileCard className="relative mt-[calc(8*var(--u))] overflow-hidden px-[calc(14*var(--u))] py-[calc(11*var(--u))]">
+              <MobileCard
+                isDark={isDark}
+                className="relative mt-[calc(8*var(--u))] overflow-hidden px-[calc(14*var(--u))] py-[calc(11*var(--u))]"
+              >
                 <ShimmerOverlay active={showPwaShimmer} />
                 <div className="grid grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] items-center gap-[calc(10*var(--u))]">
-                  <div className="min-w-0 border-r border-[#EAEAEF] pr-[calc(9*var(--u))]">
-                    <p className="font-display text-[calc(42*var(--u))] font-extrabold leading-[0.95] tracking-[-0.05em] text-[#111111]">
+                  <div
+                    className={`min-w-0 border-r pr-[calc(9*var(--u))] ${dividerBorder}`}
+                  >
+                    <p
+                      className={`font-display text-[calc(42*var(--u))] font-extrabold leading-[0.95] tracking-[-0.05em] ${strongNumberText}`}
+                    >
                       32
                     </p>
-                    <p className="mt-[calc(4*var(--u))] whitespace-nowrap text-[calc(12.5*var(--u))] font-medium text-[#29232A]">
+                    <p
+                      className={`mt-[calc(4*var(--u))] whitespace-nowrap text-[calc(12.5*var(--u))] font-medium ${
+                        isDark ? "text-[#D4D4D8]" : "text-[#29232A]"
+                      }`}
+                    >
                       Total Kunjungan
                     </p>
                   </div>
 
                   <div className="grid min-w-0 grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] items-center gap-[4px]">
                     <div className="min-w-0">
-                      <span className="inline-flex items-center gap-[4px] rounded-full bg-[#DCFCE7] px-[calc(9*var(--u))] py-[calc(3*var(--u))] text-[calc(12.5*var(--u))] font-bold text-[#15803D]">
+                      <span
+                        className={`inline-flex items-center gap-[4px] rounded-full px-[calc(9*var(--u))] py-[calc(3*var(--u))] text-[calc(12.5*var(--u))] font-bold ${
+                          isDark
+                            ? "bg-[#143322] text-[#4ADE80]"
+                            : "bg-[#DCFCE7] text-[#15803D]"
+                        }`}
+                      >
                         <TrendUp
                           weight="bold"
                           className="h-[calc(13*var(--u))] w-[calc(13*var(--u))]"
                         />{" "}
                         +14%
                       </span>
-                      <p className="mt-[calc(4*var(--u))] text-[calc(11.5*var(--u))] leading-[1.3] text-[#3F3A42]">
+                      <p
+                        className={`mt-[calc(4*var(--u))] text-[calc(11.5*var(--u))] leading-[1.3] ${
+                          isDark ? "text-[#A1A1AA]" : "text-[#3F3A42]"
+                        }`}
+                      >
                         Dibanding bulan lalu
                         <br />
                         (28 kunjungan)
@@ -1593,16 +1760,26 @@ function MobileDashboard() {
 
                 <div className="mt-[calc(5*var(--u))]">
                   <div className="mb-[calc(3*var(--u))] flex items-center justify-between">
-                    <p className="text-[calc(12.5*var(--u))] font-bold text-[#171717]">
+                    <p
+                      className={`text-[calc(12.5*var(--u))] font-bold ${primaryText}`}
+                    >
                       Pencapaian Target
                     </p>
-                    <p className="font-display text-[calc(12.5*var(--u))] font-extrabold text-[#111111]">
+                    <p
+                      className={`font-display text-[calc(12.5*var(--u))] font-extrabold ${strongNumberText}`}
+                    >
                       80%
                     </p>
                   </div>
-                  <div className="h-[calc(9*var(--u))] overflow-hidden rounded-full bg-[#EAEAEF]">
+                  <div
+                    className={`h-[calc(9*var(--u))] overflow-hidden rounded-full ${
+                      isDark ? "bg-[#2A2A2F]" : "bg-[#F2F2F2]"
+                    }`}
+                  >
                     <div
-                      className="h-full rounded-full bg-[#8E001C]"
+                      className={`h-full rounded-full ${
+                        isDark ? "bg-[#BF0B2C]" : "bg-[#730217]"
+                      }`}
                       style={{ width: "80%" }}
                     />
                   </div>
@@ -1613,13 +1790,17 @@ function MobileDashboard() {
             {/* 3. Aksi Cepat */}
             <section className="min-w-0">
               <div className="px-[2px]">
-                <SectionTitle>Aksi Cepat</SectionTitle>
+                <SectionTitle isDark={isDark}>Aksi Cepat</SectionTitle>
               </div>
 
-              <MobileCard className="mt-[calc(8*var(--u))] px-[calc(8*var(--u))] py-[calc(12*var(--u))]">
+              <MobileCard
+                isDark={isDark}
+                className="mt-[calc(8*var(--u))] px-[calc(8*var(--u))] py-[calc(12*var(--u))]"
+              >
                 <div className="grid grid-cols-4">
                   <QuickAction
                     href="/visits"
+                    isDark={isDark}
                     label={
                       <>
                         Kunjungan
@@ -1637,6 +1818,7 @@ function MobileDashboard() {
                   <QuickAction
                     href="/equipment"
                     separated
+                    isDark={isDark}
                     label={
                       <>
                         Tambah
@@ -1651,7 +1833,12 @@ function MobileDashboard() {
                     />
                   </QuickAction>
 
-                  <QuickAction href="/reports" separated label="Laporan">
+                  <QuickAction
+                    href="/reports"
+                    separated
+                    isDark={isDark}
+                    label="Laporan"
+                  >
                     <ChartBar
                       weight="bold"
                       className="h-[calc(21*var(--u))] w-[calc(21*var(--u))]"
@@ -1661,6 +1848,7 @@ function MobileDashboard() {
                   <QuickAction
                     href="/reports/export"
                     separated
+                    isDark={isDark}
                     label={
                       <>
                         Unduh
@@ -1683,24 +1871,36 @@ function MobileDashboard() {
               to="/monitoring"
               onContextMenu={blockContextMenu}
               draggable={false}
-              className="relative flex min-h-[calc(68*var(--u))] min-w-0 select-none items-center gap-[calc(12*var(--u))] overflow-hidden rounded-[calc(17*var(--u))] border border-[#EEEEEE] bg-white px-[calc(16*var(--u))] py-[calc(10*var(--u))] shadow-[0_1px_4px_rgba(41,35,42,0.025)] [-webkit-touch-callout:none] [-webkit-user-select:none] transition-[transform,background-color] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] active:bg-[#F7F7F9]"
+              className={`relative flex min-h-[calc(68*var(--u))] min-w-0 select-none items-center gap-[calc(12*var(--u))] overflow-hidden rounded-[calc(17*var(--u))] border px-[calc(16*var(--u))] py-[calc(10*var(--u))] [-webkit-touch-callout:none] [-webkit-user-select:none] transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] ${
+                isDark
+                  ? "border-[#2B2B30] bg-[#1C1C1F] active:bg-[#26262B]"
+                  : "border-[#E8E8EC] bg-white shadow-[0_1px_4px_rgba(41,35,42,0.025)] active:bg-[#F2F2F2]"
+              }`}
             >
               <ShimmerOverlay active={showPwaShimmer} />
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 w-[calc(5*var(--u))] bg-[#8E001C]"
+                className={`pointer-events-none absolute inset-y-0 left-0 w-[calc(5*var(--u))] ${
+                  isDark ? "bg-[#BF0B2C]" : "bg-[#730217]"
+                }`}
               />
 
               <Warning
                 weight="bold"
-                className="h-[calc(28*var(--u))] w-[calc(28*var(--u))] shrink-0 text-[#F27B13]"
+                className={`h-[calc(28*var(--u))] w-[calc(28*var(--u))] shrink-0 ${
+                  isDark ? "text-[#F28C0F]" : "text-[#EB5513]"
+                }`}
               />
 
               <div className="min-w-0 flex-1">
-                <p className="font-display text-[calc(14*var(--u))] font-bold leading-[1.2] tracking-[-0.02em] text-[#171717]">
+                <p
+                  className={`font-display text-[calc(14*var(--u))] font-bold leading-[1.2] tracking-[-0.02em] ${primaryText}`}
+                >
                   Mesin Perlu Perhatian
                 </p>
-                <p className="mt-[calc(3*var(--u))] text-[calc(11.5*var(--u))] leading-[1.35] text-[#5E5863]">
+                <p
+                  className={`mt-[calc(3*var(--u))] text-[calc(11.5*var(--u))] leading-[1.35] ${mutedText}`}
+                >
                   4 mesin belum dikunjungi pada {selectedMonth} dan memerlukan
                   tindak lanjut.
                 </p>
@@ -1708,19 +1908,19 @@ function MobileDashboard() {
 
               <CaretRight
                 weight="bold"
-                className="h-[calc(19*var(--u))] w-[calc(19*var(--u))] shrink-0 text-[#C81032]"
+                className={`h-[calc(19*var(--u))] w-[calc(19*var(--u))] shrink-0 ${accentText}`}
               />
             </Link>
 
             {/* 5. Aktivitas Terbaru */}
             <section className="min-w-0">
               <div className="flex min-w-0 items-center justify-between gap-[calc(8*var(--u))] px-[2px]">
-                <SectionTitle>Aktivitas Terbaru</SectionTitle>
+                <SectionTitle isDark={isDark}>Aktivitas Terbaru</SectionTitle>
                 <Link
                   to="/visit-history"
                   onContextMenu={blockContextMenu}
                   draggable={false}
-                  className="flex shrink-0 select-none items-center gap-0.5 whitespace-nowrap text-[calc(13*var(--u))] font-bold text-[#C81032] [-webkit-touch-callout:none] transition-opacity duration-[260ms] active:opacity-70"
+                  className={`flex shrink-0 select-none items-center gap-0.5 whitespace-nowrap text-[calc(13*var(--u))] font-bold [-webkit-touch-callout:none] transition-opacity duration-[260ms] active:opacity-70 ${accentText}`}
                 >
                   Lihat Semua
                   <CaretRight
@@ -1730,7 +1930,12 @@ function MobileDashboard() {
                 </Link>
               </div>
 
-              <MobileCard className="relative mt-[calc(8*var(--u))] divide-y divide-[#EFEFF2] overflow-hidden px-[calc(12*var(--u))]">
+              <MobileCard
+                isDark={isDark}
+                className={`relative mt-[calc(8*var(--u))] divide-y overflow-hidden px-[calc(12*var(--u))] ${
+                  isDark ? "divide-[#2A2A2F]" : "divide-[#F2F2F2]"
+                }`}
+              >
                 <ShimmerOverlay active={showPwaShimmer} />
                 {recentActivities.map((activity, index) => (
                   <div
@@ -1740,8 +1945,12 @@ function MobileDashboard() {
                     <div
                       className={`flex h-[calc(38*var(--u))] w-[calc(38*var(--u))] shrink-0 items-center justify-center rounded-full ${
                         activity.status === "success"
-                          ? "bg-[#E2F7E9] text-[#1D9A4E]"
-                          : "bg-[#F3F3F5] text-[#C81032]"
+                          ? isDark
+                            ? "bg-[#143322] text-[#4ADE80]"
+                            : "bg-[#E2F7E9] text-[#1D9A4E]"
+                          : isDark
+                            ? "bg-[#381018] text-[#F2385A]"
+                            : "bg-[#F2F2F2] text-[#BF0B2C]"
                       }`}
                     >
                       {activity.status === "success" ? (
@@ -1758,15 +1967,23 @@ function MobileDashboard() {
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[calc(13.5*var(--u))] font-bold leading-tight text-[#171717]">
+                      <p
+                        className={`truncate text-[calc(13.5*var(--u))] font-bold leading-tight ${primaryText}`}
+                      >
                         {activity.title}
                       </p>
-                      <p className="mt-[calc(3*var(--u))] truncate text-[calc(11.5*var(--u))] leading-tight text-[#6E6873]">
+                      <p
+                        className={`mt-[calc(3*var(--u))] truncate text-[calc(11.5*var(--u))] leading-tight ${
+                          isDark ? "text-[#A1A1AA]" : "text-[#6E6873]"
+                        }`}
+                      >
                         {activity.machine} • {activity.customer}
                       </p>
                     </div>
 
-                    <span className="shrink-0 whitespace-nowrap text-[calc(11.5*var(--u))] font-semibold text-[#5E5863]">
+                    <span
+                      className={`shrink-0 whitespace-nowrap text-[calc(11.5*var(--u))] font-semibold ${mutedText}`}
+                    >
                       {activity.time}
                     </span>
                   </div>
@@ -1776,10 +1993,18 @@ function MobileDashboard() {
 
             {/* Footer */}
             <div className="pb-[calc(12*var(--u))] pt-[calc(4*var(--u))] text-center">
-              <p className="text-[calc(10*var(--u))] text-[#A39AA0]">
+              <p
+                className={`text-[calc(10*var(--u))] ${
+                  isDark ? "text-[#71717A]" : "text-[#8A858C]"
+                }`}
+              >
                 MOKU — Monitoring Operasional Kunjungan Unit
               </p>
-              <p className="mt-[calc(4*var(--u))] text-[calc(10*var(--u))] text-[#B3ABB0]">
+              <p
+                className={`mt-[calc(4*var(--u))] text-[calc(10*var(--u))] ${
+                  isDark ? "text-[#52525B]" : "text-[#A39EA6]"
+                }`}
+              >
                 Track Precisely, Deliver Quality
               </p>
             </div>
@@ -1793,6 +2018,7 @@ function MobileDashboard() {
         selectedMonth={selectedMonth}
         onSelect={handleSelectMonth}
         onClose={closeMonthPicker}
+        isDark={isDark}
       />
 
       <style>{`
