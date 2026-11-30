@@ -52,7 +52,10 @@ function maskPhone(phone?: string): string {
   const digits = phone.replace(/\D/g, "");
   if (digits.length < 8) return "+62 812-****-1234";
   const normalized = digits.startsWith("0")
-    ? `62${digits.slice(1)}` : digits.startsWith("62") ? digits : `62${digits}`;
+    ? `62${digits.slice(1)}`
+    : digits.startsWith("62")
+      ? digits
+      : `62${digits}`;
   const prefix = normalized.slice(2, 5);
   const suffix = normalized.slice(-4);
   return `+62 ${prefix}-****-${suffix}`;
@@ -104,9 +107,7 @@ export default function ForgotPinPage() {
   const isBusy = sendPhase === "sending";
 
   const maskedEmail = maskEmail(profile.email);
-  const maskedPhone = maskPhone(
-    (profile as { phone?: string }).phone
-  );
+  const maskedPhone = maskPhone((profile as { phone?: string }).phone);
 
   useEffect(() => {
     if (!isMobileView) return;
@@ -292,7 +293,16 @@ export default function ForgotPinPage() {
       triggerToast(
         selectedChannel === "email"
           ? `Kode OTP telah dikirim ke ${maskedEmail}.`
-          : `Kode OTP telah dikirim ke ${maskedPhone}.`, "success" ); setSendPhase("idle"); }, 700); };  const pageStyle: CSSProperties = { ...MOBILE_SCALE_VARS, transform: dragX > 0 ? `translate3d(${dragX}px, 0, 0)` : undefined,
+          : `Kode OTP telah dikirim ke ${maskedPhone}.`,
+        "success"
+      );
+      setSendPhase("idle");
+    }, 700);
+  };
+
+  const pageStyle: CSSProperties = {
+    ...MOBILE_SCALE_VARS,
+    transform: dragX > 0 ? `translate3d(${dragX}px, 0, 0)` : undefined,
     opacity: dragX > 0 ? Math.max(0.65, 1 - dragX / 480) : 1,
     transition: isDragging
       ? "none"
@@ -368,249 +378,4 @@ export default function ForgotPinPage() {
           style={{
             width: "calc(62 * var(--u))",
             height: "calc(62 * var(--u))",
-            marginBottom: "calc(18 * var(--u))",
-          }}
-          className={`flex items-center justify-center rounded-[calc(16*var(--u))] ${
-            isDark
-              ? "bg-[#1C1C1F] text-[#F2385A]"
-              : "bg-[#F2F2F2] text-[#730217]"
-          }`}
-        >
-          <svg
-            viewBox="0 0 28 28"
-            fill="none"
-            className="h-[calc(30*var(--u))] w-[calc(30*var(--u))]"
-            aria-hidden="true"
-          >
-            <path
-              d="M9.5 12V9a4.5 4.5 0 0 1 9 0v3"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-            <path
-              d="M18 22H8.5A2.5 2.5 0 0 1 6 19.5v-5A2.5 2.5 0 0 1 8.5 12h11a2.5 2.5 0 0 1 2.5 2.5v.8"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-            <circle cx="13.5" cy="17" r="1.2" fill="currentColor" />
-            <path
-              d="M22.2 19.8a3.2 3.2 0 1 1-.6-3.1m0 0V14.8m0 1.9h-1.9"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
-
-        {/* Judul & Deskripsi */}
-        <h2
-          style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
-          className={`font-display text-[calc(20*var(--u))] font-bold leading-tight tracking-[-0.015em] ${
-            isDark ? "text-[#F2F2F2]" : "text-[#171717]"
-          }`}
-        >
-          Atur Ulang PIN
-        </h2>
-        <p
-          style={{ margin: 0, marginBottom: "calc(28 * var(--u))" }}
-          className={`max-w-[82%] text-[calc(13*var(--u))] font-normal leading-[1.45] ${
-            isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]"
-          }`}
-        >
-          Pilih metode verifikasi untuk mengatur ulang PIN Moku Anda.
-        </p>
-
-        {/* Daftar Opsi Verifikasi OTP */}
-        <div
-          role="radiogroup"
-          aria-label="Metode verifikasi OTP"
-          className="w-full space-y-[calc(12*var(--u))]"
-        >
-          {options.map((option) => {
-            const Icon = option.icon;
-            const isSelected = selectedChannel === option.id;
-
-            return (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={isSelected}
-                disabled={isBusy}
-                onClick={() => {
-                  triggerHaptic(6);
-                  setSelectedChannel(option.id);
-                }}
-                className={`flex w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] rounded-[calc(14*var(--u))] border px-[calc(14*var(--u))] py-[calc(13*var(--u))] text-left transition-[transform,border-color,background-color] duration-200 active:scale-[0.985] disabled:opacity-60 ${
-                  isSelected
-                    ? isDark
-                      ? "border-[#BF0B2C] bg-[#241216]"
-                      : "border-[#730217] bg-[#FDF6F7]"
-                    : isDark
-                      ? "border-[#2B2B30] bg-[#1C1C1F] active:bg-[#26262B]"
-                      : "border-[#ECECF0] bg-white active:bg-[#F2F2F2]"
-                }`}
-              >
-                <div className="flex min-w-0 items-center gap-[calc(12*var(--u))]">
-                  <span
-                    className={`flex h-[calc(42*var(--u))] w-[calc(42*var(--u))] shrink-0 items-center justify-center rounded-[calc(11*var(--u))] ${
-                      isDark
-                        ? "bg-[#381018] text-[#F2385A]"
-                        : "bg-[#FDF0F2] text-[#730217]"
-                    }`}
-                  >
-                    <Icon
-                      weight="regular"
-                      className="h-[calc(22*var(--u))] w-[calc(22*var(--u))]"
-                    />
-                  </span>
-
-                  <div className="min-w-0">
-                    <p
-                      style={{ margin: 0 }}
-                      className={`truncate font-display text-[calc(14*var(--u))] font-bold leading-snug ${
-                        isDark ? "text-[#F2F2F2]" : "text-[#171717]"
-                      }`}
-                    >
-                      {option.title}
-                    </p>
-                    <p
-                      style={{ margin: 0, marginTop: "calc(2 * var(--u))" }}
-                      className={`truncate text-[calc(12.5*var(--u))] font-normal leading-snug ${
-                        isDark ? "text-[#A1A1AA]" : "text-[#6B6B76]"
-                      }`}
-                    >
-                      {option.subtitle}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Radio Indicator */}
-                <span
-                  aria-hidden="true"
-                  className={`flex h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 items-center justify-center rounded-full border-[1.8px] ${ isSelected ? isDark ? "border-[#F2385A]" : "border-[#730217]" : isDark ? "border-[#52525B]" : "border-[#B8B8C2]" }`} > {isSelected && ( <span className={`h-[calc(10*var(--u))] w-[calc(10*var(--u))] rounded-full ${
-                        isDark ? "bg-[#F2385A]" : "bg-[#730217]"
-                      }`}
-                    />
-                  )}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Tombol Kirim Kode OTP di Bagian Bawah */}
-      <div
-        style={{
-          paddingBottom: "calc(24 * var(--u) + env(safe-area-inset-bottom))",
-        }}
-        className="mx-auto w-full max-w-[680px] px-[calc(16*var(--u))] pt-[calc(16*var(--u))]"
-      >
-        <button
-          type="button"
-          onClick={handleSendOtp}
-          disabled={isBusy}
-          className={`flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display text-[calc(15*var(--u))] font-semibold text-white transition-[transform,background-color,opacity] duration-240 ease-out active:scale-[0.985] disabled:cursor-not-allowed ${
-            isBusy
-              ? "bg-[#5B0112]"
-              : isDark
-                ? "bg-[#BF0B2C] hover:bg-[#A60926] active:bg-[#8E0720]"
-                : "bg-[#730217] hover:bg-[#5E0213] active:bg-[#520110]"
-          }`}
-        >
-          {isBusy ? (
-            <>
-              <CircleNotch
-                weight="bold"
-                className="moku-spin-slow h-[calc(18*var(--u))] w-[calc(18*var(--u))] text-white"
-              />
-              <span>Mengirim Kode OTP...</span>
-            </>
-          ) : (
-            <span>Kirim Kode OTP</span>
-          )}
-        </button>
-      </div>
-
-      {toast &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            key={toast.id}
-            style={MOBILE_SCALE_VARS}
-            role="status"
-            aria-live="polite"
-            className={`fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-4 right-4 z-[9998] mx-auto flex max-w-[600px] items-center gap-[calc(12*var(--u))] rounded-[calc(12*var(--u))] bg-[#22252A] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-white shadow-[0_8px_22px_rgba(0,0,0,0.26)] ${
-              isToastClosing
-                ? "moku-toast-exit pointer-events-none"
-                : "moku-toast-enter"
-            }`}
-          >
-            {toast.tone === "error" ? (
-              <WarningCircle
-                weight="fill"
-                className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 text-[#F2385A]"
-              />
-            ) : (
-              <CheckCircle
-                weight="fill"
-                className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 text-[#22C55E]"
-              />
-            )}
-            <span className="truncate text-[calc(12.5*var(--u))] font-medium text-white">
-              {toast.message}
-            </span>
-          </div>,
-          document.body
-        )}
-
-      <style>{`
-        .moku-fp-enter {
-          animation: moku-fp-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-        .moku-spin-slow {
-          animation: moku-spin 950ms linear infinite;
-        }
-        .moku-toast-enter {
-          animation: moku-toast-up 460ms cubic-bezier(0.25, 1, 0.5, 1) both;
-        }
-        .moku-toast-exit {
-          animation: moku-toast-down 380ms cubic-bezier(0.25, 1, 0.5, 1) forwards;
-        }
-        @keyframes moku-fp-in {
-          from {
-            opacity: 0;
-            transform: translate3d(0, 12px, 0);
-          }
-          to {
-            opacity: 1;
-            transform: translate3d(0, 0, 0);
-          }
-        }
-        @keyframes moku-spin {
-          from {
-            transform: rotate(0deg);
-          }
-          to {
-            transform: rotate(360deg);
-          }
-        }
-        @keyframes moku-toast-up {
-          from {
-            opacity: 0;
-            transform: translate3d(0, 16px, 0);
-          }
-          to {
-            opacity: 1;
-            transform: translate3d(0, 0, 0);
-          }
-        }
-        @keyframes moku-toast-down {
-          from {
-            opacity: 1;
-            transform: translate3d(0, 0, 0);
-          }
+            marginBottom: "calc(18 * var
