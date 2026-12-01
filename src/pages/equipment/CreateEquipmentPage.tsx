@@ -1,0 +1,1211 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
+import { createPortal } from "react-dom";
+import { useLocation } from "react-router-dom";
+import { useIonRouter } from "@ionic/react";
+import {
+  ArrowLeft,
+  Buildings,
+  CalendarBlank,
+  CaretDown,
+  Check,
+  CheckCircle,
+  CircleNotch,
+  FloppyDisk,
+  MapPin,
+  Printer,
+  Stack,
+  Tag,
+  User,
+  WarningCircle,
+  X,
+} from "@phosphor-icons/react";
+import { useAppLayout } from "@/components/layout/app-shell";
+import { useAppTheme } from "@/lib/theme";
+
+const MOBILE_SCALE_VARS = {
+  "--u": "clamp(0.72px, min(0.2427vw, 0.1094dvh), 1.06px)",
+} as CSSProperties;
+
+const SHEET_TRANSITION_MS = 420;
+const SHEET_UNMOUNT_MS = SHEET_TRANSITION_MS + 40;
+const TOAST_VISIBLE_MS = 2800;
+const TOAST_EXIT_MS = 400;
+const TOAST_UNMOUNT_MS = TOAST_EXIT_MS + 40;
+
+type MachineStatus = "Aktif" | "Perlu Perhatian" | "Nonaktif";
+type PickerType = "model" | "customer" | "technician" | "status" | null;
+type SavePhase = "idle" | "saving" | "saved";
+
+interface PickerOption {
+  value: string;
+  label: string;
+  dotColor?: string;
+}
+
+const MODEL_OPTIONS: PickerOption[] = [
+  { value: "Photocopy A3", label: "Photocopy A3" },
+  { value: "Photocopy A4", label: "Photocopy A4" },
+  { value: "Printer Laser", label: "Printer Laser" },
+  { value: "Printer Multifungsi", label: "Printer Multifungsi" },
+  { value: "Scanner", label: "Scanner" },
+];
+
+const CUSTOMER_OPTIONS: PickerOption[] = [
+  { value: "PT. Sinar Mandiri", label: "PT. Sinar Mandiri" },
+  { value: "CV. Multi Jaya", label: "CV. Multi Jaya" },
+  { value: "PT. Prima Solusi", label: "PT. Prima Solusi" },
+  { value: "PT. Citra Jaya", label: "PT. Citra Jaya" },
+];
+
+const TECHNICIAN_OPTIONS: PickerOption[] = [
+  { value: "Budi Santoso", label: "Budi Santoso" },
+  { value: "Irwan Fuzi Saputra", label: "Irwan Fuzi Saputra" },
+  { value: "Rizky Pratama", label: "Rizky Pratama" },
+  { value: "Dedi Kurniawan", label: "Dedi Kurniawan" },
+];
+
+const STATUS_OPTIONS: PickerOption[] = [
+  { value: "Aktif", label: "Aktif", dotColor: "#22C55E" },
+  { value: "Perlu Perhatian", label: "Perlu Perhatian", dotColor: "#F28C0F" },
+  { value: "Nonaktif", label: "Nonaktif", dotColor: "#BF0B2C" },
+];
+
+function blockContextMenu(event: MouseEvent<HTMLElement>) {
+  event.preventDefault();
+}
+
+function triggerHaptic(duration: number | number[] = 6) {
+  if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+    navigator.vibrate(duration);
+  }
+}
+
+function formatDisplayDate(isoDate: string): string {
+  if (!isoDate) return "";
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return isoDate;
+  const [year, month, day] = parts;
+  const monthNames = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Agu",
+    "Sep",
+    "Okt",
+    "Nov",
+    "Des",
+  ];
+  const monthIdx = Number(month) - 1;
+  return `${Number(day)} ${monthNames[monthIdx] ?? month} ${year}`;
+}
+
+/* =========================================================
+   OPTION PICKER BOTTOM SHEET (DRAG-TO-DISMISS + GPU ONLY)
+========================================================= */
+function OptionPickerSheet({
+  isOpen,
+  title,
+  options,
+  selectedValue,
+  onSelect,
+  onClose,
+  isDark,
+}: {
+  isOpen: boolean;
+  title: string;
+  options: PickerOption[];
+  selectedValue: string;
+  onSelect: (value: string) => void;
+  onClose: () => void;
+  isDark: boolean;
+}) {
+  const [mounted, setMounted] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const selectDelayRef = useRef<number | null>(null);
+  const dragRef = useRef({
+    pointerId: null as number | null,
+    startY: 0,
+    lastY: 0,
+    lastTime: 0,
+    velocity: 0,
+    hasDragged: false,
+  });
+
+  useEffect(() => {
+    if (isOpen) {
+      setMounted(true);
+      setDragY(0);
+      setIsDragging(false);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setVisible(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
+    }
+
+    setIsDragging(false);
+    setVisible(false);
+    const timer = window.setTimeout(() => {
+      setMounted(false);
+      setDragY(0);
+    }, SHEET_UNMOUNT_MS);
+    return () => window.clearTimeout(timer);
+  }, [isOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (selectDelayRef.current !== null) {
+        window.clearTimeout(selectDelayRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!visible) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      lastY: e.clientY,
+      lastTime: performance.now(),
+      velocity: 0,
+      hasDragged: false,
+    };
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (d.pointerId !== e.pointerId) return;
+
+    const rawDelta = e.clientY - d.startY;
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastTime);
+    d.velocity = (e.clientY - d.lastY) / dt;
+    d.lastY = e.clientY;
+    d.lastTime = now;
+
+    if (!d.hasDragged) {
+      if (Math.abs(rawDelta) < 6) return;
+      d.hasDragged = true;
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Abaikan jika pointer capture tidak didukung
+      }
+    }
+
+    if (rawDelta >= 0) {
+      setDragY(rawDelta);
+    } else {
+      const pullUp = -rawDelta;
+      setDragY(-28 * (1 - Math.exp(-pullUp / 90)));
+    }
+  };
+
+  const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (d.pointerId !== e.pointerId) return;
+
+    const wasDragged = d.hasDragged;
+    const velocity = d.velocity;
+    const finalDelta = Math.max(0, e.clientY - d.startY);
+
+    if (wasDragged && e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    d.pointerId = null;
+    d.hasDragged = false;
+    if (!wasDragged) return;
+
+    setIsDragging(false);
+
+    if (finalDelta >= 80 || (finalDelta > 24 && velocity >= 0.5)) {
+      onClose();
+    } else {
+      setDragY(0);
+    }
+  };
+
+  const handleSelect = (val: string) => {
+    triggerHaptic(6);
+    onSelect(val);
+    if (selectDelayRef.current !== null) {
+      window.clearTimeout(selectDelayRef.current);
+    }
+    selectDelayRef.current = window.setTimeout(() => {
+      onClose();
+      selectDelayRef.current = null;
+    }, 120);
+  };
+
+  if (!mounted || typeof document === "undefined") return null;
+
+  const backdropOpacity = visible
+    ? Math.max(0.08, (isDark ? 0.65 : 0.45) - Math.max(0, dragY) / 480)
+    : 0;
+
+  return createPortal(
+    <div
+      style={MOBILE_SCALE_VARS}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onContextMenu={blockContextMenu}
+      className="fixed inset-0 z-[9999] flex select-none items-end justify-center [-webkit-touch-callout:none] [-webkit-user-select:none]"
+    >
+      <div
+        onClick={onClose}
+        style={{
+          opacity: backdropOpacity,
+          transition: isDragging
+            ? "none"
+            : `opacity ${SHEET_TRANSITION_MS}ms ease-out`,
+        }}
+        className="fixed inset-0 bg-black backdrop-blur-[1.5px]"
+      />
+
+      <div
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        style={{
+          touchAction: "none",
+          transform: visible
+            ? `translate3d(0, ${dragY}px, 0)`
+            : "translate3d(0, 105%, 0)",
+          transition: isDragging
+            ? "none"
+            : visible
+              ? `transform ${SHEET_TRANSITION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
+              : `transform ${SHEET_TRANSITION_MS}ms cubic-bezier(0.32, 0.72, 0, 1)`,
+          willChange: "transform",
+        }}
+        className={`relative z-10 -mb-[100px] w-full max-w-[680px] rounded-t-[calc(24*var(--u))] px-[calc(18*var(--u))] pb-[calc(124px+env(safe-area-inset-bottom))] pt-[calc(10*var(--u))] ${
+          isDark
+            ? "border-t border-[#2B2B30] bg-[#1C1C1F] shadow-[0_-8px_30px_rgba(0,0,0,0.5)]"
+            : "bg-white shadow-[0_-8px_30px_rgba(23,23,23,0.18)]"
+        }`}
+      >
+        <div
+          className={`mx-auto mb-[calc(12*var(--u))] h-[calc(4*var(--u))] w-[calc(40*var(--u))] cursor-grab rounded-full active:cursor-grabbing ${
+            isDark ? "bg-[#3F3F46]" : "bg-[#DCDCE2]"
+          }`}
+        />
+
+        <div className="mb-[calc(10*var(--u))] flex items-center justify-between">
+          <h3
+            style={{ margin: 0 }}
+            className={`font-display text-[calc(16*var(--u))] font-bold tracking-[-0.02em] ${
+              isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+            }`}
+          >
+            {title}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup"
+            className={`flex h-[calc(32*var(--u))] w-[calc(32*var(--u))] cursor-pointer items-center justify-center rounded-full transition-colors duration-[240ms] ${
+              isDark
+                ? "text-[#A1A1AA] active:bg-[#2A2A2F]"
+                : "text-[#5A555F] active:bg-[#F2F2F2]"
+            }`}
+          >
+            <X
+              weight="bold"
+              className="h-[calc(18*var(--u))] w-[calc(18*var(--u))]"
+            />
+          </button>
+        </div>
+
+        <div className="max-h-[52dvh] space-y-[calc(6*var(--u))] overflow-y-auto">
+          {options.map((option) => {
+            const isActive = selectedValue === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => handleSelect(option.value)}
+                className={`flex w-full cursor-pointer items-center justify-between rounded-[calc(14*var(--u))] px-[calc(14*var(--u))] py-[calc(12*var(--u))] text-left transition-transform duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] ${
+                  isActive
+                    ? isDark
+                      ? "bg-[#381018] font-bold text-[#F2385A]"
+                      : "bg-[#FDF0F2] font-bold text-[#730217]"
+                    : isDark
+                      ? "bg-[#1C1C1F] font-medium text-[#E4E4E7] active:bg-[#26262B]"
+                      : "bg-white font-medium text-[#29232A] active:bg-[#F2F2F2]"
+                }`}
+              >
+                <span className="flex items-center gap-[calc(10*var(--u))] text-[calc(14*var(--u))]">
+                  {option.dotColor && (
+                    <span
+                      aria-hidden="true"
+                      style={{ backgroundColor: option.dotColor }}
+                      className="h-[calc(10*var(--u))] w-[calc(10*var(--u))] shrink-0 rounded-full"
+                    />
+                  )}
+                  {option.label}
+                </span>
+
+                <span
+                  className={`flex h-[calc(22*var(--u))] w-[calc(22*var(--u))] items-center justify-center rounded-full text-white transition-[transform,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isDark ? "bg-[#BF0B2C]" : "bg-[#730217]"
+                  } ${
+                    isActive
+                      ? "scale-100 opacity-100"
+                      : "pointer-events-none scale-50 opacity-0"
+                  }`}
+                >
+                  <Check
+                    weight="bold"
+                    className="h-[calc(13*var(--u))] w-[calc(13*var(--u))]"
+                  />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+/* =========================================================
+   CREATE EQUIPMENT PAGE (MOBILE + PWA)
+========================================================= */
+export default function CreateEquipmentPage() {
+  const { isMobile, isReady, navigateWithTransition } = useAppLayout();
+  const { isDark } = useAppTheme();
+  const location = useLocation();
+  const ionRouter = useIonRouter();
+
+  const isPageActive =
+    location.pathname === "/equipment/new" ||
+    location.pathname === "/equipment/add";
+
+  const [machineNumber, setMachineNumber] = useState("");
+  const [machineModel, setMachineModel] = useState("");
+  const [customer, setCustomer] = useState("");
+  const [machineLocation, setMachineLocation] = useState("");
+  const [installDate, setInstallDate] = useState("");
+  const [technician, setTechnician] = useState("");
+  const [status, setStatus] = useState<MachineStatus>("Aktif");
+
+  const [touched, setTouched] = useState({
+    machineNumber: false,
+    machineModel: false,
+    customer: false,
+  });
+
+  const [activePicker, setActivePicker] = useState<PickerType>(null);
+  const [savePhase, setSavePhase] = useState<SavePhase>("idle");
+  const [toast, setToast] = useState<{
+    id: number;
+    message: string;
+    tone: "success" | "error";
+  } | null>(null);
+  const [isToastClosing, setIsToastClosing] = useState(false);
+
+  const dateInputRef = useRef<HTMLInputElement | null>(null);
+  const isNavigatingBackRef = useRef(false);
+  const toastAutoRef = useRef<number | null>(null);
+  const toastExitRef = useRef<number | null>(null);
+  const saveTimersRef = useRef<number[]>([]);
+
+  const isMobileView = !isReady || isMobile;
+  const isBusy = savePhase !== "idle";
+
+  const numberError =
+    touched.machineNumber && !machineNumber.trim()
+      ? "Nomor mesin wajib diisi."
+      : null;
+  const modelError =
+    touched.machineModel && !machineModel ? "Model mesin wajib dipilih." : null;
+  const customerError =
+    touched.customer && !customer ? "Pelanggan wajib dipilih." : null;
+
+  useEffect(() => {
+    if (isPageActive) {
+      isNavigatingBackRef.current = false;
+    }
+  }, [isPageActive]);
+
+  useEffect(() => {
+    if (!isMobileView || !isPageActive) return;
+    document
+      .querySelectorAll('meta[name="theme-color"]')
+      .forEach((m) => m.setAttribute("content", "#730217"));
+  }, [isMobileView, isPageActive]);
+
+  useEffect(() => {
+    return () => {
+      if (toastAutoRef.current !== null) {
+        window.clearTimeout(toastAutoRef.current);
+      }
+      if (toastExitRef.current !== null) {
+        window.clearTimeout(toastExitRef.current);
+      }
+      saveTimersRef.current.forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
+
+  const triggerToast = useCallback(
+    (message: string, tone: "success" | "error" = "success") => {
+      if (toastAutoRef.current !== null) {
+        window.clearTimeout(toastAutoRef.current);
+      }
+      if (toastExitRef.current !== null) {
+        window.clearTimeout(toastExitRef.current);
+      }
+      setIsToastClosing(false);
+      setToast({ id: Date.now(), message, tone });
+      toastAutoRef.current = window.setTimeout(() => {
+        setIsToastClosing(true);
+        toastExitRef.current = window.setTimeout(() => {
+          setToast(null);
+          setIsToastClosing(false);
+          toastExitRef.current = null;
+        }, TOAST_UNMOUNT_MS);
+      }, TOAST_VISIBLE_MS);
+    },
+    []
+  );
+
+  const triggerBack = useCallback(() => {
+    if (isBusy) return;
+    if (activePicker !== null) {
+      triggerHaptic(5);
+      setActivePicker(null);
+      return;
+    }
+    if (isNavigatingBackRef.current) return;
+    isNavigatingBackRef.current = true;
+    triggerHaptic(6);
+    if (ionRouter.canGoBack()) {
+      ionRouter.goBack();
+    } else {
+      navigateWithTransition("/dashboard", "backward");
+    }
+  }, [activePicker, ionRouter, isBusy, navigateWithTransition]);
+
+  useEffect(() => {
+    if (!isPageActive) return;
+
+    const onBack = (ev: Event) => {
+      const detail = (
+        ev as CustomEvent<{ register?: (p: number, fn: () => void) => void }>
+      ).detail;
+      detail?.register?.(100, triggerBack);
+    };
+    document.addEventListener("ionBackButton", onBack);
+    return () => document.removeEventListener("ionBackButton", onBack);
+  }, [isPageActive, triggerBack]);
+
+  const handleOpenDatePicker = () => {
+    if (isBusy) return;
+    triggerHaptic(5);
+    const input = dateInputRef.current;
+    if (!input) return;
+    if (typeof input.showPicker === "function") {
+      try {
+        input.showPicker();
+        return;
+      } catch {
+        // Fallback ke focus/click
+      }
+    }
+    input.focus();
+    input.click();
+  };
+
+  const handleSubmit = () => {
+    if (isBusy) return;
+
+    setTouched({
+      machineNumber: true,
+      machineModel: true,
+      customer: true,
+    });
+
+    if (!machineNumber.trim() || !machineModel || !customer) {
+      triggerHaptic([12, 24, 12]);
+      triggerToast("Lengkapi kolom wajib terlebih dahulu.", "error");
+      return;
+    }
+
+    triggerHaptic(10);
+    setSavePhase("saving");
+
+    saveTimersRef.current.push(
+      window.setTimeout(() => {
+        setSavePhase("saved");
+        triggerHaptic([8, 28, 10]);
+        triggerToast(
+          `Mesin ${machineNumber.trim().toUpperCase()} berhasil disimpan.`,
+          "success"
+        );
+        saveTimersRef.current.push(
+          window.setTimeout(() => {
+            if (ionRouter.canGoBack()) {
+              ionRouter.goBack();
+            } else {
+              navigateWithTransition("/dashboard", "backward");
+            }
+          }, 640)
+        );
+      }, 620)
+    );
+  };
+
+  const statusMeta =
+    status === "Aktif"
+      ? {
+          dot: "#22C55E",
+          box: isDark
+            ? "border-[#1E4D31] bg-[#13291C] text-[#4ADE80]"
+            : "border-[#BBE5C8] bg-[#EAF8EE] text-[#171717]",
+        }
+      : status === "Perlu Perhatian"
+        ? {
+            dot: "#F28C0F",
+            box: isDark
+              ? "border-[#593A14] bg-[#2D1F0D] text-[#F28C0F]"
+              : "border-[#F6D2A2] bg-[#FFF5E8] text-[#171717]",
+          }
+        : {
+            dot: "#BF0B2C",
+            box: isDark
+              ? "border-[#5E1926] bg-[#2B1217] text-[#F2385A]"
+              : "border-[#F1B8C2] bg-[#FDF0F2] text-[#171717]",
+          };
+
+  const pickerConfig =
+    activePicker === "model"
+      ? {
+          title: "Pilih Model Mesin",
+          options: MODEL_OPTIONS,
+          value: machineModel,
+          onSelect: (v: string) => {
+            setMachineModel(v);
+            setTouched((prev) => ({ ...prev, machineModel: true }));
+          },
+        }
+      : activePicker === "customer"
+        ? {
+            title: "Pilih Pelanggan",
+            options: CUSTOMER_OPTIONS,
+            value: customer,
+            onSelect: (v: string) => {
+              setCustomer(v);
+              setTouched((prev) => ({ ...prev, customer: true }));
+            },
+          }
+        : activePicker === "technician"
+          ? {
+              title: "Pilih Teknisi",
+              options: TECHNICIAN_OPTIONS,
+              value: technician,
+              onSelect: (v: string) => setTechnician(v),
+            }
+          : activePicker === "status"
+            ? {
+                title: "Pilih Status Mesin",
+                options: STATUS_OPTIONS,
+                value: status,
+                onSelect: (v: string) => setStatus(v as MachineStatus),
+              }
+            : null;
+
+  const labelClass = isDark ? "text-[#F2F2F2]" : "text-[#171717]";
+  const fieldBaseClass = isDark
+    ? "border-[#2F2F36] bg-[#1C1C1F] text-[#F2F2F2]"
+    : "border-[#D4D4DC] bg-white text-[#171717]";
+  const placeholderClass = isDark ? "text-[#71717A]" : "text-[#8E8E98]";
+  const iconClass = isDark ? "text-[#A1A1AA]" : "text-[#4B4B55]";
+
+  return (
+    <main
+      onContextMenu={blockContextMenu}
+      style={MOBILE_SCALE_VARS}
+      className={`flex min-h-dvh w-full min-w-0 select-none flex-col overflow-x-clip [-webkit-touch-callout:none] [-webkit-user-select:none] ${
+        isDark ? "bg-[#121214]" : "bg-white"
+      }`}
+    >
+      {/* Top Header Primary Maroon (#730217) */}
+      <header className="sticky top-0 z-40 w-full bg-[#730217] text-white">
+        <div
+          style={{
+            paddingTop: "calc(env(safe-area-inset-top) + 12 * var(--u))",
+            paddingBottom: "calc(12 * var(--u))",
+          }}
+          className="mx-auto flex w-full max-w-[680px] items-center gap-[calc(8*var(--u))] px-[calc(12*var(--u))]"
+        >
+          <button
+            type="button"
+            onClick={triggerBack}
+            disabled={isBusy}
+            aria-label="Kembali"
+            className="flex h-[calc(40*var(--u))] w-[calc(40*var(--u))] shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition-[transform,background-color,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 active:bg-white/15 disabled:opacity-50"
+          >
+            <ArrowLeft
+              weight="regular"
+              className="h-[calc(22*var(--u))] w-[calc(22*var(--u))]"
+            />
+          </button>
+          <h1
+            style={{ margin: 0, fontSize: "calc(19 * var(--u))" }}
+            className="font-display font-bold leading-tight tracking-[-0.015em] text-white"
+          >
+            Tambah Mesin
+          </h1>
+        </div>
+      </header>
+
+      {/* Konten Form */}
+      <div
+        style={{
+          paddingBottom: "calc(32 * var(--u) + env(safe-area-inset-bottom))",
+        }}
+        className="moku-form-enter mx-auto flex w-full max-w-[680px] flex-1 flex-col px-[calc(16*var(--u))] pt-[calc(16*var(--u))]"
+      >
+        {/* Kartu Banner Data Mesin */}
+        <section
+          aria-label="Informasi Data Mesin"
+          className={`mb-[calc(20*var(--u))] flex items-center gap-[calc(14*var(--u))] rounded-[calc(14*var(--u))] px-[calc(16*var(--u))] py-[calc(14*var(--u))] ${
+            isDark ? "bg-[#1C1C1F]" : "bg-[#F2F2F2]"
+          }`}
+        >
+          <span
+            className={`flex h-[calc(42*var(--u))] w-[calc(42*var(--u))] shrink-0 items-center justify-center rounded-[calc(10*var(--u))] ${
+              isDark ? "text-[#F2385A]" : "text-[#BF0B2C]"
+            }`}
+          >
+            <Printer
+              weight="regular"
+              className="h-[calc(30*var(--u))] w-[calc(30*var(--u))]"
+            />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2
+              style={{ margin: 0, fontSize: "calc(15.5 * var(--u))" }}
+              className={`font-display font-bold leading-snug ${
+                isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+              }`}
+            >
+              Data Mesin
+            </h2>
+            <p
+              style={{ margin: "calc(2 * var(--u)) 0 0 0", fontSize: "calc(12.5 * var(--u))" }}
+              className={`leading-snug ${
+                isDark ? "text-[#A1A1AA]" : "text-[#5A5660]"
+              }`}
+            >
+              Lengkapi informasi mesin yang akan ditambahkan.
+            </p>
+          </div>
+        </section>
+
+        {/* Daftar Input */}
+        <div className="flex flex-col gap-[calc(16*var(--u))]">
+          {/* 1. Nomor Mesin * */}
+          <div className="flex flex-col">
+            <label
+              htmlFor="machine-number"
+              style={{ fontSize: "calc(13.5 * var(--u))" }}
+              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+            >
+              Nomor Mesin <span className="text-[#BF0B2C]">*</span>
+            </label>
+            <div
+              className={`flex h-[calc(46*var(--u))] items-center gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] transition-colors duration-[240ms] ${
+                numberError
+                  ? "border-[#BF0B2C]"
+                  : `${fieldBaseClass} focus-within:border-[#730217]`
+              }`}
+            >
+              <Tag
+                weight="regular"
+                className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+              />
+              <input
+                id="machine-number"
+                type="text"
+                disabled={isBusy}
+                value={machineNumber}
+                onBlur={() =>
+                  setTouched((prev) => ({ ...prev, machineNumber: true }))
+                }
+                onChange={(e) => setMachineNumber(e.target.value)}
+                placeholder="Masukkan nomor mesin"
+                style={{ fontSize: "calc(13.5 * var(--u))" }}
+                className={`w-full select-text bg-transparent outline-none placeholder:text-[#8E8E98] ${
+                  isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+                }`}
+              />
+            </div>
+            {numberError && (
+              <p
+                role="alert"
+                style={{
+                  margin: "calc(5 * var(--u)) 0 0 0",
+                  fontSize: "calc(11.5 * var(--u))",
+                }}
+                className="font-medium text-[#BF0B2C]"
+              >
+                {numberError}
+              </p>
+            )}
+          </div>
+
+          {/* 2. Model Mesin * */}
+          <div className="flex flex-col">
+            <span
+              style={{ fontSize: "calc(13.5 * var(--u))" }}
+              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+            >
+              Model Mesin <span className="text-[#BF0B2C]">*</span>
+            </span>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => {
+                triggerHaptic(5);
+                setActivePicker("model");
+              }}
+              className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${
+                modelError ? "border-[#BF0B2C]" : fieldBaseClass
+              }`}
+            >
+              <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                <Stack
+                  weight="regular"
+                  className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+                />
+                <span
+                  style={{ fontSize: "calc(13.5 * var(--u))" }}
+                  className={`truncate ${
+                    machineModel ? labelClass : placeholderClass
+                  }`}
+                >
+                  {machineModel || "Pilih model mesin"}
+                </span>
+              </span>
+              <CaretDown
+                weight="bold"
+                className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
+              />
+            </button>
+            {modelError && (
+              <p
+                role="alert"
+                style={{
+                  margin: "calc(5 * var(--u)) 0 0 0",
+                  fontSize: "calc(11.5 * var(--u))",
+                }}
+                className="font-medium text-[#BF0B2C]"
+              >
+                {modelError}
+              </p>
+            )}
+          </div>
+
+          {/* 3. Pelanggan * */}
+          <div className="flex flex-col">
+            <span
+              style={{ fontSize: "calc(13.5 * var(--u))" }}
+              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+            >
+              Pelanggan <span className="text-[#BF0B2C]">*</span>
+            </span>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => {
+                triggerHaptic(5);
+                setActivePicker("customer");
+              }}
+              className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${
+                customerError ? "border-[#BF0B2C]" : fieldBaseClass
+              }`}
+            >
+              <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                <Buildings
+                  weight="regular"
+                  className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+                />
+                <span
+                  style={{ fontSize: "calc(13.5 * var(--u))" }}
+                  className={`truncate ${
+                    customer ? labelClass : placeholderClass
+                  }`}
+                >
+                  {customer || "Pilih pelanggan"}
+                </span>
+              </span>
+              <CaretDown
+                weight="bold"
+                className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
+              />
+            </button>
+            {customerError && (
+              <p
+                role="alert"
+                style={{
+                  margin: "calc(5 * var(--u)) 0 0 0",
+                  fontSize: "calc(11.5 * var(--u))",
+                }}
+                className="font-medium text-[#BF0B2C]"
+              >
+                {customerError}
+              </p>
+            )}
+          </div>
+
+          {/* 4. Lokasi */}
+          <div className="flex flex-col">
+            <label
+              htmlFor="machine-location"
+              style={{ fontSize: "calc(13.5 * var(--u))" }}
+              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+            >
+              Lokasi
+            </label>
+            <div
+              className={`flex h-[calc(46*var(--u))] items-center gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] transition-colors duration-[240ms] focus-within:border-[#730217] ${fieldBaseClass}`}
+            >
+              <MapPin
+                weight="regular"
+                className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+              />
+              <input
+                id="machine-location"
+                type="text"
+                disabled={isBusy}
+                value={machineLocation}
+                onChange={(e) => setMachineLocation(e.target.value)}
+                placeholder="Masukkan lokasi mesin"
+                style={{ fontSize: "calc(13.5 * var(--u))" }}
+                className={`w-full select-text bg-transparent outline-none placeholder:text-[#8E8E98] ${
+                  isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+                }`}
+              />
+            </div>
+          </div>
+
+          {/* 5. Tanggal Instalasi */}
+          <div className="flex flex-col">
+            <span
+              style={{ fontSize: "calc(13.5 * var(--u))" }}
+              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+            >
+              Tanggal Instalasi
+            </span>
+            <div className="relative">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleOpenDatePicker}
+                className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${fieldBaseClass}`}
+              >
+                <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                  <CalendarBlank
+                    weight="regular"
+                    className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+                  />
+                  <span
+                    style={{ fontSize: "calc(13.5 * var(--u))" }}
+                    className={`truncate ${
+                      installDate ? labelClass : placeholderClass
+                    }`}
+                  >
+                    {installDate
+                      ? formatDisplayDate(installDate)
+                      : "Pilih tanggal instalasi"}
+                  </span>
+                </span>
+                <CaretDown
+                  weight="bold"
+                  className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
+                />
+              </button>
+              <input
+                ref={dateInputRef}
+                type="date"
+                tabIndex={-1}
+                aria-label="Tanggal Instalasi"
+                value={installDate}
+                onChange={(e) => setInstallDate(e.target.value)}
+                className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+              />
+            </div>
+          </div>
+
+          {/* 6. Teknisi */}
+          <div className="flex flex-col">
+            <span
+              style={{ fontSize: "calc(13.5 * var(--u))" }}
+              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+            >
+              Teknisi
+            </span>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => {
+                triggerHaptic(5);
+                setActivePicker("technician");
+              }}
+              className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${fieldBaseClass}`}
+            >
+              <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                <User
+                  weight="regular"
+                  className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+                />
+                <span
+                  style={{ fontSize: "calc(13.5 * var(--u))" }}
+                  className={`truncate ${
+                    technician ? labelClass : placeholderClass
+                  }`}
+                >
+                  {technician || "Pilih teknisi"}
+                </span>
+              </span>
+              <CaretDown
+                weight="bold"
+                className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
+              />
+            </button>
+          </div>
+
+          {/* 7. Status Mesin */}
+          <div className="flex flex-col">
+            <span
+              style={{ fontSize: "calc(13.5 * var(--u))" }}
+              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+            >
+              Status Mesin
+            </span>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => {
+                triggerHaptic(5);
+                setActivePicker("status");
+              }}
+              className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color,background-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${statusMeta.box}`}
+            >
+              <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                <span
+                  aria-hidden="true"
+                  style={{ backgroundColor: statusMeta.dot }}
+                  className="h-[calc(11*var(--u))] w-[calc(11*var(--u))] shrink-0 rounded-full"
+                />
+                <span
+                  style={{ fontSize: "calc(13.5 * var(--u))" }}
+                  className="truncate font-semibold"
+                >
+                  {status}
+                </span>
+              </span>
+              <CaretDown
+                weight="bold"
+                className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
+              />
+            </button>
+          </div>
+        </div>
+
+        {/* Tombol Aksi: Simpan Mesin & Batal */}
+        <div className="mt-[calc(28*var(--u))] flex flex-col gap-[calc(12*var(--u))]">
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={isBusy}
+            style={{ fontSize: "calc(15 * var(--u))" }}
+            className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer select-none items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display font-semibold text-white transition-[transform,background-color,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:cursor-not-allowed ${
+              savePhase === "saved"
+                ? "bg-[#15803D]"
+                : savePhase === "saving"
+                  ? "bg-[#5B0112]"
+                  : isDark
+                    ? "bg-[#BF0B2C] active:bg-[#8E0720]"
+                    : "bg-[#730217] active:bg-[#520110]"
+            }`}
+          >
+            {savePhase === "saving" && (
+              <>
+                <CircleNotch
+                  weight="bold"
+                  className="h-[calc(18*var(--u))] w-[calc(18*var(--u))] animate-spin text-white"
+                />
+                <span>Menyimpan...</span>
+              </>
+            )}
+            {savePhase === "saved" && (
+              <>
+                <CheckCircle
+                  weight="fill"
+                  className="h-[calc(19*var(--u))] w-[calc(19*var(--u))] text-white"
+                />
+                <span>Tersimpan</span>
+              </>
+            )}
+            {savePhase === "idle" && (
+              <>
+                <FloppyDisk
+                  weight="regular"
+                  className="h-[calc(19*var(--u))] w-[calc(19*var(--u))] text-white"
+                />
+                <span>Simpan Mesin</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={triggerBack}
+            disabled={isBusy}
+            style={{ fontSize: "calc(15 * var(--u))" }}
+            className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer select-none items-center justify-center rounded-[calc(12*var(--u))] border-[1.3px] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display font-semibold transition-[transform,background-color,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50 ${
+              isDark
+                ? "border-[#BF0B2C] bg-transparent text-[#F2385A] active:bg-[#2A1419]"
+                : "border-[#730217] bg-white text-[#730217] active:bg-[#FDF0F2]"
+            }`}
+          >
+            Batal
+          </button>
+        </div>
+      </div>
+
+      {/* Bottom Sheet Pemilih */}
+      <OptionPickerSheet
+        isOpen={activePicker !== null}
+        title={pickerConfig?.title ?? ""}
+        options={pickerConfig?.options ?? []}
+        selectedValue={pickerConfig?.value ?? ""}
+        onSelect={(val) => pickerConfig?.onSelect(val)}
+        onClose={() => setActivePicker(null)}
+        isDark={isDark}
+      />
+
+      {/* Toast Feedback */}
+      {toast &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            key={toast.id}
+            style={MOBILE_SCALE_VARS}
+            role="status"
+            aria-live="polite"
+            className={`fixed bottom-[calc(28px+env(safe-area-inset-bottom))] left-4 right-4 z-[9998] mx-auto flex max-w-[600px] items-center gap-[calc(12*var(--u))] rounded-[calc(12*var(--u))] bg-[#22252A] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-white shadow-[0_8px_22px_rgba(0,0,0,0.26)] ${
+              isToastClosing
+                ? "moku-toast-exit pointer-events-none"
+                : "moku-toast-enter"
+            }`}
+          >
+            {toast.tone === "error" ? (
+              <WarningCircle
+                weight="fill"
+                className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 text-[#BF0B2C]"
+              />
+            ) : (
+              <CheckCircle
+                weight="fill"
+                className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] shrink-0 text-[#22C55E]"
+              />
+            )}
+            <span
+              style={{ fontSize: "calc(12.5 * var(--u))" }}
+              className="truncate font-medium text-white"
+            >
+              {toast.message}
+            </span>
+          </div>,
+          document.body
+        )}
+
+      <style>{`
+        .moku-form-enter {
+          animation: moku-form-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .moku-toast-enter {
+          animation: moku-toast-up 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .moku-toast-exit {
+          animation: moku-toast-down 400ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+        }
+        @keyframes moku-form-in {
+          from {
+            opacity: 0;
+            transform: translate3d(0, 12px, 0);
+          }
+          to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+          }
+        }
+        @keyframes moku-toast-up {
+          from {
+            opacity: 0;
+            transform: translate3d(0, 16px, 0);
+          }
+          to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+          }
+        }
+        @keyframes moku-toast-down {
+          from {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+          }
+          to {
+            opacity: 0;
+            transform: translate3d(0, 16px, 0);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .moku-form-enter,
+          .moku-toast-enter,
+          .moku-toast-exit {
+            animation: none !important;
+            transition: none !important;
+          }
+        }
+      `}</style>
+    </main>
+  );
+}
+maga
