@@ -1,11 +1,13 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
@@ -19,6 +21,7 @@ import {
   CheckCircle,
   CircleNotch,
   FloppyDisk,
+  MagnifyingGlass,
   MapPin,
   Printer,
   Stack,
@@ -48,14 +51,35 @@ interface PickerOption {
   value: string;
   label: string;
   dotColor?: string;
+  icon?: "printer";
 }
 
 const MODEL_OPTIONS: PickerOption[] = [
-  { value: "Photocopy A3", label: "Photocopy A3" },
-  { value: "Photocopy A4", label: "Photocopy A4" },
-  { value: "Printer Laser", label: "Printer Laser" },
-  { value: "Printer Multifungsi", label: "Printer Multifungsi" },
-  { value: "Scanner", label: "Scanner" },
+  {
+    value: "Canon imageRUNNER 2625i",
+    label: "Canon imageRUNNER 2625i",
+    icon: "printer",
+  },
+  {
+    value: "Canon imageRUNNER 2630i",
+    label: "Canon imageRUNNER 2630i",
+    icon: "printer",
+  },
+  {
+    value: "Canon imageRUNNER 2645i",
+    label: "Canon imageRUNNER 2645i",
+    icon: "printer",
+  },
+  {
+    value: "Canon imageRUNNER 2730i",
+    label: "Canon imageRUNNER 2730i",
+    icon: "printer",
+  },
+  {
+    value: "Canon imageRUNNER ADV 4525i",
+    label: "Canon imageRUNNER ADV 4525i",
+    icon: "printer",
+  },
 ];
 
 const CUSTOMER_OPTIONS: PickerOption[] = [
@@ -112,13 +136,15 @@ function formatDisplayDate(isoDate: string): string {
 }
 
 /* =========================================================
-   OPTION PICKER BOTTOM SHEET (DRAG-TO-DISMISS + GPU ONLY)
+   OPTION PICKER BOTTOM SHEET (DRAG-TO-DISMISS + SEARCHABLE)
 ========================================================= */
 function OptionPickerSheet({
   isOpen,
   title,
   options,
   selectedValue,
+  searchable = false,
+  searchPlaceholder = "Cari...",
   onSelect,
   onClose,
   isDark,
@@ -127,6 +153,8 @@ function OptionPickerSheet({
   title: string;
   options: PickerOption[];
   selectedValue: string;
+  searchable?: boolean;
+  searchPlaceholder?: string;
   onSelect: (value: string) => void;
   onClose: () => void;
   isDark: boolean;
@@ -135,6 +163,7 @@ function OptionPickerSheet({
   const [visible, setVisible] = useState(false);
   const [dragY, setDragY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const selectDelayRef = useRef<number | null>(null);
   const dragRef = useRef({
@@ -146,11 +175,18 @@ function OptionPickerSheet({
     hasDragged: false,
   });
 
+  const filteredOptions = useMemo(() => {
+    if (!searchable || !searchQuery.trim()) return options;
+    const keyword = searchQuery.trim().toLowerCase();
+    return options.filter((opt) => opt.label.toLowerCase().includes(keyword));
+  }, [options, searchable, searchQuery]);
+
   useEffect(() => {
     if (isOpen) {
       setMounted(true);
       setDragY(0);
       setIsDragging(false);
+      setSearchQuery("");
       let raf2 = 0;
       const raf1 = requestAnimationFrame(() => {
         raf2 = requestAnimationFrame(() => setVisible(true));
@@ -166,6 +202,7 @@ function OptionPickerSheet({
     const timer = window.setTimeout(() => {
       setMounted(false);
       setDragY(0);
+      setSearchQuery("");
     }, SHEET_UNMOUNT_MS);
     return () => window.clearTimeout(timer);
   }, [isOpen]);
@@ -190,6 +227,12 @@ function OptionPickerSheet({
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!visible) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
+
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("input, textarea, [data-no-sheet-drag='true']")) {
+      return;
+    }
+
     dragRef.current = {
       pointerId: e.pointerId,
       startY: e.clientY,
@@ -267,6 +310,35 @@ function OptionPickerSheet({
     }, 120);
   };
 
+  const renderLeadingVisual = (option: PickerOption, isActive: boolean): ReactNode => {
+    if (option.dotColor) {
+      return (
+        <span
+          aria-hidden="true"
+          style={{ backgroundColor: option.dotColor }}
+          className="h-[calc(10*var(--u))] w-[calc(10*var(--u))] shrink-0 rounded-full"
+        />
+      );
+    }
+    if (option.icon === "printer") {
+      return (
+        <Printer
+          weight="regular"
+          className={`h-[calc(19*var(--u))] w-[calc(19*var(--u))] shrink-0 ${
+            isActive
+              ? isDark
+                ? "text-[#F2385A]"
+                : "text-[#730217]"
+              : isDark
+                ? "text-[#A1A1AA]"
+                : "text-[#4B4B55]"
+          }`}
+        />
+      );
+    }
+    return null;
+  };
+
   if (!mounted || typeof document === "undefined") return null;
 
   const backdropOpacity = visible
@@ -322,7 +394,7 @@ function OptionPickerSheet({
           }`}
         />
 
-        <div className="mb-[calc(10*var(--u))] flex items-center justify-between">
+        <div className="mb-[calc(12*var(--u))] flex items-center justify-between">
           <h3
             style={{ margin: 0 }}
             className={`font-display text-[calc(16*var(--u))] font-bold tracking-[-0.02em] ${
@@ -348,52 +420,113 @@ function OptionPickerSheet({
           </button>
         </div>
 
-        <div className="max-h-[52dvh] space-y-[calc(6*var(--u))] overflow-y-auto">
-          {options.map((option) => {
-            const isActive = selectedValue === option.value;
-            return (
+        {/* Kolom Pencarian (opsional, aktif untuk Model Mesin) */}
+        {searchable && (
+          <div
+            data-no-sheet-drag="true"
+            className={`mb-[calc(10*var(--u))] flex h-[calc(44*var(--u))] items-center gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(12*var(--u))] transition-colors duration-[240ms] focus-within:border-[#730217] ${
+              isDark
+                ? "border-[#2F2F36] bg-[#141417]"
+                : "border-[#D8D8E0] bg-[#F2F2F2]"
+            }`}
+          >
+            <MagnifyingGlass
+              weight="regular"
+              className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${
+                isDark ? "text-[#A1A1AA]" : "text-[#5A555F]"
+              }`}
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={searchPlaceholder}
+              style={{ fontSize: "calc(13.5 * var(--u))" }}
+              className={`moku-bare-input w-full select-text border-0 bg-transparent outline-none ring-0 shadow-none focus:outline-none focus:ring-0 focus-visible:outline-none placeholder:text-[#8E8E98] ${
+                isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+              }`}
+            />
+            {searchQuery && (
               <button
-                key={option.value}
                 type="button"
-                onClick={() => handleSelect(option.value)}
-                className={`flex w-full cursor-pointer items-center justify-between rounded-[calc(14*var(--u))] px-[calc(14*var(--u))] py-[calc(12*var(--u))] text-left transition-transform duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] ${
-                  isActive
-                    ? isDark
-                      ? "bg-[#381018] font-bold text-[#F2385A]"
-                      : "bg-[#FDF0F2] font-bold text-[#730217]"
-                    : isDark
-                      ? "bg-[#1C1C1F] font-medium text-[#E4E4E7] active:bg-[#26262B]"
-                      : "bg-white font-medium text-[#29232A] active:bg-[#F2F2F2]"
+                aria-label="Hapus pencarian"
+                onClick={() => setSearchQuery("")}
+                className={`flex h-[calc(24*var(--u))] w-[calc(24*var(--u))] shrink-0 cursor-pointer items-center justify-center rounded-full ${
+                  isDark
+                    ? "text-[#A1A1AA] active:bg-[#2A2A2F]"
+                    : "text-[#6E6873] active:bg-[#E4E4EA]"
                 }`}
               >
-                <span className="flex items-center gap-[calc(10*var(--u))] text-[calc(14*var(--u))]">
-                  {option.dotColor && (
-                    <span
-                      aria-hidden="true"
-                      style={{ backgroundColor: option.dotColor }}
-                      className="h-[calc(10*var(--u))] w-[calc(10*var(--u))] shrink-0 rounded-full"
-                    />
-                  )}
-                  {option.label}
-                </span>
+                <X
+                  weight="bold"
+                  className="h-[calc(13*var(--u))] w-[calc(13*var(--u))]"
+                />
+              </button>
+            )}
+          </div>
+        )}
 
-                <span
-                  className={`flex h-[calc(22*var(--u))] w-[calc(22*var(--u))] items-center justify-center rounded-full text-white transition-[transform,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    isDark ? "bg-[#BF0B2C]" : "bg-[#730217]"
+        <div
+          className={`max-h-[50dvh] overflow-y-auto ${
+            searchable
+              ? isDark
+                ? "divide-y divide-[#2A2A2F]"
+                : "divide-y divide-[#F2F2F2]"
+              : "space-y-[calc(6*var(--u))]"
+          }`}
+        >
+          {filteredOptions.length > 0 ? (
+            filteredOptions.map((option) => {
+              const isActive = selectedValue === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => handleSelect(option.value)}
+                  className={`flex w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] px-[calc(12*var(--u))] py-[calc(12*var(--u))] text-left transition-transform duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] ${
+                    searchable ? "rounded-[calc(10*var(--u))]" : "rounded-[calc(14*var(--u))]"
                   } ${
                     isActive
-                      ? "scale-100 opacity-100"
-                      : "pointer-events-none scale-50 opacity-0"
+                      ? isDark
+                        ? "bg-[#381018] font-bold text-[#F2385A]"
+                        : "bg-[#FDF0F2] font-bold text-[#730217]"
+                      : isDark
+                        ? "bg-transparent font-medium text-[#E4E4E7] active:bg-[#26262B]"
+                        : "bg-transparent font-medium text-[#29232A] active:bg-[#F2F2F2]"
                   }`}
                 >
-                  <Check
-                    weight="bold"
-                    className="h-[calc(13*var(--u))] w-[calc(13*var(--u))]"
-                  />
-                </span>
-              </button>
-            );
-          })}
+                  <span className="flex min-w-0 items-center gap-[calc(12*var(--u))] text-[calc(14*var(--u))]">
+                    {renderLeadingVisual(option, isActive)}
+                    <span className="truncate">{option.label}</span>
+                  </span>
+
+                  <span
+                    className={`flex h-[calc(22*var(--u))] w-[calc(22*var(--u))] shrink-0 items-center justify-center rounded-full text-white transition-[transform,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isDark ? "bg-[#BF0B2C]" : "bg-[#730217]"
+                    } ${
+                      isActive
+                        ? "scale-100 opacity-100"
+                        : "pointer-events-none scale-50 opacity-0"
+                    }`}
+                  >
+                    <Check
+                      weight="bold"
+                      className="h-[calc(13*var(--u))] w-[calc(13*var(--u))]"
+                    />
+                  </span>
+                </button>
+              );
+            })
+          ) : (
+            <div className="py-[calc(24*var(--u))] text-center">
+              <p
+                style={{ margin: 0, fontSize: "calc(13 * var(--u))" }}
+                className={isDark ? "text-[#A1A1AA]" : "text-[#6E6873]"}
+              >
+                Model mesin tidak ditemukan.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>,
@@ -616,6 +749,8 @@ export default function CreateEquipmentPage() {
           title: "Pilih Model Mesin",
           options: MODEL_OPTIONS,
           value: machineModel,
+          searchable: true,
+          searchPlaceholder: "Cari model mesin...",
           onSelect: (v: string) => {
             setMachineModel(v);
             setTouched((prev) => ({ ...prev, machineModel: true }));
@@ -626,6 +761,8 @@ export default function CreateEquipmentPage() {
             title: "Pilih Pelanggan",
             options: CUSTOMER_OPTIONS,
             value: customer,
+            searchable: false,
+            searchPlaceholder: "Cari pelanggan...",
             onSelect: (v: string) => {
               setCustomer(v);
               setTouched((prev) => ({ ...prev, customer: true }));
@@ -636,6 +773,8 @@ export default function CreateEquipmentPage() {
               title: "Pilih Teknisi",
               options: TECHNICIAN_OPTIONS,
               value: technician,
+              searchable: false,
+              searchPlaceholder: "Cari teknisi...",
               onSelect: (v: string) => setTechnician(v),
             }
           : activePicker === "status"
@@ -643,6 +782,8 @@ export default function CreateEquipmentPage() {
                 title: "Pilih Status Mesin",
                 options: STATUS_OPTIONS,
                 value: status,
+                searchable: false,
+                searchPlaceholder: "",
                 onSelect: (v: string) => setStatus(v as MachineStatus),
               }
             : null;
@@ -1118,6 +1259,8 @@ export default function CreateEquipmentPage() {
         title={pickerConfig?.title ?? ""}
         options={pickerConfig?.options ?? []}
         selectedValue={pickerConfig?.value ?? ""}
+        searchable={pickerConfig?.searchable ?? false}
+        searchPlaceholder={pickerConfig?.searchPlaceholder ?? "Cari..."}
         onSelect={(val) => pickerConfig?.onSelect(val)}
         onClose={() => setActivePicker(null)}
         isDark={isDark}
