@@ -268,31 +268,6 @@ function extractShortPlaceName(item: {
   return firstSegment || item.display_name?.trim() || "Lokasi Terpilih";
 }
 
-function extractAreaSubtitle(
-  item: NominatimItem,
-  shortName: string
-): string {
-  const addr = item.address;
-  const parts = [
-    addr?.suburb || addr?.city_district || addr?.village,
-    addr?.city || addr?.town || addr?.county,
-  ].filter(
-    (part): part is string =>
-      Boolean(part && part.trim() && part.trim().toLowerCase() !== shortName.toLowerCase())
-  );
-
-  if (parts.length > 0) {
-    return Array.from(new Set(parts)).join(", ");
-  }
-
-  const segments = item.display_name
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s && s.toLowerCase() !== shortName.toLowerCase());
-
-  return segments.slice(0, 2).join(", ");
-}
-
 function toIsoDate(year: number, monthIndex: number, day: number): string {
   const m = String(monthIndex + 1).padStart(2, "0");
   const d = String(day).padStart(2, "0");
@@ -881,7 +856,7 @@ function OptionPickerSheet({
 }
 
 /* =========================================================
-   LOCATION PICKER BOTTOM SHEET (NAMA TEMPAT/BANGUNAN + GPS + GMAPS)
+   LOCATION PICKER BOTTOM SHEET (DETAIL DI PENCARIAN, SIMPAN NAMA TEMPAT)
 ========================================================= */
 function LocationPickerSheet({
   isOpen,
@@ -1257,7 +1232,7 @@ function LocationPickerSheet({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari nama gedung atau tempat..."
+              placeholder="Cari nama gedung, jalan, atau alamat..."
               style={{ fontSize: "calc(13.5 * var(--u))" }}
               className={`moku-bare-input w-full select-text border-0 bg-transparent outline-none ring-0 shadow-none focus:outline-none focus:ring-0 focus-visible:outline-none placeholder:text-[#8E8E98] ${
                 isDark ? "text-[#F2F2F2]" : "text-[#171717]"
@@ -1334,13 +1309,13 @@ function LocationPickerSheet({
               }`}
             >
               {trimmedQuery.length >= 3
-                ? `Saran Tempat (${results.length})`
-                : "Ketik minimal 3 huruf untuk saran tempat"}
+                ? `Saran Lokasi (${results.length})`
+                : "Ketik minimal 3 huruf untuk saran alamat"}
             </span>
           </div>
         </div>
 
-        {/* Daftar Saran Tempat (Fixed Height Container) */}
+        {/* Daftar Saran Lokasi (Alamat Detail, Tersimpan Hanya Nama Tempat) */}
         <div
           data-no-sheet-drag="true"
           style={{ touchAction: "pan-y" }}
@@ -1406,7 +1381,6 @@ function LocationPickerSheet({
             const lat = Number(item.lat);
             const lon = Number(item.lon);
             const shortName = extractShortPlaceName(item);
-            const areaSubtitle = extractAreaSubtitle(item, shortName);
             const mapsUrl = buildGoogleMapsUrl(shortName, lat, lon);
 
             return (
@@ -1421,7 +1395,7 @@ function LocationPickerSheet({
                     lon,
                   })
                 }
-                className={`flex w-full cursor-pointer items-center gap-[calc(10*var(--u))] rounded-[calc(10*var(--u))] px-[calc(10*var(--u))] py-[calc(11*var(--u))] text-left transition-transform duration-[240ms] active:scale-[0.985] ${
+                className={`flex w-full cursor-pointer items-start gap-[calc(10*var(--u))] rounded-[calc(10*var(--u))] px-[calc(10*var(--u))] py-[calc(11*var(--u))] text-left transition-transform duration-[240ms] active:scale-[0.985] ${
                   isDark
                     ? "text-[#E4E4E7] active:bg-[#26262B]"
                     : "text-[#29232A] active:bg-[#F2F2F2]"
@@ -1429,7 +1403,7 @@ function LocationPickerSheet({
               >
                 <MapPin
                   weight="regular"
-                  className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${
+                  className={`mt-[calc(2*var(--u))] h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${
                     isDark ? "text-[#A1A1AA]" : "text-[#5A555F]"
                   }`}
                 />
@@ -1442,16 +1416,14 @@ function LocationPickerSheet({
                   >
                     {renderHighlightedText(shortName, query, isDark)}
                   </span>
-                  {areaSubtitle && (
-                    <span
-                      style={{ fontSize: "calc(11.5 * var(--u))" }}
-                      className={`block truncate ${
-                        isDark ? "text-[#A1A1AA]" : "text-[#6E6873]"
-                      }`}
-                    >
-                      {areaSubtitle}
-                    </span>
-                  )}
+                  <span
+                    style={{ fontSize: "calc(11.5 * var(--u))" }}
+                    className={`mt-[calc(2*var(--u))] line-clamp-2 block leading-snug ${
+                      isDark ? "text-[#A1A1AA]" : "text-[#6E6873]"
+                    }`}
+                  >
+                    {renderHighlightedText(item.display_name, query, isDark)}
+                  </span>
                 </span>
               </button>
             );
@@ -2404,7 +2376,7 @@ export default function CreateEquipmentPage() {
             )}
           </div>
 
-          {/* 4. Lokasi (Nama Tempat/Bangunan + Link Google Maps) */}
+          {/* 4. Lokasi (Detail di Pencarian, Tersimpan Nama Tempat/Bangunan) */}
           <div className="flex flex-col">
             <span
               style={{ fontSize: "calc(13.5 * var(--u))" }}
@@ -2670,7 +2642,7 @@ export default function CreateEquipmentPage() {
         isDark={isDark}
       />
 
-      {/* Bottom Sheet Pencarian Lokasi (Nama Tempat/Bangunan + GPS + Google Maps) */}
+      {/* Bottom Sheet Pencarian Lokasi (Detail di Pencarian, Tersimpan Nama Tempat) */}
       <LocationPickerSheet
         isOpen={activePicker === "location"}
         selectedLocation={machineLocation}
