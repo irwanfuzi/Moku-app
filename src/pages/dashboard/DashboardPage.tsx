@@ -291,12 +291,18 @@ function QuickAction({
   separated?: boolean;
   isDark?: boolean;
 }) {
+  const { navigateWithTransition } = useAppLayout();
+
   return (
-    <Link
-      to={href}
+    <button
+      type="button"
       onContextMenu={blockContextMenu}
-      draggable={false}
-      className={`group flex min-w-0 select-none flex-col items-center justify-start gap-[calc(5*var(--u))] px-[calc(4*var(--u))] text-center [-webkit-touch-callout:none] [-webkit-user-select:none] transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
+      onClick={(event) => {
+        event.currentTarget.blur();
+        triggerHaptic(6);
+        navigateWithTransition(href, "forward");
+      }}
+      className={`group flex min-w-0 cursor-pointer select-none flex-col items-center justify-start gap-[calc(5*var(--u))] px-[calc(4*var(--u))] text-center [-webkit-touch-callout:none] [-webkit-user-select:none] transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
         separated
           ? isDark
             ? "border-l border-[#2A2A2F]"
@@ -320,7 +326,7 @@ function QuickAction({
       >
         {label}
       </span>
-    </Link>
+    </button>
   );
 }
 
@@ -1370,9 +1376,10 @@ function MobileDashboard() {
           <div className="relative mr-[calc(4*var(--u))] flex h-[calc(28*var(--u))] items-center">
             <button
               type="button"
-              onClick={() =>
-                navigateWithTransition("/notifications", "forward")
-              }
+              onClick={(event) => {
+                event.currentTarget.blur();
+                navigateWithTransition("/notifications", "forward");
+              }}
               aria-label={
                 unreadCount > 0
                   ? `Notifikasi (${unreadCount} belum dibaca)`
