@@ -726,7 +726,10 @@ export default function CreateEquipmentPage() {
               Data Mesin
             </h2>
             <p
-              style={{ margin: "calc(2 * var(--u)) 0 0 0", fontSize: "calc(12.5 * var(--u))" }}
+              style={{
+                margin: "calc(2 * var(--u)) 0 0 0",
+                fontSize: "calc(12.5 * var(--u))",
+              }}
               className={`leading-snug ${
                 isDark ? "text-[#A1A1AA]" : "text-[#5A5660]"
               }`}
@@ -769,7 +772,7 @@ export default function CreateEquipmentPage() {
                 onChange={(e) => setMachineNumber(e.target.value)}
                 placeholder="Masukkan nomor mesin"
                 style={{ fontSize: "calc(13.5 * var(--u))" }}
-                className={`w-full select-text bg-transparent outline-none placeholder:text-[#8E8E98] ${
+                className={`moku-bare-input w-full select-text border-0 bg-transparent outline-none ring-0 shadow-none focus:outline-none focus:ring-0 focus-visible:outline-none placeholder:text-[#8E8E98] ${
                   isDark ? "text-[#F2F2F2]" : "text-[#171717]"
                 }`}
               />
@@ -916,7 +919,7 @@ export default function CreateEquipmentPage() {
                 onChange={(e) => setMachineLocation(e.target.value)}
                 placeholder="Masukkan lokasi mesin"
                 style={{ fontSize: "calc(13.5 * var(--u))" }}
-                className={`w-full select-text bg-transparent outline-none placeholder:text-[#8E8E98] ${
+                className={`moku-bare-input w-full select-text border-0 bg-transparent outline-none ring-0 shadow-none focus:outline-none focus:ring-0 focus-visible:outline-none placeholder:text-[#8E8E98] ${
                   isDark ? "text-[#F2F2F2]" : "text-[#171717]"
                 }`}
               />
@@ -1157,6 +1160,13 @@ export default function CreateEquipmentPage() {
         )}
 
       <style>{`
+        .moku-bare-input,
+        .moku-bare-input:focus,
+        .moku-bare-input:focus-visible {
+          outline: none !important;
+          box-shadow: none !important;
+          -webkit-appearance: none;
+        }
         .moku-form-enter {
           animation: moku-form-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
         }
@@ -1208,4 +1218,3 @@ export default function CreateEquipmentPage() {
     </main>
   );
 }
-
