@@ -32,6 +32,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useAppLayout } from "@/components/layout/app-shell";
+import { useAppLanguage, type AppLanguage } from "@/lib/language";
 import {
   loadNotifications,
   subscribeNotifications,
@@ -46,13 +47,33 @@ import { useAppTheme } from "@/lib/theme";
    - Burnt Orange : #EB5513
    - Light Gray   : #F2F2F2
 ========================================================= */
-const MONTHS = [
-  "Agustus 2026",
-  "September 2026",
-  "Oktober 2026",
-  "November 2026",
-  "Desember 2026",
-];
+type MonthKey = "2026-08" | "2026-09" | "2026-10" | "2026-11" | "2026-12";
+type MonitoringStatusKey = "visited" | "unvisited" | "attention";
+type StatusFilterKey = "all" | MonitoringStatusKey;
+
+const MONTH_OPTIONS: { key: MonthKey; labels: Record<AppLanguage, string> }[] =
+  [
+    {
+      key: "2026-08",
+      labels: { id: "Agustus 2026", en: "August 2026" },
+    },
+    {
+      key: "2026-09",
+      labels: { id: "September 2026", en: "September 2026" },
+    },
+    {
+      key: "2026-10",
+      labels: { id: "Oktober 2026", en: "October 2026" },
+    },
+    {
+      key: "2026-11",
+      labels: { id: "November 2026", en: "November 2026" },
+    },
+    {
+      key: "2026-12",
+      labels: { id: "Desember 2026", en: "December 2026" },
+    },
+  ];
 
 const Y_AXIS_TICKS = [20, 16, 12, 8, 4, 0];
 
@@ -72,6 +93,146 @@ const MOBILE_SCALE_VARS = {
   "--u": "clamp(0.72px, min(0.2427vw, 0.1094dvh), 1.06px)",
 } as CSSProperties;
 
+const DASHBOARD_COPY = {
+  id: {
+    desktopTitle: "Dashboard",
+    desktopSubtitle: "Ringkasan aktivitas dan monitoring kunjungan mesin.",
+    notificationsLabel: "Notifikasi",
+    notificationsUnreadAria: (count: number) =>
+      `Notifikasi (${count} belum dibaca)`,
+    roleTechnician: "Teknisi",
+    kpiTotalMachines: "Total Mesin",
+    kpiVisited: "Sudah Dikunjungi",
+    kpiUnvisited: "Belum Dikunjungi",
+    kpiAttention: "Perlu Perhatian",
+    monitoringTitle: "Status Monitoring Mesin",
+    visitsThisMonthTitle: "Kunjungan Bulan Ini",
+    chartLegendVisits: "Kunjungan",
+    chartLegendTarget: "Target",
+    chartTooltipVisits: (day: string, value: number) =>
+      `Kunjungan ${day}: ${value}`,
+    chartTooltipTarget: (day: string, value: number) =>
+      `Target ${day}: ${value}`,
+    machineListTitle: "Daftar Mesin",
+    searchPlaceholder: "Cari nama mesin, pelanggan, atau lokasi...",
+    allStatus: "Semua Status",
+    allCustomers: "Semua Pelanggan",
+    addButton: "Tambah",
+    tableColNo: "No.",
+    tableColCode: "Kode Mesin",
+    tableColName: "Nama Mesin",
+    tableColCustomer: "Pelanggan",
+    tableColStatus: "Status Monitoring",
+    tableColLastVisit: "Kunjungan Terakhir",
+    tableColAction: "Aksi",
+    actionAria: (code: string) => `Aksi ${code}`,
+    actionViewDetail: "Lihat Detail",
+    actionCreateVisit: "Buat Kunjungan",
+    tableEmpty: "Tidak ada data mesin yang sesuai dengan pencarian.",
+    selectPeriodTitle: "Pilih Periode",
+    closeLabel: "Tutup",
+    refreshingAlt: "Memuat ulang MOKU",
+    greetingPrefix: "Halo",
+    mobileSubtitle: "Ringkasan operasional kunjungan unit.",
+    robotAlt: "Ilustrasi robot MOKU membawa printer",
+    activityAlt: "Ilustrasi checklist kunjungan",
+    donutAria: "48 mesin",
+    unitShort: "Mesin",
+    unitCount: (value: number) => `${value} Mesin`,
+    targetVisits: "Target: 40 Kunjungan",
+    totalVisits: "Total Kunjungan",
+    comparedLastMonthLine1: "Dibanding bulan lalu",
+    comparedLastMonthLine2: "(28 kunjungan)",
+    targetAchievement: "Pencapaian Target",
+    quickActionsTitle: "Aksi Cepat",
+    qaNewVisitLine1: "Kunjungan",
+    qaNewVisitLine2: "Baru",
+    qaAddMachineLine1: "Tambah",
+    qaAddMachineLine2: "Mesin",
+    qaReports: "Laporan",
+    qaDownloadReportLine1: "Unduh",
+    qaDownloadReportLine2: "Laporan",
+    attentionTitle: "Mesin Perlu Perhatian",
+    attentionDesc: (month: string) =>
+      `4 mesin belum dikunjungi pada ${month} dan memerlukan tindak lanjut.`,
+    recentActivitiesTitle: "Aktivitas Terbaru",
+    viewAll: "Lihat Semua",
+    footerBrand: "MOKU — Monitoring Operasional Kunjungan Unit",
+  },
+  en: {
+    desktopTitle: "Dashboard",
+    desktopSubtitle: "Summary of machine visit activities and monitoring.",
+    notificationsLabel: "Notifications",
+    notificationsUnreadAria: (count: number) =>
+      `Notifications (${count} unread)`,
+    roleTechnician: "Technician",
+    kpiTotalMachines: "Total Equipment",
+    kpiVisited: "Visited",
+    kpiUnvisited: "Not Visited",
+    kpiAttention: "Needs Attention",
+    monitoringTitle: "Equipment Monitoring Status",
+    visitsThisMonthTitle: "Visits This Month",
+    chartLegendVisits: "Visits",
+    chartLegendTarget: "Target",
+    chartTooltipVisits: (day: string, value: number) =>
+      `Visits ${day}: ${value}`,
+    chartTooltipTarget: (day: string, value: number) =>
+      `Target ${day}: ${value}`,
+    machineListTitle: "Equipment List",
+    searchPlaceholder: "Search machine name, customer, or location...",
+    allStatus: "All Status",
+    allCustomers: "All Customers",
+    addButton: "Add",
+    tableColNo: "No.",
+    tableColCode: "Machine Code",
+    tableColName: "Machine Name",
+    tableColCustomer: "Customer",
+    tableColStatus: "Monitoring Status",
+    tableColLastVisit: "Last Visit",
+    tableColAction: "Action",
+    actionAria: (code: string) => `Action ${code}`,
+    actionViewDetail: "View Details",
+    actionCreateVisit: "Create Visit",
+    tableEmpty: "No equipment data matches your search.",
+    selectPeriodTitle: "Select Period",
+    closeLabel: "Close",
+    refreshingAlt: "Refreshing MOKU",
+    greetingPrefix: "Hello",
+    mobileSubtitle: "Unit visit operational summary.",
+    robotAlt: "MOKU robot carrying printer illustration",
+    activityAlt: "Visit checklist illustration",
+    donutAria: "48 units",
+    unitShort: "Units",
+    unitCount: (value: number) => `${value} Units`,
+    targetVisits: "Target: 40 Visits",
+    totalVisits: "Total Visits",
+    comparedLastMonthLine1: "Compared to last month",
+    comparedLastMonthLine2: "(28 visits)",
+    targetAchievement: "Target Achievement",
+    quickActionsTitle: "Quick Actions",
+    qaNewVisitLine1: "New",
+    qaNewVisitLine2: "Visit",
+    qaAddMachineLine1: "Add",
+    qaAddMachineLine2: "Machine",
+    qaReports: "Reports",
+    qaDownloadReportLine1: "Download",
+    qaDownloadReportLine2: "Report",
+    attentionTitle: "Equipment Needs Attention",
+    attentionDesc: (month: string) =>
+      `4 units have not been visited in ${month} and require follow-up.`,
+    recentActivitiesTitle: "Recent Activities",
+    viewAll: "View All",
+    footerBrand: "MOKU — Unit Visit Operational Monitoring",
+  },
+} as const;
+
+function getMonthLabel(key: MonthKey, language: AppLanguage): string {
+  return (
+    MONTH_OPTIONS.find((item) => item.key === key)?.labels[language] ??
+    MONTH_OPTIONS[2].labels[language]
+  );
+}
+
 function clamp01(v: number) {
   return Math.min(1, Math.max(0, v));
 }
@@ -89,9 +250,20 @@ function triggerHaptic(duration = 8) {
 /* =========================================================
    DASHBOARD DATA
 ========================================================= */
-const monitoringData = [
+const monitoringData: {
+  key: MonitoringStatusKey;
+  labels: Record<AppLanguage, string>;
+  value: number;
+  percentage: number;
+  color: string;
+  darkColor: string;
+  desktopColor: string;
+  badge: string;
+  darkBadge: string;
+}[] = [
   {
-    label: "Sudah Dikunjungi",
+    key: "visited",
+    labels: { id: "Sudah Dikunjungi", en: "Visited" },
     value: 32,
     percentage: 66,
     color: "#730217",
@@ -101,7 +273,8 @@ const monitoringData = [
     darkBadge: "bg-[#381018] text-[#F2385A]",
   },
   {
-    label: "Belum Dikunjungi",
+    key: "unvisited",
+    labels: { id: "Belum Dikunjungi", en: "Not Visited" },
     value: 12,
     percentage: 25,
     color: "#D8D8DE",
@@ -111,7 +284,8 @@ const monitoringData = [
     darkBadge: "bg-[#2A2A2F] text-[#A1A1AA]",
   },
   {
-    label: "Perlu Perhatian",
+    key: "attention",
+    labels: { id: "Perlu Perhatian", en: "Needs Attention" },
     value: 4,
     percentage: 9,
     color: "#F28C0F",
@@ -122,73 +296,97 @@ const monitoringData = [
   },
 ];
 
-const recentActivities = [
+const STATUS_LABELS: Record<MonitoringStatusKey, Record<AppLanguage, string>> =
   {
-    title: "Kunjungan selesai",
+    visited: { id: "Sudah Dikunjungi", en: "Visited" },
+    unvisited: { id: "Belum Dikunjungi", en: "Not Visited" },
+    attention: { id: "Perlu Perhatian", en: "Needs Attention" },
+  };
+
+const recentActivities: {
+  titles: Record<AppLanguage, string>;
+  machine: string;
+  customer: string;
+  times: Record<AppLanguage, string>;
+  status: "success" | "pending";
+}[] = [
+  {
+    titles: { id: "Kunjungan selesai", en: "Visit completed" },
     machine: "MK-004",
     customer: "PT. Citra Jaya",
-    time: "Hari ini",
+    times: { id: "Hari ini", en: "Today" },
     status: "success",
   },
   {
-    title: "Kunjungan selesai",
+    titles: { id: "Kunjungan selesai", en: "Visit completed" },
     machine: "MK-001",
     customer: "PT. Sinar Mandiri",
-    time: "Kemarin",
+    times: { id: "Kemarin", en: "Yesterday" },
     status: "success",
   },
   {
-    title: "Kunjungan dijadwalkan",
+    titles: { id: "Kunjungan dijadwalkan", en: "Visit scheduled" },
     machine: "MK-003",
     customer: "PT. Prima Solusi",
-    time: "14 Okt",
+    times: { id: "14 Okt", en: "Oct 14" },
     status: "pending",
   },
 ];
 
-const desktopMachineRows = [
+const desktopMachineRows: {
+  no: number;
+  code: string;
+  model: string;
+  customer: string;
+  statusKey: MonitoringStatusKey;
+  lastVisit: Record<AppLanguage, string>;
+}[] = [
   {
     no: 1,
     code: "MK-001",
     model: "Photocopy A3",
     customer: "PT. Sinar Mandiri",
-    status: "Sudah Dikunjungi",
-    lastVisit: "12 Okt 2026",
+    statusKey: "visited",
+    lastVisit: { id: "12 Okt 2026", en: "Oct 12, 2026" },
   },
   {
     no: 2,
     code: "MK-002",
     model: "Printer Laser",
     customer: "CV. Multi Jaya",
-    status: "Belum Dikunjungi",
-    lastVisit: "-",
+    statusKey: "unvisited",
+    lastVisit: { id: "-", en: "-" },
   },
   {
     no: 3,
     code: "MK-003",
     model: "Photocopy A4",
     customer: "PT. Prima Solusi",
-    status: "Perlu Perhatian",
-    lastVisit: "5 Okt 2026",
+    statusKey: "attention",
+    lastVisit: { id: "5 Okt 2026", en: "Oct 5, 2026" },
   },
   {
     no: 4,
     code: "MK-004",
     model: "Scanner",
     customer: "PT. Citra Jaya",
-    status: "Sudah Dikunjungi",
-    lastVisit: "10 Okt 2026",
+    statusKey: "visited",
+    lastVisit: { id: "10 Okt 2026", en: "Oct 10, 2026" },
   },
 ];
 
-const desktopVisitChart = [
-  { day: "Sen", visits: 12, target: 10 },
-  { day: "Sel", visits: 14, target: 12 },
-  { day: "Rab", visits: 12, target: 10 },
-  { day: "Kam", visits: 17, target: 15 },
-  { day: "Jum", visits: 10, target: 8 },
-  { day: "Sab", visits: 13, target: 10 },
-  { day: "Min", visits: 17, target: 16 },
+const desktopVisitChart: {
+  days: Record<AppLanguage, string>;
+  visits: number;
+  target: number;
+}[] = [
+  { days: { id: "Sen", en: "Mon" }, visits: 12, target: 10 },
+  { days: { id: "Sel", en: "Tue" }, visits: 14, target: 12 },
+  { days: { id: "Rab", en: "Wed" }, visits: 12, target: 10 },
+  { days: { id: "Kam", en: "Thu" }, visits: 17, target: 15 },
+  { days: { id: "Jum", en: "Fri" }, visits: 10, target: 8 },
+  { days: { id: "Sab", en: "Sat" }, visits: 13, target: 10 },
+  { days: { id: "Min", en: "Sun" }, visits: 17, target: 16 },
 ];
 
 /* =========================================================
@@ -335,21 +533,25 @@ function QuickAction({
 ========================================================= */
 function MonthPickerSheet({
   isOpen,
-  selectedMonth,
+  selectedMonthKey,
   onSelect,
   onClose,
   isDark = false,
+  language,
 }: {
   isOpen: boolean;
-  selectedMonth: string;
-  onSelect: (month: string) => void;
+  selectedMonthKey: MonthKey;
+  onSelect: (monthKey: MonthKey) => void;
   onClose: () => void;
   isDark?: boolean;
+  language: AppLanguage;
 }) {
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
   const [dragY, setDragY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+
+  const copy = DASHBOARD_COPY[language];
 
   const selectDelayRef = useRef<number | null>(null);
   const dragRef = useRef({
@@ -470,8 +672,8 @@ function MonthPickerSheet({
     }
   };
 
-  const handleOptionClick = (month: string) => {
-    onSelect(month);
+  const handleOptionClick = (monthKey: MonthKey) => {
+    onSelect(monthKey);
     if (selectDelayRef.current !== null) {
       window.clearTimeout(selectDelayRef.current);
     }
@@ -492,7 +694,7 @@ function MonthPickerSheet({
       style={MOBILE_SCALE_VARS}
       role="dialog"
       aria-modal="true"
-      aria-label="Pilih Periode"
+      aria-label={copy.selectPeriodTitle}
       className="fixed inset-0 z-[9999] flex items-end justify-center select-none [-webkit-touch-callout:none] [-webkit-user-select:none]"
     >
       {/* Backdrop */}
@@ -544,12 +746,12 @@ function MonthPickerSheet({
               isDark ? "text-[#F2F2F2]" : "text-[#171717]"
             }`}
           >
-            Pilih Periode
+            {copy.selectPeriodTitle}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup"
+            aria-label={copy.closeLabel}
             className={`flex h-[calc(32*var(--u))] w-[calc(32*var(--u))] items-center justify-center rounded-full ${
               isDark
                 ? "text-[#A1A1AA] active:bg-[#2A2A2F]"
@@ -564,13 +766,13 @@ function MonthPickerSheet({
         </div>
 
         <div className="space-y-[calc(6*var(--u))]">
-          {MONTHS.map((month) => {
-            const isActive = selectedMonth === month;
+          {MONTH_OPTIONS.map((month) => {
+            const isActive = selectedMonthKey === month.key;
             return (
               <button
-                key={month}
+                key={month.key}
                 type="button"
-                onClick={() => handleOptionClick(month)}
+                onClick={() => handleOptionClick(month.key)}
                 className={`flex w-full items-center justify-between rounded-[calc(14*var(--u))] px-[calc(14*var(--u))] py-[calc(12*var(--u))] text-left transition-transform duration-200 ease-out active:scale-[0.985] ${
                   isActive
                     ? isDark
@@ -594,7 +796,7 @@ function MonthPickerSheet({
                           : "text-[#7A7480]"
                     }`}
                   />
-                  {month}
+                  {month.labels[language]}
                 </span>
 
                 <span
@@ -626,32 +828,37 @@ function MonthPickerSheet({
 ========================================================= */
 function DesktopDashboard() {
   const unreadCount = useUnreadNotificationCount();
+  const { language } = useAppLanguage();
+  const copy = DASHBOARD_COPY[language];
+
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("Semua Status");
-  const [customerFilter, setCustomerFilter] = useState("Semua Pelanggan");
+  const [statusFilter, setStatusFilter] = useState<StatusFilterKey>("all");
+  const [customerFilter, setCustomerFilter] = useState("all");
   const [openAction, setOpenAction] = useState<string | null>(null);
-  const [desktopMonth, setDesktopMonth] = useState("Oktober 2026");
+  const [desktopMonthKey, setDesktopMonthKey] = useState<MonthKey>("2026-10");
 
   const filteredRows = desktopMachineRows.filter((row) => {
     const query = search.trim().toLowerCase();
+    const statusLabelId = STATUS_LABELS[row.statusKey].id;
+    const statusLabelEn = STATUS_LABELS[row.statusKey].en;
     const matchesSearch =
       !query ||
-      [row.code, row.model, row.customer, row.status].some((value) =>
-        value.toLowerCase().includes(query)
+      [row.code, row.model, row.customer, statusLabelId, statusLabelEn].some(
+        (value) => value.toLowerCase().includes(query)
       );
     const matchesStatus =
-      statusFilter === "Semua Status" || row.status === statusFilter;
+      statusFilter === "all" || row.statusKey === statusFilter;
     const matchesCustomer =
-      customerFilter === "Semua Pelanggan" || row.customer === customerFilter;
+      customerFilter === "all" || row.customer === customerFilter;
 
     return matchesSearch && matchesStatus && matchesCustomer;
   });
 
   const kpis = [
-    { label: "Total Mesin", value: "48", icon: Printer },
-    { label: "Sudah Dikunjungi", value: "32", icon: Check },
-    { label: "Belum Dikunjungi", value: "12", icon: Hourglass },
-    { label: "Perlu Perhatian", value: "4", icon: Warning },
+    { label: copy.kpiTotalMachines, value: "48", icon: Printer },
+    { label: copy.kpiVisited, value: "32", icon: Check },
+    { label: copy.kpiUnvisited, value: "12", icon: Hourglass },
+    { label: copy.kpiAttention, value: "4", icon: Warning },
   ];
 
   const badgeText = unreadCount > 99 ? "99+" : String(unreadCount);
@@ -662,10 +869,10 @@ function DesktopDashboard() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="font-display text-[clamp(26px,2.8vw,34px)] font-extrabold leading-tight tracking-[-0.03em] text-[#730217]">
-            Dashboard
+            {copy.desktopTitle}
           </h1>
           <p className="mt-0.5 text-sm text-[#5A5660] md:text-[15px]">
-            Ringkasan aktivitas dan monitoring kunjungan mesin.
+            {copy.desktopSubtitle}
           </p>
         </div>
 
@@ -673,12 +880,16 @@ function DesktopDashboard() {
           <label className="flex h-[44px] min-w-[175px] items-center gap-2.5 rounded-xl border border-[#E4E4E8] bg-white px-3.5 shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
             <CalendarBlank size={18} className="shrink-0 text-[#4F4B53]" />
             <select
-              value={desktopMonth}
-              onChange={(event) => setDesktopMonth(event.target.value)}
+              value={desktopMonthKey}
+              onChange={(event) =>
+                setDesktopMonthKey(event.target.value as MonthKey)
+              }
               className="w-full cursor-pointer bg-transparent text-sm font-semibold text-[#171717] outline-none"
             >
-              {MONTHS.map((month) => (
-                <option key={month}>{month}</option>
+              {MONTH_OPTIONS.map((month) => (
+                <option key={month.key} value={month.key}>
+                  {month.labels[language]}
+                </option>
               ))}
             </select>
           </label>
@@ -687,8 +898,8 @@ function DesktopDashboard() {
             to="/notifications"
             aria-label={
               unreadCount > 0
-                ? `Notifikasi (${unreadCount} belum dibaca)`
-                : "Notifikasi"
+                ? copy.notificationsUnreadAria(unreadCount)
+                : copy.notificationsLabel
             }
             className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#29232A] transition duration-[260ms] hover:bg-[#F2F2F2]"
           >
@@ -713,7 +924,9 @@ function DesktopDashboard() {
               <strong className="block text-sm font-bold leading-tight text-[#171717]">
                 Budi Santoso
               </strong>
-              <small className="block text-xs text-[#77727A]">Teknisi</small>
+              <small className="block text-xs text-[#77727A]">
+                {copy.roleTechnician}
+              </small>
             </span>
             <CaretDown size={15} weight="bold" className="text-[#77727A]" />
           </Link>
@@ -747,7 +960,7 @@ function DesktopDashboard() {
         {/* Status Monitoring Mesin */}
         <article className="rounded-[18px] border border-[#ECECEF] bg-white p-5 shadow-[0_1px_4px_rgba(41,35,42,0.025)]">
           <h2 className="font-display text-[17px] font-bold tracking-[-0.02em] text-[#171717]">
-            Status Monitoring Mesin
+            {copy.monitoringTitle}
           </h2>
 
           <div className="mt-5 flex flex-col items-center gap-6 sm:flex-row sm:justify-between">
@@ -758,14 +971,14 @@ function DesktopDashboard() {
                   "conic-gradient(from 0deg, #730217 0deg 240deg, #D5D5DA 240deg 330deg, #F28C0F 330deg 360deg)",
               }}
               role="img"
-              aria-label="48 Total Mesin"
+              aria-label={`48 ${copy.kpiTotalMachines}`}
             >
               <div className="absolute inset-[26px] flex flex-col items-center justify-center rounded-full bg-white">
                 <strong className="font-display text-[36px] font-extrabold leading-none tracking-[-0.04em] text-[#111111]">
                   48
                 </strong>
                 <span className="mt-1 text-xs font-medium text-[#66616A]">
-                  Total Mesin
+                  {copy.kpiTotalMachines}
                 </span>
               </div>
             </div>
@@ -773,7 +986,7 @@ function DesktopDashboard() {
             <div className="w-full min-w-0 flex-1 space-y-4 sm:pl-2">
               {monitoringData.map((item) => (
                 <div
-                  key={item.label}
+                  key={item.key}
                   className="flex items-center justify-between gap-3 text-sm"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -782,7 +995,7 @@ function DesktopDashboard() {
                       style={{ backgroundColor: item.desktopColor }}
                     />
                     <span className="truncate font-medium text-[#29232A]">
-                      {item.label}
+                      {item.labels[language]}
                     </span>
                   </div>
                   <strong className="shrink-0 font-bold text-[#171717]">
@@ -798,17 +1011,17 @@ function DesktopDashboard() {
         <article className="rounded-[18px] border border-[#ECECEF] bg-white p-5 shadow-[0_1px_4px_rgba(41,35,42,0.025)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-[17px] font-bold tracking-[-0.02em] text-[#171717]">
-              Kunjungan Bulan Ini
+              {copy.visitsThisMonthTitle}
             </h2>
 
             <div className="flex items-center gap-4 text-xs font-medium text-[#5A5660]">
               <span className="flex items-center gap-1.5">
                 <span className="h-3 w-3 rounded-[3px] bg-[#730217]" />
-                Kunjungan
+                {copy.chartLegendVisits}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="h-3 w-3 rounded-[3px] bg-[#D5D5DA]" />
-                Target
+                {copy.chartLegendTarget}
               </span>
             </div>
           </div>
@@ -833,32 +1046,35 @@ function DesktopDashboard() {
               </div>
 
               <div className="relative z-10 flex flex-1 items-end justify-between gap-2 px-1 pb-6 pt-1 sm:gap-3">
-                {desktopVisitChart.map((item) => (
-                  <div
-                    key={item.day}
-                    className="flex h-full flex-1 flex-col items-center justify-end"
-                  >
-                    <div className="flex h-full w-full items-end justify-center gap-1">
-                      <div
-                        className="w-[38%] max-w-[18px] rounded-t-[4px] bg-[#730217] transition-all duration-300"
-                        style={{ height: `${(item.visits / 20) * 100}%` }}
-                        title={`Kunjungan ${item.day}: ${item.visits}`}
-                      />
-                      <div
-                        className="w-[38%] max-w-[18px] rounded-t-[4px] bg-[#D5D5DA] transition-all duration-300"
-                        style={{ height: `${(item.target / 20) * 100}%` }}
-                        title={`Target ${item.day}: ${item.target}`}
-                      />
+                {desktopVisitChart.map((item) => {
+                  const dayLabel = item.days[language];
+                  return (
+                    <div
+                      key={item.days.id}
+                      className="flex h-full flex-1 flex-col items-center justify-end"
+                    >
+                      <div className="flex h-full w-full items-end justify-center gap-1">
+                        <div
+                          className="w-[38%] max-w-[18px] rounded-t-[4px] bg-[#730217] transition-all duration-300"
+                          style={{ height: `${(item.visits / 20) * 100}%` }}
+                          title={copy.chartTooltipVisits(dayLabel, item.visits)}
+                        />
+                        <div
+                          className="w-[38%] max-w-[18px] rounded-t-[4px] bg-[#D5D5DA] transition-all duration-300"
+                          style={{ height: `${(item.target / 20) * 100}%` }}
+                          title={copy.chartTooltipTarget(dayLabel, item.target)}
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* X-Axis */}
               <div className="flex justify-between px-1 text-center text-xs font-medium text-[#5A5660]">
                 {desktopVisitChart.map((item) => (
-                  <span key={item.day} className="flex-1">
-                    {item.day}
+                  <span key={item.days.id} className="flex-1">
+                    {item.days[language]}
                   </span>
                 ))}
               </div>
@@ -870,7 +1086,7 @@ function DesktopDashboard() {
       {/* Daftar Mesin */}
       <section className="rounded-[18px] border border-[#ECECEF] bg-white p-5 shadow-[0_1px_4px_rgba(41,35,42,0.025)]">
         <h2 className="font-display text-[17px] font-bold tracking-[-0.02em] text-[#171717]">
-          Daftar Mesin
+          {copy.machineListTitle}
         </h2>
 
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
@@ -879,7 +1095,7 @@ function DesktopDashboard() {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Cari nama mesin, pelanggan, atau lokasi..."
+              placeholder={copy.searchPlaceholder}
               className="w-full bg-transparent text-xs text-[#171717] outline-none placeholder:text-[#8E8994] sm:text-sm"
             />
           </label>
@@ -888,13 +1104,19 @@ function DesktopDashboard() {
             <Funnel size={15} className="shrink-0 text-[#5A5660]" />
             <select
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
+              onChange={(event) =>
+                setStatusFilter(event.target.value as StatusFilterKey)
+              }
               className="w-full cursor-pointer bg-transparent text-xs font-medium text-[#29232A] outline-none sm:text-sm"
             >
-              <option>Semua Status</option>
-              <option>Sudah Dikunjungi</option>
-              <option>Belum Dikunjungi</option>
-              <option>Perlu Perhatian</option>
+              <option value="all">{copy.allStatus}</option>
+              <option value="visited">{STATUS_LABELS.visited[language]}</option>
+              <option value="unvisited">
+                {STATUS_LABELS.unvisited[language]}
+              </option>
+              <option value="attention">
+                {STATUS_LABELS.attention[language]}
+              </option>
             </select>
           </label>
 
@@ -905,11 +1127,11 @@ function DesktopDashboard() {
               onChange={(event) => setCustomerFilter(event.target.value)}
               className="w-full cursor-pointer bg-transparent text-xs font-medium text-[#29232A] outline-none sm:text-sm"
             >
-              <option>Semua Pelanggan</option>
-              <option>PT. Sinar Mandiri</option>
-              <option>CV. Multi Jaya</option>
-              <option>PT. Prima Solusi</option>
-              <option>PT. Citra Jaya</option>
+              <option value="all">{copy.allCustomers}</option>
+              <option value="PT. Sinar Mandiri">PT. Sinar Mandiri</option>
+              <option value="CV. Multi Jaya">CV. Multi Jaya</option>
+              <option value="PT. Prima Solusi">PT. Prima Solusi</option>
+              <option value="PT. Citra Jaya">PT. Citra Jaya</option>
             </select>
           </label>
 
@@ -918,7 +1140,7 @@ function DesktopDashboard() {
             className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#730217] px-4 text-xs font-semibold text-white transition duration-[260ms] hover:bg-[#BF0B2C] sm:text-sm"
           >
             <Plus size={16} weight="bold" />
-            Tambah
+            {copy.addButton}
           </Link>
         </div>
 
@@ -926,85 +1148,94 @@ function DesktopDashboard() {
           <table className="w-full min-w-[700px] border-collapse text-left">
             <thead>
               <tr className="border-y border-[#E8E8EC] bg-[#F2F2F2] text-xs font-bold text-[#29232A]">
-                <th className="px-3.5 py-3">No.</th>
-                <th className="px-3.5 py-3">Kode Mesin</th>
-                <th className="px-3.5 py-3">Nama Mesin</th>
-                <th className="px-3.5 py-3">Pelanggan</th>
-                <th className="px-3.5 py-3">Status Monitoring</th>
-                <th className="px-3.5 py-3">Kunjungan Terakhir</th>
-                <th className="px-3.5 py-3 text-center">Aksi</th>
+                <th className="px-3.5 py-3">{copy.tableColNo}</th>
+                <th className="px-3.5 py-3">{copy.tableColCode}</th>
+                <th className="px-3.5 py-3">{copy.tableColName}</th>
+                <th className="px-3.5 py-3">{copy.tableColCustomer}</th>
+                <th className="px-3.5 py-3">{copy.tableColStatus}</th>
+                <th className="px-3.5 py-3">{copy.tableColLastVisit}</th>
+                <th className="px-3.5 py-3 text-center">
+                  {copy.tableColAction}
+                </th>
               </tr>
             </thead>
             <tbody>
-              {filteredRows.map((row) => (
-                <tr
-                  key={row.code}
-                  className="border-b border-[#F2F2F2] text-sm transition duration-[260ms] hover:bg-[#FAFAFA]"
-                >
-                  <td className="px-3.5 py-3.5 text-[#5A5660]">{row.no}</td>
-                  <td className="px-3.5 py-3.5 font-semibold text-[#171717]">
-                    {row.code}
-                  </td>
-                  <td className="px-3.5 py-3.5 text-[#29232A]">{row.model}</td>
-                  <td className="px-3.5 py-3.5 text-[#29232A]">
-                    {row.customer}
-                  </td>
-                  <td className="px-3.5 py-3.5">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                        row.status === "Sudah Dikunjungi"
-                          ? "bg-[#FDF0F2] text-[#730217]"
-                          : row.status === "Perlu Perhatian"
-                            ? "bg-[#FFF3E6] text-[#EB5513]"
-                            : "bg-[#F2F2F2] text-[#55525A]"
-                      }`}
-                    >
-                      {row.status === "Sudah Dikunjungi" ? (
-                        <Check size={13} weight="bold" />
-                      ) : row.status === "Perlu Perhatian" ? (
-                        <Warning size={13} weight="bold" />
-                      ) : (
-                        <Hourglass size={13} weight="bold" />
-                      )}
-                      {row.status}
-                    </span>
-                  </td>
-                  <td className="px-3.5 py-3.5 text-[#29232A]">
-                    {row.lastVisit}
-                  </td>
-                  <td className="relative px-3.5 py-3.5 text-center">
-                    <button
-                      type="button"
-                      aria-label={`Aksi ${row.code}`}
-                      onClick={() =>
-                        setOpenAction(openAction === row.code ? null : row.code)
-                      }
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#5A5660] transition-colors duration-[260ms] hover:bg-[#F2F2F2]"
-                    >
-                      <DotsThreeVertical size={18} weight="bold" />
-                    </button>
+              {filteredRows.map((row) => {
+                const statusLabel = STATUS_LABELS[row.statusKey][language];
+                return (
+                  <tr
+                    key={row.code}
+                    className="border-b border-[#F2F2F2] text-sm transition duration-[260ms] hover:bg-[#FAFAFA]"
+                  >
+                    <td className="px-3.5 py-3.5 text-[#5A5660]">{row.no}</td>
+                    <td className="px-3.5 py-3.5 font-semibold text-[#171717]">
+                      {row.code}
+                    </td>
+                    <td className="px-3.5 py-3.5 text-[#29232A]">
+                      {row.model}
+                    </td>
+                    <td className="px-3.5 py-3.5 text-[#29232A]">
+                      {row.customer}
+                    </td>
+                    <td className="px-3.5 py-3.5">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                          row.statusKey === "visited"
+                            ? "bg-[#FDF0F2] text-[#730217]"
+                            : row.statusKey === "attention"
+                              ? "bg-[#FFF3E6] text-[#EB5513]"
+                              : "bg-[#F2F2F2] text-[#55525A]"
+                        }`}
+                      >
+                        {row.statusKey === "visited" ? (
+                          <Check size={13} weight="bold" />
+                        ) : row.statusKey === "attention" ? (
+                          <Warning size={13} weight="bold" />
+                        ) : (
+                          <Hourglass size={13} weight="bold" />
+                        )}
+                        {statusLabel}
+                      </span>
+                    </td>
+                    <td className="px-3.5 py-3.5 text-[#29232A]">
+                      {row.lastVisit[language]}
+                    </td>
+                    <td className="relative px-3.5 py-3.5 text-center">
+                      <button
+                        type="button"
+                        aria-label={copy.actionAria(row.code)}
+                        onClick={() =>
+                          setOpenAction(
+                            openAction === row.code ? null : row.code
+                          )
+                        }
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#5A5660] transition-colors duration-[260ms] hover:bg-[#F2F2F2]"
+                      >
+                        <DotsThreeVertical size={18} weight="bold" />
+                      </button>
 
-                    {openAction === row.code && (
-                      <div className="absolute right-8 top-11 z-20 w-40 rounded-xl border border-[#E7E2E5] bg-white p-1 text-left shadow-lg">
-                        <Link
-                          to={`/equipment/${row.code}`}
-                          className="block rounded-lg px-3 py-2 text-sm hover:bg-[#F2F2F2]"
-                          onClick={() => setOpenAction(null)}
-                        >
-                          Lihat Detail
-                        </Link>
-                        <Link
-                          to={`/visits/new?equipment=${row.code}`}
-                          className="block rounded-lg px-3 py-2 text-sm hover:bg-[#F2F2F2]"
-                          onClick={() => setOpenAction(null)}
-                        >
-                          Buat Kunjungan
-                        </Link>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                      {openAction === row.code && (
+                        <div className="absolute right-8 top-11 z-20 w-40 rounded-xl border border-[#E7E2E5] bg-white p-1 text-left shadow-lg">
+                          <Link
+                            to={`/equipment/${row.code}`}
+                            className="block rounded-lg px-3 py-2 text-sm hover:bg-[#F2F2F2]"
+                            onClick={() => setOpenAction(null)}
+                          >
+                            {copy.actionViewDetail}
+                          </Link>
+                          <Link
+                            to={`/visits/new?equipment=${row.code}`}
+                            className="block rounded-lg px-3 py-2 text-sm hover:bg-[#F2F2F2]"
+                            onClick={() => setOpenAction(null)}
+                          >
+                            {copy.actionCreateVisit}
+                          </Link>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
 
               {filteredRows.length === 0 && (
                 <tr>
@@ -1012,7 +1243,7 @@ function DesktopDashboard() {
                     colSpan={7}
                     className="px-4 py-10 text-center text-sm text-[#77727A]"
                   >
-                    Tidak ada data mesin yang sesuai dengan pencarian.
+                    {copy.tableEmpty}
                   </td>
                 </tr>
               )}
@@ -1030,8 +1261,12 @@ function DesktopDashboard() {
 function MobileDashboard() {
   const { isPWA, navigateWithTransition } = useAppLayout();
   const { isDark } = useAppTheme();
+  const { language } = useAppLanguage();
   const unreadCount = useUnreadNotificationCount();
-  const [selectedMonth, setSelectedMonth] = useState("Oktober 2026");
+
+  const copy = DASHBOARD_COPY[language];
+
+  const [selectedMonthKey, setSelectedMonthKey] = useState<MonthKey>("2026-10");
   const [isMonthJustChanged, setIsMonthJustChanged] = useState(false);
   const [showMonthPicker, setShowMonthPicker] = useState(false);
 
@@ -1052,6 +1287,7 @@ function MobileDashboard() {
   const showMonthPickerRef = useRef(false);
 
   const isPwaMode = isPWA || detectStandalonePwa();
+  const selectedMonthLabel = getMonthLabel(selectedMonthKey, language);
 
   const openMonthPicker = useCallback(() => {
     triggerHaptic(6);
@@ -1063,10 +1299,10 @@ function MobileDashboard() {
   }, []);
 
   const handleSelectMonth = useCallback(
-    (month: string) => {
+    (monthKey: MonthKey) => {
       triggerHaptic(8);
-      if (month !== selectedMonth) {
-        setSelectedMonth(month);
+      if (monthKey !== selectedMonthKey) {
+        setSelectedMonthKey(monthKey);
         setIsMonthJustChanged(true);
 
         if (monthPulseTimerRef.current !== null) {
@@ -1078,7 +1314,7 @@ function MobileDashboard() {
         }, 950);
       }
     },
-    [selectedMonth]
+    [selectedMonthKey]
   );
 
   useEffect(() => {
@@ -1364,7 +1600,7 @@ function MobileDashboard() {
             >
               <img
                 src="/images/moku/brand/app-icon.png"
-                alt="Ikon MOKU"
+                alt="MOKU"
                 width={64}
                 height={64}
                 draggable={false}
@@ -1382,8 +1618,8 @@ function MobileDashboard() {
               }}
               aria-label={
                 unreadCount > 0
-                  ? `Notifikasi (${unreadCount} belum dibaca)`
-                  : "Notifikasi"
+                  ? copy.notificationsUnreadAria(unreadCount)
+                  : copy.notificationsLabel
               }
               className="relative flex h-[calc(32*var(--u))] w-[calc(32*var(--u))] items-center justify-center rounded-full transition-colors duration-[260ms] active:bg-white/15"
             >
@@ -1449,7 +1685,7 @@ function MobileDashboard() {
               >
                 <img
                   src="/images/moku/brand/app-icon.png"
-                  alt="Memuat ulang MOKU"
+                  alt={copy.refreshingAlt}
                   width={56}
                   height={56}
                   draggable={false}
@@ -1514,17 +1750,17 @@ function MobileDashboard() {
 
             <div className="absolute left-[calc(18*var(--u))] top-[calc(env(safe-area-inset-top)+calc(92*var(--u)))] z-20 w-[calc(100%-calc(36*var(--u)))] pr-[calc(126*var(--u))]">
               <h1 className="whitespace-nowrap font-display text-[calc(19.5*var(--u))] font-bold leading-[1.2] tracking-[-0.03em] text-white">
-                Halo, {formatGreetingName(userName)}
+                {copy.greetingPrefix}, {formatGreetingName(userName)}
               </h1>
               <p className="mt-[calc(5*var(--u))] whitespace-nowrap text-[calc(10.5*var(--u))] font-normal leading-[1.35] tracking-[-0.015em] text-white/85">
-                Ringkasan operasional kunjungan unit.
+                {copy.mobileSubtitle}
               </p>
             </div>
 
             <div className="pointer-events-none absolute bottom-[calc(14*var(--u))] right-[calc(16*var(--u))] z-10 flex h-[calc(126*var(--u))] w-[calc(126*var(--u))] items-end justify-center">
               <img
                 src="/images/moku/illustrations/dashboard-robot-printer.png"
-                alt="Ilustrasi robot MOKU membawa printer"
+                alt={copy.robotAlt}
                 width={420}
                 height={420}
                 draggable={false}
@@ -1541,7 +1777,7 @@ function MobileDashboard() {
             <section className="min-w-0">
               <div className="flex min-w-0 items-center justify-between gap-[calc(8*var(--u))] px-[2px]">
                 <SectionTitle isDark={isDark}>
-                  Status Monitoring Mesin
+                  {copy.monitoringTitle}
                 </SectionTitle>
 
                 <button
@@ -1576,7 +1812,7 @@ function MobileDashboard() {
                     }`}
                   />
                   <span
-                    key={selectedMonth}
+                    key={`${selectedMonthKey}-${language}`}
                     className={`moku-month-swap whitespace-nowrap text-[calc(11.5*var(--u))] font-bold ${
                       isChipHighlighted
                         ? isDark
@@ -1587,7 +1823,7 @@ function MobileDashboard() {
                           : "text-[#171717]"
                     }`}
                   >
-                    {selectedMonth}
+                    {selectedMonthLabel}
                   </span>
                   <CaretDown
                     weight="bold"
@@ -1625,7 +1861,7 @@ function MobileDashboard() {
                           : "conic-gradient(from -32deg, #F28C0F 0deg 32deg, #730217 32deg 270deg, #D8D8DE 270deg 360deg)",
                       }}
                       role="img"
-                      aria-label="48 mesin"
+                      aria-label={copy.donutAria}
                     >
                       <div
                         className={`absolute inset-[15%] flex flex-col items-center justify-center rounded-full ${
@@ -1640,7 +1876,7 @@ function MobileDashboard() {
                         <span
                           className={`mt-[2px] text-[calc(12*var(--u))] font-medium ${secondaryText}`}
                         >
-                          Mesin
+                          {copy.unitShort}
                         </span>
                       </div>
                     </div>
@@ -1649,7 +1885,7 @@ function MobileDashboard() {
                   <div className="min-w-0 space-y-[calc(10*var(--u))]">
                     {monitoringData.map((item) => (
                       <div
-                        key={item.label}
+                        key={item.key}
                         className="grid min-w-0 grid-cols-[calc(11*var(--u))_minmax(0,1fr)_auto_auto] items-center gap-[calc(5*var(--u))]"
                       >
                         <span
@@ -1663,12 +1899,12 @@ function MobileDashboard() {
                         <span
                           className={`min-w-0 truncate text-[calc(12*var(--u))] font-bold tracking-[-0.02em] ${primaryText}`}
                         >
-                          {item.label}
+                          {item.labels[language]}
                         </span>
                         <span
                           className={`whitespace-nowrap text-[calc(11.5*var(--u))] ${secondaryText}`}
                         >
-                          {item.value} Mesin
+                          {copy.unitCount(item.value)}
                         </span>
                         <span
                           className={`min-w-[calc(36*var(--u))] rounded-full px-[calc(6*var(--u))] py-[calc(2.5*var(--u))] text-center text-[calc(10.5*var(--u))] font-bold ${
@@ -1687,7 +1923,9 @@ function MobileDashboard() {
             {/* 2. Kunjungan Bulan Ini */}
             <section className="min-w-0">
               <div className="flex min-w-0 items-center justify-between gap-[calc(8*var(--u))] px-[2px]">
-                <SectionTitle isDark={isDark}>Kunjungan Bulan Ini</SectionTitle>
+                <SectionTitle isDark={isDark}>
+                  {copy.visitsThisMonthTitle}
+                </SectionTitle>
                 <div className="flex shrink-0 items-center gap-[calc(5*var(--u))]">
                   <Target
                     weight="bold"
@@ -1698,7 +1936,7 @@ function MobileDashboard() {
                       isDark ? "text-[#D4D4D8]" : "text-[#29232A]"
                     }`}
                   >
-                    Target: 40 Kunjungan
+                    {copy.targetVisits}
                   </span>
                 </div>
               </div>
@@ -1722,7 +1960,7 @@ function MobileDashboard() {
                         isDark ? "text-[#D4D4D8]" : "text-[#29232A]"
                       }`}
                     >
-                      Total Kunjungan
+                      {copy.totalVisits}
                     </p>
                   </div>
 
@@ -1746,16 +1984,16 @@ function MobileDashboard() {
                           isDark ? "text-[#A1A1AA]" : "text-[#3F3A42]"
                         }`}
                       >
-                        Dibanding bulan lalu
+                        {copy.comparedLastMonthLine1}
                         <br />
-                        (28 kunjungan)
+                        {copy.comparedLastMonthLine2}
                       </p>
                     </div>
 
                     <div className="-my-[calc(12*var(--u))] flex h-[calc(94*var(--u))] w-full max-w-[calc(104*var(--u))] items-center justify-center justify-self-end">
                       <img
                         src="/images/moku/illustrations/dashboard-activity.png"
-                        alt="Ilustrasi checklist kunjungan"
+                        alt={copy.activityAlt}
                         width={240}
                         height={240}
                         draggable={false}
@@ -1770,7 +2008,7 @@ function MobileDashboard() {
                     <p
                       className={`text-[calc(12.5*var(--u))] font-bold ${primaryText}`}
                     >
-                      Pencapaian Target
+                      {copy.targetAchievement}
                     </p>
                     <p
                       className={`font-display text-[calc(12.5*var(--u))] font-extrabold ${strongNumberText}`}
@@ -1797,7 +2035,9 @@ function MobileDashboard() {
             {/* 3. Aksi Cepat */}
             <section className="min-w-0">
               <div className="px-[2px]">
-                <SectionTitle isDark={isDark}>Aksi Cepat</SectionTitle>
+                <SectionTitle isDark={isDark}>
+                  {copy.quickActionsTitle}
+                </SectionTitle>
               </div>
 
               <MobileCard
@@ -1810,9 +2050,9 @@ function MobileDashboard() {
                     isDark={isDark}
                     label={
                       <>
-                        Kunjungan
+                        {copy.qaNewVisitLine1}
                         <br />
-                        Baru
+                        {copy.qaNewVisitLine2}
                       </>
                     }
                   >
@@ -1828,9 +2068,9 @@ function MobileDashboard() {
                     isDark={isDark}
                     label={
                       <>
-                        Tambah
+                        {copy.qaAddMachineLine1}
                         <br />
-                        Mesin
+                        {copy.qaAddMachineLine2}
                       </>
                     }
                   >
@@ -1844,7 +2084,7 @@ function MobileDashboard() {
                     href="/reports"
                     separated
                     isDark={isDark}
-                    label="Laporan"
+                    label={copy.qaReports}
                   >
                     <ChartBar
                       weight="bold"
@@ -1858,9 +2098,9 @@ function MobileDashboard() {
                     isDark={isDark}
                     label={
                       <>
-                        Unduh
+                        {copy.qaDownloadReportLine1}
                         <br />
-                        Laporan
+                        {copy.qaDownloadReportLine2}
                       </>
                     }
                   >
@@ -1903,13 +2143,12 @@ function MobileDashboard() {
                 <p
                   className={`font-display text-[calc(14*var(--u))] font-bold leading-[1.2] tracking-[-0.02em] ${primaryText}`}
                 >
-                  Mesin Perlu Perhatian
+                  {copy.attentionTitle}
                 </p>
                 <p
                   className={`mt-[calc(3*var(--u))] text-[calc(11.5*var(--u))] leading-[1.35] ${mutedText}`}
                 >
-                  4 mesin belum dikunjungi pada {selectedMonth} dan memerlukan
-                  tindak lanjut.
+                  {copy.attentionDesc(selectedMonthLabel)}
                 </p>
               </div>
 
@@ -1922,14 +2161,16 @@ function MobileDashboard() {
             {/* 5. Aktivitas Terbaru */}
             <section className="min-w-0">
               <div className="flex min-w-0 items-center justify-between gap-[calc(8*var(--u))] px-[2px]">
-                <SectionTitle isDark={isDark}>Aktivitas Terbaru</SectionTitle>
+                <SectionTitle isDark={isDark}>
+                  {copy.recentActivitiesTitle}
+                </SectionTitle>
                 <Link
                   to="/visit-history"
                   onContextMenu={blockContextMenu}
                   draggable={false}
                   className={`flex shrink-0 select-none items-center gap-0.5 whitespace-nowrap text-[calc(13*var(--u))] font-bold [-webkit-touch-callout:none] transition-opacity duration-[260ms] active:opacity-70 ${accentText}`}
                 >
-                  Lihat Semua
+                  {copy.viewAll}
                   <CaretRight
                     weight="bold"
                     className="h-[calc(16*var(--u))] w-[calc(16*var(--u))]"
@@ -1977,7 +2218,7 @@ function MobileDashboard() {
                       <p
                         className={`truncate text-[calc(13.5*var(--u))] font-bold leading-tight ${primaryText}`}
                       >
-                        {activity.title}
+                        {activity.titles[language]}
                       </p>
                       <p
                         className={`mt-[calc(3*var(--u))] truncate text-[calc(11.5*var(--u))] leading-tight ${
@@ -1991,7 +2232,7 @@ function MobileDashboard() {
                     <span
                       className={`shrink-0 whitespace-nowrap text-[calc(11.5*var(--u))] font-semibold ${mutedText}`}
                     >
-                      {activity.time}
+                      {activity.times[language]}
                     </span>
                   </div>
                 ))}
@@ -2005,7 +2246,7 @@ function MobileDashboard() {
                   isDark ? "text-[#71717A]" : "text-[#8A858C]"
                 }`}
               >
-                MOKU — Monitoring Operasional Kunjungan Unit
+                {copy.footerBrand}
               </p>
               <p
                 className={`mt-[calc(4*var(--u))] text-[calc(10*var(--u))] ${
@@ -2022,10 +2263,11 @@ function MobileDashboard() {
       {/* Bottom Sheet Pilih Periode (Portal ke document.body) */}
       <MonthPickerSheet
         isOpen={showMonthPicker}
-        selectedMonth={selectedMonth}
+        selectedMonthKey={selectedMonthKey}
         onSelect={handleSelectMonth}
         onClose={closeMonthPicker}
         isDark={isDark}
+        language={language}
       />
 
       <style>{`
