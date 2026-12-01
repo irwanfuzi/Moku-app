@@ -1816,7 +1816,7 @@ function MobileDashboard() {
                   </QuickAction>
 
                   <QuickAction
-                    href="/equipment"
+                    href="/equipment/new"
                     separated
                     isDark={isDark}
                     label={
