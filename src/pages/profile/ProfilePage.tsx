@@ -53,7 +53,7 @@ interface ProfileViewProps {
 }
 
 /* =========================================================
-   DESKTOP PROFILE
+   DESKTOP PROFILE (TIDAK DIUBAH)
 ========================================================= */
 function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
   const { navigateWithTransition } = useAppLayout();
@@ -478,7 +478,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
 }
 
 /* =========================================================
-   MOBILE + PWA PROFILE (TIDAK DIUBAH)
+   MOBILE + PWA PROFILE (BEBAS FLICKER GARIS PEMISAH)
 ========================================================= */
 function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
   const { navigateWithTransition } = useAppLayout();
@@ -503,9 +503,10 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
 
   const pageBgClass = isDark ? "bg-[#121214]" : "bg-[#F2F2F2]";
   const sectionTitleClass = isDark ? "text-[#F2F2F2]" : "text-[#171717]";
-  const cardClass = isDark
-    ? "divide-y divide-[#2A2A2F] border-[#2B2B30] bg-[#1C1C1F]"
-    : "divide-y divide-[#F2F2F2] border-[#E8E8EC] bg-white";
+  const cardSurfaceClass = isDark
+    ? "border-[#2B2B30] bg-[#1C1C1F]"
+    : "border-[#E8E8EC] bg-white";
+  const dividerLineClass = isDark ? "bg-[#2A2A2F]" : "bg-[#F2F2F2]";
   const rowActiveClass = isDark ? "active:bg-[#26262B]" : "active:bg-[#F2F2F2]";
   const rowTextClass = isDark ? "text-[#F2F2F2]" : "text-[#171717]";
   const iconClass = isDark ? "text-[#E4E4E7]" : "text-[#1E1E24]";
@@ -522,7 +523,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
     <main
       onContextMenu={blockContextMenu}
       style={MOBILE_SCALE_VARS}
-      className={`min-h-dvh w-full min-w-0 select-none overflow-x-clip pb-[calc(104*var(--u)+env(safe-area-inset-bottom))] [-webkit-touch-callout:none] [-webkit-user-select:none] ${pageBgClass}`}
+      className={`moku-mobile-profile min-h-dvh w-full min-w-0 select-none overflow-x-clip pb-[calc(104*var(--u)+env(safe-area-inset-bottom))] [-webkit-touch-callout:none] [-webkit-user-select:none] ${pageBgClass}`}
     >
       <header className="w-full bg-[#730217] text-white">
         <div
@@ -602,7 +603,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
           </h2>
 
           <div
-            className={`overflow-hidden rounded-[calc(16*var(--u))] border ${cardClass}`}
+            className={`overflow-hidden rounded-[calc(16*var(--u))] border ${cardSurfaceClass}`}
           >
             <button
               type="button"
@@ -610,7 +611,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/account-info", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -627,13 +628,15 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               />
             </button>
 
+            <div aria-hidden="true" className={`h-[1px] w-full ${dividerLineClass}`} />
+
             <button
               type="button"
               onClick={() => {
                 triggerHaptic(6);
                 onTriggerToast("Halaman Akun Terhubung segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -662,7 +665,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
           </h2>
 
           <div
-            className={`overflow-hidden rounded-[calc(16*var(--u))] border ${cardClass}`}
+            className={`overflow-hidden rounded-[calc(16*var(--u))] border ${cardSurfaceClass}`}
           >
             <button
               type="button"
@@ -670,7 +673,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/change-password", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -687,13 +690,15 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               />
             </button>
 
+            <div aria-hidden="true" className={`h-[1px] w-full ${dividerLineClass}`} />
+
             <button
               type="button"
               onClick={() => {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/change-pin", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -710,13 +715,15 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               />
             </button>
 
+            <div aria-hidden="true" className={`h-[1px] w-full ${dividerLineClass}`} />
+
             <button
               type="button"
               onClick={() => {
                 triggerHaptic(6);
                 onTriggerToast("Halaman Kelola Perangkat segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -745,7 +752,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
           </h2>
 
           <div
-            className={`overflow-hidden rounded-[calc(16*var(--u))] border ${cardClass}`}
+            className={`overflow-hidden rounded-[calc(16*var(--u))] border ${cardSurfaceClass}`}
           >
             <button
               type="button"
@@ -753,7 +760,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                 triggerHaptic(6);
                 navigateWithTransition("/notifications", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -769,6 +776,8 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                 className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
+
+            <div aria-hidden="true" className={`h-[1px] w-full ${dividerLineClass}`} />
 
             <div className="flex min-h-[calc(48*var(--u))] items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))]">
               <span
@@ -787,12 +796,12 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                 aria-checked={isDark}
                 aria-label="Mode Gelap"
                 onClick={handleToggleDarkMode}
-                className={`relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 cursor-pointer items-center rounded-full transition-[transform,background-color] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
+                className={`moku-theme-switch relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 cursor-pointer items-center rounded-full transition-[transform,background-color] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
                   isDark ? switchOnBg : switchOffBg
                 }`}
               >
                 <span
-                  className={`inline-block h-[calc(20*var(--u))] w-[calc(20*var(--u))] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.22)] transition-transform duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  className={`moku-theme-switch-thumb inline-block h-[calc(20*var(--u))] w-[calc(20*var(--u))] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.22)] transition-transform duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     isDark
                       ? "translate-x-[calc(22*var(--u))]"
                       : "translate-x-[calc(2*var(--u))]"
@@ -801,13 +810,15 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               </button>
             </div>
 
+            <div aria-hidden="true" className={`h-[1px] w-full ${dividerLineClass}`} />
+
             <button
               type="button"
               onClick={() => {
                 triggerHaptic(6);
                 onTriggerToast("Bahasa aktif: Bahasa Indonesia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -844,7 +855,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
           </h2>
 
           <div
-            className={`overflow-hidden rounded-[calc(16*var(--u))] border ${cardClass}`}
+            className={`overflow-hidden rounded-[calc(16*var(--u))] border ${cardSurfaceClass}`}
           >
             <button
               type="button"
@@ -852,7 +863,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                 triggerHaptic(6);
                 onTriggerToast("Halaman Kebijakan Privasi segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -869,13 +880,15 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               />
             </button>
 
+            <div aria-hidden="true" className={`h-[1px] w-full ${dividerLineClass}`} />
+
             <button
               type="button"
               onClick={() => {
                 triggerHaptic(6);
                 onTriggerToast("Halaman Pusat Bantuan segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -892,6 +905,8 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               />
             </button>
 
+            <div aria-hidden="true" className={`h-[1px] w-full ${dividerLineClass}`} />
+
             <button
               type="button"
               onClick={() => {
@@ -900,7 +915,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   "MOKU — Monitoring Operasional Kunjungan Unit v1.4.0"
                 );
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -925,13 +940,15 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               </span>
             </button>
 
+            <div aria-hidden="true" className={`h-[1px] w-full ${dividerLineClass}`} />
+
             <button
               type="button"
               onClick={() => {
                 triggerHaptic(10);
                 onOpenLogout();
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${logoutActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${logoutActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-semibold ${logoutTextClass}`}
@@ -1076,6 +1093,10 @@ export default function ProfilePage() {
         )}
 
       <style>{`
+        .moku-mobile-profile,
+        .moku-mobile-profile *:not(.moku-theme-switch):not(.moku-theme-switch-thumb) {
+          transition-property: transform, opacity, background-color !important;
+        }
         .moku-profile-enter {
           animation: moku-profile-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
         }
