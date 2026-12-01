@@ -17,6 +17,8 @@ import {
   Buildings,
   CalendarBlank,
   CaretDown,
+  CaretLeft,
+  CaretRight,
   Check,
   CheckCircle,
   CircleNotch,
@@ -43,15 +45,25 @@ const TOAST_VISIBLE_MS = 2800;
 const TOAST_EXIT_MS = 400;
 const TOAST_UNMOUNT_MS = TOAST_EXIT_MS + 40;
 
-type MachineStatus = "Aktif" | "Perlu Perhatian" | "Nonaktif";
-type PickerType = "model" | "customer" | "technician" | "status" | null;
+type MachineStatus =
+  | "Aktif"
+  | "Dalam Perbaikan"
+  | "Tidak Aktif"
+  | "Nonaktif";
+type PickerType =
+  | "model"
+  | "customer"
+  | "technician"
+  | "date"
+  | "status"
+  | null;
 type SavePhase = "idle" | "saving" | "saved";
 
 interface PickerOption {
   value: string;
   label: string;
   dotColor?: string;
-  icon?: "printer";
+  icon?: "printer" | "building" | "user";
 }
 
 const MODEL_OPTIONS: PickerOption[] = [
@@ -83,24 +95,84 @@ const MODEL_OPTIONS: PickerOption[] = [
 ];
 
 const CUSTOMER_OPTIONS: PickerOption[] = [
-  { value: "PT. Sinar Mandiri", label: "PT. Sinar Mandiri" },
-  { value: "CV. Multi Jaya", label: "CV. Multi Jaya" },
-  { value: "PT. Prima Solusi", label: "PT. Prima Solusi" },
-  { value: "PT. Citra Jaya", label: "PT. Citra Jaya" },
+  {
+    value: "PT Sinar Teknologi Indonesia",
+    label: "PT Sinar Teknologi Indonesia",
+    icon: "building",
+  },
+  {
+    value: "PT Global Mandiri Solusi",
+    label: "PT Global Mandiri Solusi",
+    icon: "building",
+  },
+  {
+    value: "CV Maju Bersama Abadi",
+    label: "CV Maju Bersama Abadi",
+    icon: "building",
+  },
+  {
+    value: "PT Cipta Optima Digital",
+    label: "PT Cipta Optima Digital",
+    icon: "building",
+  },
+  {
+    value: "PT Nusantara Print Solution",
+    label: "PT Nusantara Print Solution",
+    icon: "building",
+  },
 ];
 
 const TECHNICIAN_OPTIONS: PickerOption[] = [
-  { value: "Budi Santoso", label: "Budi Santoso" },
-  { value: "Irwan Fuzi Saputra", label: "Irwan Fuzi Saputra" },
-  { value: "Rizky Pratama", label: "Rizky Pratama" },
-  { value: "Dedi Kurniawan", label: "Dedi Kurniawan" },
+  {
+    value: "Andi Pratama",
+    label: "Andi Pratama",
+    icon: "user",
+  },
+  {
+    value: "Budi Santoso",
+    label: "Budi Santoso",
+    icon: "user",
+  },
+  {
+    value: "Cahyo Nugroho",
+    label: "Cahyo Nugroho",
+    icon: "user",
+  },
+  {
+    value: "Deni Setiawan",
+    label: "Deni Setiawan",
+    icon: "user",
+  },
+  {
+    value: "Eko Perdana",
+    label: "Eko Perdana",
+    icon: "user",
+  },
 ];
 
 const STATUS_OPTIONS: PickerOption[] = [
   { value: "Aktif", label: "Aktif", dotColor: "#22C55E" },
-  { value: "Perlu Perhatian", label: "Perlu Perhatian", dotColor: "#F28C0F" },
-  { value: "Nonaktif", label: "Nonaktif", dotColor: "#BF0B2C" },
+  { value: "Dalam Perbaikan", label: "Dalam Perbaikan", dotColor: "#F28C0F" },
+  { value: "Tidak Aktif", label: "Tidak Aktif", dotColor: "#BF0B2C" },
+  { value: "Nonaktif", label: "Nonaktif", dotColor: "#8E8E98" },
 ];
+
+const INDONESIAN_MONTHS = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
+
+const WEEKDAY_LABELS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
 function blockContextMenu(event: MouseEvent<HTMLElement>) {
   event.preventDefault();
@@ -112,27 +184,96 @@ function triggerHaptic(duration: number | number[] = 6) {
   }
 }
 
-function formatDisplayDate(isoDate: string): string {
-  if (!isoDate) return "";
+function toIsoDate(year: number, monthIndex: number, day: number): string {
+  const m = String(monthIndex + 1).padStart(2, "0");
+  const d = String(day).padStart(2, "0");
+  return `${year}-${m}-${d}`;
+}
+
+function parseIsoDate(isoDate: string): {
+  year: number;
+  monthIndex: number;
+  day: number;
+} | null {
+  if (!isoDate) return null;
   const parts = isoDate.split("-");
-  if (parts.length !== 3) return isoDate;
-  const [year, month, day] = parts;
-  const monthNames = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "Mei",
-    "Jun",
-    "Jul",
-    "Agu",
-    "Sep",
-    "Okt",
-    "Nov",
-    "Des",
-  ];
-  const monthIdx = Number(month) - 1;
-  return `${Number(day)} ${monthNames[monthIdx] ?? month} ${year}`;
+  if (parts.length !== 3) return null;
+  const year = Number(parts[0]);
+  const monthIndex = Number(parts[1]) - 1;
+  const day = Number(parts[2]);
+  if (
+    Number.isNaN(year) ||
+    Number.isNaN(monthIndex) ||
+    Number.isNaN(day) ||
+    monthIndex < 0 ||
+    monthIndex > 11 ||
+    day < 1 ||
+    day > 31
+  ) {
+    return null;
+  }
+  return { year, monthIndex, day };
+}
+
+function formatDisplayDate(isoDate: string): string {
+  const parsed = parseIsoDate(isoDate);
+  if (!parsed) return isoDate;
+  return `${parsed.day} ${INDONESIAN_MONTHS[parsed.monthIndex]} ${parsed.year}`;
+}
+
+interface CalendarCell {
+  iso: string;
+  day: number;
+  inCurrentMonth: boolean;
+  isSunday: boolean;
+}
+
+function buildCalendarGrid(year: number, monthIndex: number): CalendarCell[] {
+  const firstDayOfWeek = new Date(year, monthIndex, 1).getDay();
+  const daysInCurrentMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const daysInPrevMonth = new Date(year, monthIndex, 0).getDate();
+
+  const cells: CalendarCell[] = [];
+
+  const prevYear = monthIndex === 0 ? year - 1 : year;
+  const prevMonth = monthIndex === 0 ? 11 : monthIndex - 1;
+  for (let i = firstDayOfWeek - 1; i >= 0; i -= 1) {
+    const day = daysInPrevMonth - i;
+    const colIndex = cells.length % 7;
+    cells.push({
+      iso: toIsoDate(prevYear, prevMonth, day),
+      day,
+      inCurrentMonth: false,
+      isSunday: colIndex === 0,
+    });
+  }
+
+  for (let day = 1; day <= daysInCurrentMonth; day += 1) {
+    const colIndex = cells.length % 7;
+    cells.push({
+      iso: toIsoDate(year, monthIndex, day),
+      day,
+      inCurrentMonth: true,
+      isSunday: colIndex === 0,
+    });
+  }
+
+  const nextYear = monthIndex === 11 ? year + 1 : year;
+  const nextMonth = monthIndex === 11 ? 0 : monthIndex + 1;
+  const totalCells = cells.length <= 35 ? 35 : 42;
+  let nextDay = 1;
+  while (cells.length < totalCells) {
+    const colIndex = cells.length % 7;
+    cells.push({
+      iso: toIsoDate(nextYear, nextMonth, nextDay),
+      day: nextDay,
+      inCurrentMonth: false,
+      isSunday: colIndex === 0,
+    });
+    nextDay += 1;
+  }
+
+  return cells;
 }
 
 /* =========================================================
@@ -145,6 +286,7 @@ function OptionPickerSheet({
   selectedValue,
   searchable = false,
   searchPlaceholder = "Cari...",
+  emptyMessage = "Data tidak ditemukan.",
   onSelect,
   onClose,
   isDark,
@@ -155,6 +297,7 @@ function OptionPickerSheet({
   selectedValue: string;
   searchable?: boolean;
   searchPlaceholder?: string;
+  emptyMessage?: string;
   onSelect: (value: string) => void;
   onClose: () => void;
   isDark: boolean;
@@ -310,7 +453,10 @@ function OptionPickerSheet({
     }, 120);
   };
 
-  const renderLeadingVisual = (option: PickerOption, isActive: boolean): ReactNode => {
+  const renderLeadingVisual = (
+    option: PickerOption,
+    isActive: boolean
+  ): ReactNode => {
     if (option.dotColor) {
       return (
         <span
@@ -320,22 +466,42 @@ function OptionPickerSheet({
         />
       );
     }
+
+    const iconColorClass = isActive
+      ? isDark
+        ? "text-[#F2385A]"
+        : "text-[#730217]"
+      : isDark
+        ? "text-[#A1A1AA]"
+        : "text-[#4B4B55]";
+
     if (option.icon === "printer") {
       return (
         <Printer
           weight="regular"
-          className={`h-[calc(19*var(--u))] w-[calc(19*var(--u))] shrink-0 ${
-            isActive
-              ? isDark
-                ? "text-[#F2385A]"
-                : "text-[#730217]"
-              : isDark
-                ? "text-[#A1A1AA]"
-                : "text-[#4B4B55]"
-          }`}
+          className={`h-[calc(19*var(--u))] w-[calc(19*var(--u))] shrink-0 ${iconColorClass}`}
         />
       );
     }
+
+    if (option.icon === "building") {
+      return (
+        <Buildings
+          weight="regular"
+          className={`h-[calc(19*var(--u))] w-[calc(19*var(--u))] shrink-0 ${iconColorClass}`}
+        />
+      );
+    }
+
+    if (option.icon === "user") {
+      return (
+        <User
+          weight="regular"
+          className={`h-[calc(19*var(--u))] w-[calc(19*var(--u))] shrink-0 ${iconColorClass}`}
+        />
+      );
+    }
+
     return null;
   };
 
@@ -420,7 +586,6 @@ function OptionPickerSheet({
           </button>
         </div>
 
-        {/* Kolom Pencarian (opsional, aktif untuk Model Mesin) */}
         {searchable && (
           <div
             data-no-sheet-drag="true"
@@ -484,7 +649,9 @@ function OptionPickerSheet({
                   type="button"
                   onClick={() => handleSelect(option.value)}
                   className={`flex w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] px-[calc(12*var(--u))] py-[calc(12*var(--u))] text-left transition-transform duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] ${
-                    searchable ? "rounded-[calc(10*var(--u))]" : "rounded-[calc(14*var(--u))]"
+                    searchable
+                      ? "rounded-[calc(10*var(--u))]"
+                      : "rounded-[calc(14*var(--u))]"
                   } ${
                     isActive
                       ? isDark
@@ -523,10 +690,434 @@ function OptionPickerSheet({
                 style={{ margin: 0, fontSize: "calc(13 * var(--u))" }}
                 className={isDark ? "text-[#A1A1AA]" : "text-[#6E6873]"}
               >
-                Model mesin tidak ditemukan.
+                {emptyMessage}
               </p>
             </div>
           )}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+/* =========================================================
+   DATE PICKER BOTTOM SHEET (CALENDAR + DRAG-TO-DISMISS)
+========================================================= */
+function DatePickerSheet({
+  isOpen,
+  selectedDate,
+  onSelectDate,
+  onClose,
+  isDark,
+}: {
+  isOpen: boolean;
+  selectedDate: string;
+  onSelectDate: (isoDate: string) => void;
+  onClose: () => void;
+  isDark: boolean;
+}) {
+  const [mounted, setMounted] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const initialParsed = parseIsoDate(selectedDate);
+  const now = new Date();
+  const [viewYear, setViewYear] = useState(
+    initialParsed?.year ?? now.getFullYear()
+  );
+  const [viewMonth, setViewMonth] = useState(
+    initialParsed?.monthIndex ?? now.getMonth()
+  );
+
+  const selectDelayRef = useRef<number | null>(null);
+  const dragRef = useRef({
+    pointerId: null as number | null,
+    startY: 0,
+    lastY: 0,
+    lastTime: 0,
+    velocity: 0,
+    hasDragged: false,
+  });
+
+  const todayIso = useMemo(() => {
+    const t = new Date();
+    return toIsoDate(t.getFullYear(), t.getMonth(), t.getDate());
+  }, []);
+
+  const cells = useMemo(
+    () => buildCalendarGrid(viewYear, viewMonth),
+    [viewYear, viewMonth]
+  );
+
+  useEffect(() => {
+    if (isOpen) {
+      const parsed = parseIsoDate(selectedDate);
+      const current = new Date();
+      setViewYear(parsed?.year ?? current.getFullYear());
+      setViewMonth(parsed?.monthIndex ?? current.getMonth());
+      setMounted(true);
+      setDragY(0);
+      setIsDragging(false);
+
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setVisible(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
+    }
+
+    setIsDragging(false);
+    setVisible(false);
+    const timer = window.setTimeout(() => {
+      setMounted(false);
+      setDragY(0);
+    }, SHEET_UNMOUNT_MS);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, selectedDate]);
+
+  useEffect(() => {
+    return () => {
+      if (selectDelayRef.current !== null) {
+        window.clearTimeout(selectDelayRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
+  const handlePrevMonth = () => {
+    triggerHaptic(5);
+    if (viewMonth === 0) {
+      setViewMonth(11);
+      setViewYear((y) => y - 1);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    triggerHaptic(5);
+    if (viewMonth === 11) {
+      setViewMonth(0);
+      setViewYear((y) => y + 1);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
+
+  const handleSelectDay = (iso: string) => {
+    triggerHaptic(6);
+    onSelectDate(iso);
+    if (selectDelayRef.current !== null) {
+      window.clearTimeout(selectDelayRef.current);
+    }
+    selectDelayRef.current = window.setTimeout(() => {
+      onClose();
+      selectDelayRef.current = null;
+    }, 140);
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!visible) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      lastY: e.clientY,
+      lastTime: performance.now(),
+      velocity: 0,
+      hasDragged: false,
+    };
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (d.pointerId !== e.pointerId) return;
+
+    const rawDelta = e.clientY - d.startY;
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastTime);
+    d.velocity = (e.clientY - d.lastY) / dt;
+    d.lastY = e.clientY;
+    d.lastTime = now;
+
+    if (!d.hasDragged) {
+      if (Math.abs(rawDelta) < 6) return;
+      d.hasDragged = true;
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Abaikan jika pointer capture tidak didukung
+      }
+    }
+
+    if (rawDelta >= 0) {
+      setDragY(rawDelta);
+    } else {
+      const pullUp = -rawDelta;
+      setDragY(-28 * (1 - Math.exp(-pullUp / 90)));
+    }
+  };
+
+  const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (d.pointerId !== e.pointerId) return;
+
+    const wasDragged = d.hasDragged;
+    const velocity = d.velocity;
+    const finalDelta = Math.max(0, e.clientY - d.startY);
+
+    if (wasDragged && e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    d.pointerId = null;
+    d.hasDragged = false;
+    if (!wasDragged) return;
+
+    setIsDragging(false);
+
+    if (finalDelta >= 80 || (finalDelta > 24 && velocity >= 0.5)) {
+      onClose();
+    } else {
+      setDragY(0);
+    }
+  };
+
+  if (!mounted || typeof document === "undefined") return null;
+
+  const backdropOpacity = visible
+    ? Math.max(0.08, (isDark ? 0.65 : 0.45) - Math.max(0, dragY) / 480)
+    : 0;
+
+  return createPortal(
+    <div
+      style={MOBILE_SCALE_VARS}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pilih Tanggal Instalasi"
+      onContextMenu={blockContextMenu}
+      className="fixed inset-0 z-[9999] flex select-none items-end justify-center [-webkit-touch-callout:none] [-webkit-user-select:none]"
+    >
+      <div
+        onClick={onClose}
+        style={{
+          opacity: backdropOpacity,
+          transition: isDragging
+            ? "none"
+            : `opacity ${SHEET_TRANSITION_MS}ms ease-out`,
+        }}
+        className="fixed inset-0 bg-black backdrop-blur-[1.5px]"
+      />
+
+      <div
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        style={{
+          touchAction: "none",
+          transform: visible
+            ? `translate3d(0, ${dragY}px, 0)`
+            : "translate3d(0, 105%, 0)",
+          transition: isDragging
+            ? "none"
+            : visible
+              ? `transform ${SHEET_TRANSITION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
+              : `transform ${SHEET_TRANSITION_MS}ms cubic-bezier(0.32, 0.72, 0, 1)`,
+          willChange: "transform",
+        }}
+        className={`relative z-10 -mb-[100px] w-full max-w-[680px] rounded-t-[calc(24*var(--u))] px-[calc(18*var(--u))] pb-[calc(124px+env(safe-area-inset-bottom))] pt-[calc(10*var(--u))] ${
+          isDark
+            ? "border-t border-[#2B2B30] bg-[#1C1C1F] shadow-[0_-8px_30px_rgba(0,0,0,0.5)]"
+            : "bg-white shadow-[0_-8px_30px_rgba(23,23,23,0.18)]"
+        }`}
+      >
+        <div
+          className={`mx-auto mb-[calc(12*var(--u))] h-[calc(4*var(--u))] w-[calc(40*var(--u))] cursor-grab rounded-full active:cursor-grabbing ${
+            isDark ? "bg-[#3F3F46]" : "bg-[#DCDCE2]"
+          }`}
+        />
+
+        {/* Header Sheet */}
+        <div className="mb-[calc(12*var(--u))] flex items-center justify-between">
+          <h3
+            style={{ margin: 0 }}
+            className={`font-display text-[calc(16*var(--u))] font-bold tracking-[-0.02em] ${
+              isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+            }`}
+          >
+            Pilih Tanggal Instalasi
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup"
+            className={`flex h-[calc(32*var(--u))] w-[calc(32*var(--u))] cursor-pointer items-center justify-center rounded-full transition-colors duration-[240ms] ${
+              isDark
+                ? "text-[#A1A1AA] active:bg-[#2A2A2F]"
+                : "text-[#5A555F] active:bg-[#F2F2F2]"
+            }`}
+          >
+            <X
+              weight="bold"
+              className="h-[calc(18*var(--u))] w-[calc(18*var(--u))]"
+            />
+          </button>
+        </div>
+
+        {/* Navigasi Bulan & Tahun */}
+        <div className="mb-[calc(12*var(--u))] flex items-center justify-between px-[calc(4*var(--u))]">
+          <button
+            type="button"
+            onClick={handlePrevMonth}
+            aria-label="Bulan sebelumnya"
+            className={`flex h-[calc(36*var(--u))] w-[calc(36*var(--u))] cursor-pointer items-center justify-center rounded-full transition-[transform,background-color] duration-[240ms] active:scale-90 ${
+              isDark
+                ? "text-[#E4E4E7] active:bg-[#2A2A2F]"
+                : "text-[#171717] active:bg-[#F2F2F2]"
+            }`}
+          >
+            <CaretLeft
+              weight="bold"
+              className="h-[calc(18*var(--u))] w-[calc(18*var(--u))]"
+            />
+          </button>
+
+          <span
+            style={{ fontSize: "calc(15.5 * var(--u))" }}
+            className={`font-display font-bold tracking-[-0.015em] ${
+              isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+            }`}
+          >
+            {INDONESIAN_MONTHS[viewMonth]} {viewYear}
+          </span>
+
+          <button
+            type="button"
+            onClick={handleNextMonth}
+            aria-label="Bulan berikutnya"
+            className={`flex h-[calc(36*var(--u))] w-[calc(36*var(--u))] cursor-pointer items-center justify-center rounded-full transition-[transform,background-color] duration-[240ms] active:scale-90 ${
+              isDark
+                ? "text-[#E4E4E7] active:bg-[#2A2A2F]"
+                : "text-[#171717] active:bg-[#F2F2F2]"
+            }`}
+          >
+            <CaretRight
+              weight="bold"
+              className="h-[calc(18*var(--u))] w-[calc(18*var(--u))]"
+            />
+          </button>
+        </div>
+
+        {/* Header Nama Hari */}
+        <div className="mb-[calc(6*var(--u))] grid grid-cols-7 text-center">
+          {WEEKDAY_LABELS.map((dayName, idx) => (
+            <span
+              key={dayName}
+              style={{ fontSize: "calc(12 * var(--u))" }}
+              className={`py-[calc(4*var(--u))] font-display font-semibold ${
+                idx === 0
+                  ? "text-[#BF0B2C]"
+                  : isDark
+                    ? "text-[#A1A1AA]"
+                    : "text-[#5A555F]"
+              }`}
+            >
+              {dayName}
+            </span>
+          ))}
+        </div>
+
+        {/* Grid Tanggal */}
+        <div className="grid grid-cols-7 gap-y-[calc(4*var(--u))] text-center">
+          {cells.map((cell) => {
+            const isSelected = selectedDate === cell.iso;
+            const isToday = todayIso === cell.iso;
+
+            return (
+              <div
+                key={cell.iso}
+                className="flex items-center justify-center py-[calc(2*var(--u))]"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSelectDay(cell.iso)}
+                  style={{ fontSize: "calc(13.5 * var(--u))" }}
+                  className={`flex h-[calc(36*var(--u))] w-[calc(36*var(--u))] cursor-pointer items-center justify-center rounded-[calc(10*var(--u))] font-display transition-[transform,background-color,color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 ${
+                    isSelected
+                      ? "bg-[#730217] font-bold text-white"
+                      : !cell.inCurrentMonth
+                        ? isDark
+                          ? "font-normal text-[#52525B]"
+                          : "font-normal text-[#A8A8B2]"
+                        : cell.isSunday
+                          ? "font-semibold text-[#BF0B2C]"
+                          : isToday
+                            ? isDark
+                              ? "border border-[#BF0B2C]/60 font-bold text-[#F2385A]"
+                              : "border border-[#730217]/40 font-bold text-[#730217]"
+                            : isDark
+                              ? "font-medium text-[#F2F2F2] active:bg-[#2A2A2F]"
+                              : "font-medium text-[#171717] active:bg-[#F2F2F2]"
+                  }`}
+                >
+                  {cell.day}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Aksi Bawah: Hari Ini & Hapus */}
+        <div
+          className={`mt-[calc(12*var(--u))] flex items-center justify-between border-t pt-[calc(10*var(--u))] ${
+            isDark ? "border-[#2A2A2F]" : "border-[#F2F2F2]"
+          }`}
+        >
+          {selectedDate ? (
+            <button
+              type="button"
+              onClick={() => handleSelectDay("")}
+              style={{ fontSize: "calc(12.5 * var(--u))" }}
+              className={`cursor-pointer rounded-[calc(8*var(--u))] px-[calc(10*var(--u))] py-[calc(6*var(--u))] font-display font-semibold transition-colors duration-[240ms] ${
+                isDark
+                  ? "text-[#A1A1AA] active:bg-[#2A2A2F]"
+                  : "text-[#6E6873] active:bg-[#F2F2F2]"
+              }`}
+            >
+              Hapus Tanggal
+            </button>
+          ) : (
+            <span />
+          )}
+
+          <button
+            type="button"
+            onClick={() => handleSelectDay(todayIso)}
+            style={{ fontSize: "calc(12.5 * var(--u))" }}
+            className={`cursor-pointer rounded-[calc(8*var(--u))] px-[calc(12*var(--u))] py-[calc(6*var(--u))] font-display font-semibold transition-colors duration-[240ms] ${
+              isDark
+                ? "bg-[#381018] text-[#F2385A] active:bg-[#4A1520]"
+                : "bg-[#FDF0F2] text-[#730217] active:bg-[#F9DDE2]"
+            }`}
+          >
+            Hari Ini
+          </button>
         </div>
       </div>
     </div>,
@@ -570,7 +1161,6 @@ export default function CreateEquipmentPage() {
   } | null>(null);
   const [isToastClosing, setIsToastClosing] = useState(false);
 
-  const dateInputRef = useRef<HTMLInputElement | null>(null);
   const isNavigatingBackRef = useRef(false);
   const toastAutoRef = useRef<number | null>(null);
   const toastExitRef = useRef<number | null>(null);
@@ -665,23 +1255,6 @@ export default function CreateEquipmentPage() {
     return () => document.removeEventListener("ionBackButton", onBack);
   }, [isPageActive, triggerBack]);
 
-  const handleOpenDatePicker = () => {
-    if (isBusy) return;
-    triggerHaptic(5);
-    const input = dateInputRef.current;
-    if (!input) return;
-    if (typeof input.showPicker === "function") {
-      try {
-        input.showPicker();
-        return;
-      } catch {
-        // Fallback ke focus/click
-      }
-    }
-    input.focus();
-    input.click();
-  };
-
   const handleSubmit = () => {
     if (isBusy) return;
 
@@ -729,19 +1302,26 @@ export default function CreateEquipmentPage() {
             ? "border-[#1E4D31] bg-[#13291C] text-[#4ADE80]"
             : "border-[#BBE5C8] bg-[#EAF8EE] text-[#171717]",
         }
-      : status === "Perlu Perhatian"
+      : status === "Dalam Perbaikan"
         ? {
             dot: "#F28C0F",
             box: isDark
               ? "border-[#593A14] bg-[#2D1F0D] text-[#F28C0F]"
               : "border-[#F6D2A2] bg-[#FFF5E8] text-[#171717]",
           }
-        : {
-            dot: "#BF0B2C",
-            box: isDark
-              ? "border-[#5E1926] bg-[#2B1217] text-[#F2385A]"
-              : "border-[#F1B8C2] bg-[#FDF0F2] text-[#171717]",
-          };
+        : status === "Tidak Aktif"
+          ? {
+              dot: "#BF0B2C",
+              box: isDark
+                ? "border-[#5E1926] bg-[#2B1217] text-[#F2385A]"
+                : "border-[#F1B8C2] bg-[#FDF0F2] text-[#171717]",
+            }
+          : {
+              dot: "#8E8E98",
+              box: isDark
+                ? "border-[#32323A] bg-[#1E1E23] text-[#D4D4D8]"
+                : "border-[#D4D4DC] bg-[#F2F2F2] text-[#171717]",
+            };
 
   const pickerConfig =
     activePicker === "model"
@@ -751,6 +1331,7 @@ export default function CreateEquipmentPage() {
           value: machineModel,
           searchable: true,
           searchPlaceholder: "Cari model mesin...",
+          emptyMessage: "Model mesin tidak ditemukan.",
           onSelect: (v: string) => {
             setMachineModel(v);
             setTouched((prev) => ({ ...prev, machineModel: true }));
@@ -761,8 +1342,9 @@ export default function CreateEquipmentPage() {
             title: "Pilih Pelanggan",
             options: CUSTOMER_OPTIONS,
             value: customer,
-            searchable: false,
+            searchable: true,
             searchPlaceholder: "Cari pelanggan...",
+            emptyMessage: "Pelanggan tidak ditemukan.",
             onSelect: (v: string) => {
               setCustomer(v);
               setTouched((prev) => ({ ...prev, customer: true }));
@@ -773,8 +1355,9 @@ export default function CreateEquipmentPage() {
               title: "Pilih Teknisi",
               options: TECHNICIAN_OPTIONS,
               value: technician,
-              searchable: false,
+              searchable: true,
               searchPlaceholder: "Cari teknisi...",
+              emptyMessage: "Teknisi tidak ditemukan.",
               onSelect: (v: string) => setTechnician(v),
             }
           : activePicker === "status"
@@ -784,6 +1367,7 @@ export default function CreateEquipmentPage() {
                 value: status,
                 searchable: false,
                 searchPlaceholder: "",
+                emptyMessage: "",
                 onSelect: (v: string) => setStatus(v as MachineStatus),
               }
             : null;
@@ -1075,44 +1659,36 @@ export default function CreateEquipmentPage() {
             >
               Tanggal Instalasi
             </span>
-            <div className="relative">
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={handleOpenDatePicker}
-                className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${fieldBaseClass}`}
-              >
-                <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
-                  <CalendarBlank
-                    weight="regular"
-                    className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
-                  />
-                  <span
-                    style={{ fontSize: "calc(13.5 * var(--u))" }}
-                    className={`truncate ${
-                      installDate ? labelClass : placeholderClass
-                    }`}
-                  >
-                    {installDate
-                      ? formatDisplayDate(installDate)
-                      : "Pilih tanggal instalasi"}
-                  </span>
-                </span>
-                <CaretDown
-                  weight="bold"
-                  className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => {
+                triggerHaptic(5);
+                setActivePicker("date");
+              }}
+              className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${fieldBaseClass}`}
+            >
+              <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                <CalendarBlank
+                  weight="regular"
+                  className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
                 />
-              </button>
-              <input
-                ref={dateInputRef}
-                type="date"
-                tabIndex={-1}
-                aria-label="Tanggal Instalasi"
-                value={installDate}
-                onChange={(e) => setInstallDate(e.target.value)}
-                className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+                <span
+                  style={{ fontSize: "calc(13.5 * var(--u))" }}
+                  className={`truncate ${
+                    installDate ? labelClass : placeholderClass
+                  }`}
+                >
+                  {installDate
+                    ? formatDisplayDate(installDate)
+                    : "Pilih tanggal instalasi"}
+                </span>
+              </span>
+              <CaretDown
+                weight="bold"
+                className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
               />
-            </div>
+            </button>
           </div>
 
           {/* 6. Teknisi */}
@@ -1253,15 +1829,25 @@ export default function CreateEquipmentPage() {
         </div>
       </div>
 
-      {/* Bottom Sheet Pemilih */}
+      {/* Bottom Sheet Pemilih Opsi (Model, Pelanggan, Teknisi, Status) */}
       <OptionPickerSheet
-        isOpen={activePicker !== null}
+        isOpen={pickerConfig !== null}
         title={pickerConfig?.title ?? ""}
         options={pickerConfig?.options ?? []}
         selectedValue={pickerConfig?.value ?? ""}
         searchable={pickerConfig?.searchable ?? false}
         searchPlaceholder={pickerConfig?.searchPlaceholder ?? "Cari..."}
+        emptyMessage={pickerConfig?.emptyMessage ?? "Data tidak ditemukan."}
         onSelect={(val) => pickerConfig?.onSelect(val)}
+        onClose={() => setActivePicker(null)}
+        isDark={isDark}
+      />
+
+      {/* Bottom Sheet Pemilih Tanggal Instalasi */}
+      <DatePickerSheet
+        isOpen={activePicker === "date"}
+        selectedDate={installDate}
+        onSelectDate={(iso) => setInstallDate(iso)}
         onClose={() => setActivePicker(null)}
         isDark={isDark}
       />
