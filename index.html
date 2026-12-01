@@ -5,14 +5,11 @@
     <meta
       id="moku-viewport"
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover"
     />
     <script>
       (function () {
         try {
-          var host = window.location.hostname;
-          var isMobileHost = host === "moku-mobile.vercel.app";
-          var isDesktopHost = host === "moku-id.vercel.app";
           var vp = document.getElementById("moku-viewport");
           var url = new URL(window.location.href);
 
@@ -60,20 +57,8 @@
                 "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
               );
             }
-            if (isDesktopHost) {
-              document.documentElement.style.visibility = "hidden";
-              window.location.replace(
-                "https://moku-mobile.vercel.app" +
-                  url.pathname +
-                  url.search +
-                  url.hash
-              );
-            }
             return;
           }
-
-          var layoutOverride = url.searchParams.get("moku-layout");
-          if (layoutOverride === "mobile" || layoutOverride === "desktop") return;
 
           var ua = window.navigator.userAgent || "";
           var minScreen = Math.min(
@@ -86,37 +71,13 @@
               ua
             );
 
-          var isTabletOrDesktopDevice = !isPhoneScreen && !hasMobileUa;
-          var isPhoneDesktopSiteChecked =
-            isPhoneScreen && (!hasMobileUa || window.innerWidth >= 900);
-          var shouldUseDesktop =
-            isTabletOrDesktopDevice || isPhoneDesktopSiteChecked;
+          var isDesktop =
+            window.innerWidth >= 900 || (isPhoneScreen && !hasMobileUa);
 
-          if (isMobileHost && shouldUseDesktop) {
-            document.documentElement.style.visibility = "hidden";
-            window.location.replace(
-              "https://moku-id.vercel.app" +
-                url.pathname +
-                url.search +
-                url.hash
-            );
-            return;
-          }
-
-          if (isDesktopHost && !shouldUseDesktop) {
-            document.documentElement.style.visibility = "hidden";
-            window.location.replace(
-              "https://moku-mobile.vercel.app" +
-                url.pathname +
-                url.search +
-                url.hash
-            );
-            return;
-          }
-
-          if (isDesktopHost && shouldUseDesktop && vp && window.innerWidth < 900) {
-            vp.setAttribute("content", "width=1280");
-          }
+          document.documentElement.setAttribute(
+            "data-moku-viewport",
+            isDesktop ? "desktop" : "mobile"
+          );
         } catch (e) {}
       })();
     </script>
