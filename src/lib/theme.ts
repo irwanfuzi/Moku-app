@@ -1,58 +1,98 @@
 import { useEffect, useState } from "react";
+import {
+  detectMokuRuntimeContext,
+  readScopedStorage,
+  writeScopedStorage,
+  type MokuRuntimeContext,
+} from "@/lib/moku-context";
 
 export type AppTheme = "light" | "dark";
 
-const THEME_STORAGE_KEY = "moku-theme";
+const THEME_BASE_KEY = "theme";
 const THEME_EVENT = "moku-theme-change";
 
-export function getStoredTheme(): AppTheme {
+interface ThemeEventDetail {
+  theme: AppTheme;
+  context: MokuRuntimeContext;
+}
+
+export function getStoredTheme(
+  context: MokuRuntimeContext = detectMokuRuntimeContext()
+): AppTheme {
   if (typeof window === "undefined") return "light";
-  try {
-    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === "dark" || saved === "light") return saved;
-  } catch {
-    // ignore storage error
-  }
+  const saved = readScopedStorage(THEME_BASE_KEY, context);
+  if (saved === "dark" || saved === "light") return saved;
   return "light";
 }
 
-export function applyAppTheme(theme: AppTheme) {
+function applyThemeToDocument(theme: AppTheme) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   root.setAttribute("data-theme", theme);
   root.classList.toggle("dark", theme === "dark");
+}
 
-  try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-  } catch {
-    // ignore
-  }
+export function applyAppTheme(
+  theme: AppTheme,
+  context: MokuRuntimeContext = detectMokuRuntimeContext()
+) {
+  if (typeof document === "undefined") return;
 
-  window.dispatchEvent(new CustomEvent<AppTheme>(THEME_EVENT, { detail: theme }));
+  applyThemeToDocument(theme);
+  writeScopedStorage(THEME_BASE_KEY, theme, context);
+
+  window.dispatchEvent(
+    new CustomEvent<ThemeEventDetail>(THEME_EVENT, {
+      detail: { theme, context },
+    })
+  );
 }
 
 export function useAppTheme() {
   const [theme, setThemeState] = useState<AppTheme>(() => getStoredTheme());
 
   useEffect(() => {
-    applyAppTheme(theme);
+    const activeContext = detectMokuRuntimeContext();
+    applyThemeToDocument(theme);
+    writeScopedStorage(THEME_BASE_KEY, theme, activeContext);
   }, [theme]);
 
   useEffect(() => {
     const handleSync = (ev: Event) => {
-      const next = (ev as CustomEvent<AppTheme>).detail;
-      if (next === "dark" || next === "light") {
-        setThemeState(next);
+      const detail = (ev as CustomEvent<ThemeEventDetail>).detail;
+      if (!detail) return;
+      const currentContext = detectMokuRuntimeContext();
+      if (
+        detail.context === currentContext &&
+        (detail.theme === "dark" || detail.theme === "light")
+      ) {
+        setThemeState(detail.theme);
+        applyThemeToDocument(detail.theme);
       }
     };
+
+    const handleContextSwitch = () => {
+      const nextTheme = getStoredTheme(detectMokuRuntimeContext());
+      setThemeState(nextTheme);
+      applyThemeToDocument(nextTheme);
+    };
+
     window.addEventListener(THEME_EVENT, handleSync);
-    return () => window.removeEventListener(THEME_EVENT, handleSync);
+    window.addEventListener("resize", handleContextSwitch);
+    window.addEventListener("orientationchange", handleContextSwitch);
+
+    return () => {
+      window.removeEventListener(THEME_EVENT, handleSync);
+      window.removeEventListener("resize", handleContextSwitch);
+      window.removeEventListener("orientationchange", handleContextSwitch);
+    };
   }, []);
 
   const toggleTheme = () => {
+    const activeContext = detectMokuRuntimeContext();
     const next: AppTheme = theme === "dark" ? "light" : "dark";
     setThemeState(next);
-    applyAppTheme(next);
+    applyAppTheme(next, activeContext);
     return next;
   };
 
@@ -60,8 +100,9 @@ export function useAppTheme() {
     theme,
     isDark: theme === "dark",
     setTheme: (next: AppTheme) => {
+      const activeContext = detectMokuRuntimeContext();
       setThemeState(next);
-      applyAppTheme(next);
+      applyAppTheme(next, activeContext);
     },
     toggleTheme,
   };
