@@ -7,21 +7,21 @@ export type MokuRuntimeContext =
 export type MokuViewportBucket = "mobile" | "desktop";
 
 const MOBILE_BREAKPOINT_PX = 900;
-const TABLET_MIN_SCREEN_PX = 600;
+const PHONE_MAX_SCREEN_PX = 600;
 const PWA_SESSION_LOCK_KEY = "moku:session:pwa-lock";
 const PWA_VIEWPORT_CONTENT =
-  "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover";
-const DESKTOP_HOST_VIEWPORT_CONTENT = "width=1280";
-
-const MOKU_MOBILE_ORIGIN = "https://moku-mobile.vercel.app";
-const MOKU_DESKTOP_ORIGIN = "https://moku-id.vercel.app";
+  "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover";
 
 const memoryFallback = new Map<string, string>();
-let isRedirectingDomain = false;
 let isViewportListenerAttached = false;
 
 function isPwaDisplayMode(): boolean {
   if (typeof window === "undefined") return false;
+
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("source") === "pwa") {
+    return true;
+  }
 
   const matchesDisplayMode =
     window.matchMedia?.("(display-mode: standalone)").matches === true ||
@@ -82,20 +82,14 @@ function setViewportMetaContent(content: string): void {
   }
 }
 
-function getDeviceClassification(): {
-  isPhoneScreen: boolean;
-  hasMobileUa: boolean;
+function getDeviceSignals(): {
   isTouchDevice: boolean;
-  isTabletOrDesktopDevice: boolean;
-  isPhoneDesktopSiteChecked: boolean;
+  isPhoneDesktopSiteRequested: boolean;
 } {
   if (typeof window === "undefined") {
     return {
-      isPhoneScreen: true,
-      hasMobileUa: true,
-      isTouchDevice: true,
-      isTabletOrDesktopDevice: false,
-      isPhoneDesktopSiteChecked: false,
+      isTouchDevice: false,
+      isPhoneDesktopSiteRequested: false,
     };
   }
 
@@ -105,59 +99,54 @@ function getDeviceClassification(): {
     window.screen?.height || window.innerHeight
   );
 
-  const isPhoneScreen = minScreen > 0 && minScreen < TABLET_MIN_SCREEN_PX;
+  const isPhoneScreen = minScreen > 0 && minScreen < PHONE_MAX_SCREEN_PX;
   const hasMobileUa =
     /iPhone|iPod|Android.*Mobile|Windows Phone|BlackBerry|Opera Mini|IEMobile/i.test(
       ua
     );
+
   const isTouchDevice =
     hasMobileUa ||
     (/Android|iPad|Macintosh/i.test(ua) &&
       (window.navigator?.maxTouchPoints ?? 0) > 1);
 
-  // Tablet (layar fisik >= 600px, iPad, atau Android non-Mobile) maupun PC otomatis Desktop
-  const isTabletOrDesktopDevice = !isPhoneScreen && !hasMobileUa;
-
-  // Pada HP: Situs Desktop aktif jika UA berubah ke Desktop UA (tanpa "Mobile") atau viewport >= 900px
-  const isPhoneDesktopSiteChecked =
-    isPhoneScreen && (!hasMobileUa || window.innerWidth >= MOBILE_BREAKPOINT_PX);
+  // Saat mode "Situs Desktop" dicentang di browser HP, Chrome/Safari mengganti UA ke Desktop UA (menghapus token "Mobile")
+  const isPhoneDesktopSiteRequested = isPhoneScreen && !hasMobileUa;
 
   return {
-    isPhoneScreen,
-    hasMobileUa,
     isTouchDevice,
-    isTabletOrDesktopDevice,
-    isPhoneDesktopSiteChecked,
+    isPhoneDesktopSiteRequested,
   };
 }
 
 export function detectMokuRuntimeContext(): MokuRuntimeContext {
   if (typeof window === "undefined") return "mobile-web";
 
-  // 1. Kunci mutlak konteks PWA agar kebal terhadap mode Situs Desktop Chrome Android
+  // 1. Kunci mutlak konteks PWA agar selalu berjalan dalam tampilan Mobile + PWA
   if (isPwaDisplayMode() || readSessionFlag(PWA_SESSION_LOCK_KEY)) {
     writeSessionFlag(PWA_SESSION_LOCK_KEY, true);
     return "pwa";
   }
 
-  const {
-    isTouchDevice,
-    isTabletOrDesktopDevice,
-    isPhoneDesktopSiteChecked,
-  } = getDeviceClassification();
+  const { isTouchDevice, isPhoneDesktopSiteRequested } = getDeviceSignals();
 
-  // 2. Tablet atau PC otomatis masuk mode Desktop
-  if (isTabletOrDesktopDevice) {
-    return isTouchDevice ? "mobile-desktop-mode" : "desktop-web";
-  }
-
-  // 3. HP yang mencentang Situs Desktop masuk mobile-desktop-mode
-  if (isPhoneDesktopSiteChecked) {
+  // 2. Mode Situs Desktop aktif pada HP -> selalu masuk konteks mobile-desktop-mode (Desktop)
+  if (isPhoneDesktopSiteRequested) {
     return "mobile-desktop-mode";
   }
 
-  // 4. HP tanpa centang Situs Desktop masuk mobile-web
-  return "mobile-web";
+  // 3. Lebar viewport < 900px pada browser non-desktop-site -> Mobile Web
+  if (window.innerWidth < MOBILE_BREAKPOINT_PX) {
+    return "mobile-web";
+  }
+
+  // 4. Lebar viewport >= 900px pada perangkat sentuh (Tablet / Situs Desktop) -> mobile-desktop-mode
+  if (isTouchDevice) {
+    return "mobile-desktop-mode";
+  }
+
+  // 5. Lebar viewport >= 900px pada PC / Laptop -> desktop-web
+  return "desktop-web";
 }
 
 export function detectMokuViewportBucket(
@@ -167,47 +156,6 @@ export function detectMokuViewportBucket(
     return "mobile";
   }
   return "desktop";
-}
-
-function triggerInstantDomainSwitch(targetUrl: string): void {
-  if (typeof window === "undefined" || isRedirectingDomain) return;
-  isRedirectingDomain = true;
-
-  if (typeof document !== "undefined") {
-    document.documentElement.style.visibility = "hidden";
-  }
-
-  window.location.replace(targetUrl);
-}
-
-function syncMokuDomainByContext(context: MokuRuntimeContext): void {
-  if (typeof window === "undefined" || isRedirectingDomain) return;
-
-  const { hostname, pathname, search, hash } = window.location;
-  const isMobileHost = hostname === "moku-mobile.vercel.app";
-  const isDesktopHost = hostname === "moku-id.vercel.app";
-
-  if (!isMobileHost && !isDesktopHost) return;
-
-  const url = new URL(window.location.href);
-  const layoutOverride = url.searchParams.get("moku-layout");
-  if (layoutOverride === "mobile" || layoutOverride === "desktop") return;
-
-  const suffix = `${pathname}${search}${hash}`;
-
-  // Tablet / PC atau HP yang mencentang Situs Desktop -> wajib di moku-id.vercel.app
-  if (
-    isMobileHost &&
-    (context === "mobile-desktop-mode" || context === "desktop-web")
-  ) {
-    triggerInstantDomainSwitch(`${MOKU_DESKTOP_ORIGIN}${suffix}`);
-    return;
-  }
-
-  // HP tanpa centang Situs Desktop (atau PWA) -> wajib di moku-mobile.vercel.app
-  if (isDesktopHost && (context === "mobile-web" || context === "pwa")) {
-    triggerInstantDomainSwitch(`${MOKU_MOBILE_ORIGIN}${suffix}`);
-  }
 }
 
 function ensureInstantViewportWatcher(): void {
@@ -293,22 +241,14 @@ export function applyMokuContextAttributes(): {
 
   if (context === "pwa") {
     setViewportMetaContent(PWA_VIEWPORT_CONTENT);
-  } else if (
-    typeof window !== "undefined" &&
-    window.location.hostname === "moku-id.vercel.app" &&
-    viewport === "desktop" &&
-    window.innerWidth < MOBILE_BREAKPOINT_PX
-  ) {
-    setViewportMetaContent(DESKTOP_HOST_VIEWPORT_CONTENT);
   }
 
   if (typeof document !== "undefined") {
     const root = document.documentElement;
     root.setAttribute("data-moku-context", context);
     root.setAttribute("data-moku-viewport", viewport);
+    root.style.removeProperty("--u");
   }
-
-  syncMokuDomainByContext(context);
 
   return { context, viewport };
 }
