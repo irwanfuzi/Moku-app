@@ -110,7 +110,6 @@ function getDeviceSignals(): {
     (/Android|iPad|Macintosh/i.test(ua) &&
       (window.navigator?.maxTouchPoints ?? 0) > 1);
 
-  // Saat mode "Situs Desktop" dicentang di browser HP, Chrome/Safari mengganti UA ke Desktop UA (menghapus token "Mobile")
   const isPhoneDesktopSiteRequested = isPhoneScreen && !hasMobileUa;
 
   return {
@@ -122,7 +121,6 @@ function getDeviceSignals(): {
 export function detectMokuRuntimeContext(): MokuRuntimeContext {
   if (typeof window === "undefined") return "mobile-web";
 
-  // 1. Kunci mutlak konteks PWA agar selalu berjalan dalam tampilan Mobile + PWA
   if (isPwaDisplayMode() || readSessionFlag(PWA_SESSION_LOCK_KEY)) {
     writeSessionFlag(PWA_SESSION_LOCK_KEY, true);
     return "pwa";
@@ -130,22 +128,18 @@ export function detectMokuRuntimeContext(): MokuRuntimeContext {
 
   const { isTouchDevice, isPhoneDesktopSiteRequested } = getDeviceSignals();
 
-  // 2. Mode Situs Desktop aktif pada HP -> selalu masuk konteks mobile-desktop-mode (Desktop)
   if (isPhoneDesktopSiteRequested) {
     return "mobile-desktop-mode";
   }
 
-  // 3. Lebar viewport < 900px pada browser non-desktop-site -> Mobile Web
   if (window.innerWidth < MOBILE_BREAKPOINT_PX) {
     return "mobile-web";
   }
 
-  // 4. Lebar viewport >= 900px pada perangkat sentuh (Tablet / Situs Desktop) -> mobile-desktop-mode
   if (isTouchDevice) {
     return "mobile-desktop-mode";
   }
 
-  // 5. Lebar viewport >= 900px pada PC / Laptop -> desktop-web
   return "desktop-web";
 }
 
