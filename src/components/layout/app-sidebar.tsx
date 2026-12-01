@@ -12,6 +12,7 @@ import {
   CaretRight,
   DownloadSimple,
 } from "@phosphor-icons/react";
+import { useAppLanguage, type AppLanguage } from "@/lib/language";
 
 /* =========================================================
    TYPES
@@ -37,41 +38,73 @@ interface BeforeInstallPromptEvent extends Event {
 const INSTALL_STORAGE_KEY = "moku-pwa-installed";
 
 /* =========================================================
-   NAVIGATION
+   NAVIGATION & COPY (ID & EN)
 ========================================================= */
 
-const navigationItems = [
+const NAVIGATION_ITEMS = [
   {
-    label: "Dashboard",
     href: "/",
     icon: House,
+    labels: { id: "Dashboard", en: "Dashboard" },
   },
   {
-    label: "Monitoring",
     href: "/monitoring",
     icon: Monitor,
+    labels: { id: "Monitoring", en: "Monitoring" },
   },
   {
-    label: "Data Mesin",
     href: "/equipment",
     icon: Stack,
+    labels: { id: "Data Mesin", en: "Equipment" },
   },
   {
-    label: "Riwayat Kunjungan",
     href: "/visit-history",
     icon: ClipboardText,
+    labels: { id: "Riwayat Kunjungan", en: "Visit History" },
   },
   {
-    label: "Laporan",
     href: "/reports",
     icon: ChartBar,
+    labels: { id: "Laporan", en: "Reports" },
   },
   {
-    label: "Pengaturan",
     href: "/settings",
     icon: Gear,
+    labels: { id: "Pengaturan", en: "Settings" },
   },
-];
+] as const;
+
+const SIDEBAR_COPY: Record<
+  AppLanguage,
+  {
+    mainNavAria: string;
+    menuNavAria: string;
+    taglineLine1: string;
+    taglineLine2: string;
+    installUnavailable: string;
+    expandSidebar: string;
+    collapseSidebar: string;
+  }
+> = {
+  id: {
+    mainNavAria: "Navigasi utama",
+    menuNavAria: "Menu navigasi",
+    taglineLine1: "Monitoring Operasional",
+    taglineLine2: "Kunjungan Unit",
+    installUnavailable: "Install MOKU belum tersedia di browser ini",
+    expandSidebar: "Perluas sidebar",
+    collapseSidebar: "Perkecil sidebar",
+  },
+  en: {
+    mainNavAria: "Main navigation",
+    menuNavAria: "Navigation menu",
+    taglineLine1: "Unit Visit",
+    taglineLine2: "Operational Monitoring",
+    installUnavailable: "Install MOKU is not available in this browser yet",
+    expandSidebar: "Expand sidebar",
+    collapseSidebar: "Collapse sidebar",
+  },
+};
 
 /* =========================================================
    SIDEBAR COMPONENT
@@ -82,6 +115,8 @@ export default function AppSidebar({
   onToggleCollapse,
 }: AppSidebarProps) {
   const { pathname } = useLocation();
+  const { language } = useAppLanguage();
+  const copy = SIDEBAR_COPY[language];
 
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
@@ -229,7 +264,7 @@ export default function AppSidebar({
 
   const isActive = (href: string) => {
     if (href === "/") {
-      return pathname === "/";
+      return pathname === "/" || pathname === "/dashboard";
     }
 
     return pathname === href || pathname.startsWith(`${href}/`);
@@ -256,7 +291,7 @@ export default function AppSidebar({
           lg:flex
           ${collapsed ? "w-[72px]" : "w-[240px]"}
         `}
-        aria-label="Navigasi utama"
+        aria-label={copy.mainNavAria}
         data-collapsed={collapsed}
       >
         {/* BACKGROUND DECORATION */}
@@ -300,9 +335,9 @@ export default function AppSidebar({
                 />
 
                 <span className="mt-1 text-center text-[12px] font-medium leading-[18px] !text-white">
-                  Monitoring Operasional
+                  {copy.taglineLine1}
                   <br />
-                  Kunjungan Unit
+                  {copy.taglineLine2}
                 </span>
               </>
             )}
@@ -312,7 +347,7 @@ export default function AppSidebar({
         {/* NAVIGATION */}
         <nav
           className="moku-sidebar-scroll relative z-10 min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
-          aria-label="Menu navigasi"
+          aria-label={copy.menuNavAria}
         >
           <div
             className={`
@@ -321,15 +356,16 @@ export default function AppSidebar({
             `}
           >
             <div className="space-y-2">
-              {navigationItems.map((item) => {
+              {NAVIGATION_ITEMS.map((item) => {
                 const active = isActive(item.href);
                 const Icon = item.icon;
+                const label = item.labels[language];
 
                 return (
                   <Link
                     key={item.href}
                     to={item.href}
-                    title={collapsed ? item.label : undefined}
+                    title={collapsed ? label : undefined}
                     aria-current={active ? "page" : undefined}
                     className={`
                       moku-sidebar-link
@@ -364,7 +400,7 @@ export default function AppSidebar({
                           ${active ? "font-semibold" : "font-medium"}
                         `}
                       >
-                        {item.label}
+                        {label}
                       </span>
                     )}
                   </Link>
@@ -386,7 +422,7 @@ export default function AppSidebar({
                   ? "Install MOKU"
                   : installPrompt
                     ? "Install MOKU"
-                    : "Install MOKU belum tersedia di browser ini"
+                    : copy.installUnavailable
               }
               aria-label="Install MOKU"
               className={`
@@ -417,7 +453,7 @@ export default function AppSidebar({
                 <>
                   <img
                     src="/images/moku/brand/app-icon.png"
-                    alt="Maskot MOKU"
+                    alt="MOKU"
                     width={52}
                     height={52}
                     className="h-[52px] w-[52px] shrink-0 object-contain"
@@ -459,8 +495,8 @@ export default function AppSidebar({
                 active:scale-95
                 motion-reduce:transition-none
               `}
-              aria-label={collapsed ? "Perluas sidebar" : "Perkecil sidebar"}
-              title={collapsed ? "Perluas sidebar" : "Perkecil sidebar"}
+              aria-label={collapsed ? copy.expandSidebar : copy.collapseSidebar}
+              title={collapsed ? copy.expandSidebar : copy.collapseSidebar}
             >
               {collapsed ? (
                 <CaretRight size={20} weight="bold" />
