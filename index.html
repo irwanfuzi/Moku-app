@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta
+      id="moku-viewport"
       name="viewport"
       content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover"
     />
@@ -12,6 +13,7 @@
           var host = window.location.hostname;
           var isMobileHost = host === "moku-mobile.vercel.app";
           var isDesktopHost = host === "moku-id.vercel.app";
+          var vp = document.getElementById("moku-viewport");
 
           var isStandalone =
             (window.matchMedia &&
@@ -28,13 +30,6 @@
             try {
               window.sessionStorage.setItem("moku:session:pwa-lock", "1");
             } catch (e) {}
-            var vp = document.querySelector('meta[name="viewport"]');
-            if (vp) {
-              vp.setAttribute(
-                "content",
-                "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover"
-              );
-            }
           } else {
             try {
               if (window.sessionStorage.getItem("moku:session:pwa-lock") === "1") {
@@ -43,33 +38,53 @@
             } catch (e) {}
           }
 
-          if (!isMobileHost && !isDesktopHost) return;
+          if (isStandalone) {
+            if (vp) {
+              vp.setAttribute(
+                "content",
+                "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover"
+              );
+            }
+            if (isDesktopHost) {
+              document.documentElement.style.visibility = "hidden";
+              window.location.replace(
+                "https://moku-mobile.vercel.app" +
+                  window.location.pathname +
+                  window.location.search +
+                  window.location.hash
+              );
+            }
+            return;
+          }
 
           var url = new URL(window.location.href);
           var layoutOverride = url.searchParams.get("moku-layout");
           if (layoutOverride === "mobile" || layoutOverride === "desktop") return;
 
-          var handoff = url.searchParams.get("moku-handoff");
-          if (handoff === "to-desktop" || handoff === "to-mobile") {
-            url.searchParams.delete("moku-handoff");
-            var cleanQs = url.searchParams.toString();
-            window.history.replaceState(
-              {},
-              "",
-              url.pathname + (cleanQs ? "?" + cleanQs : "") + url.hash
+          var ua = window.navigator.userAgent || "";
+          var minScreen = Math.min(
+            window.screen.width || window.innerWidth,
+            window.screen.height || window.innerHeight
+          );
+          var isPhoneScreen = minScreen > 0 && minScreen < 600;
+          var hasMobileUa =
+            /iPhone|iPod|Android.*Mobile|Windows Phone|BlackBerry|Opera Mini|IEMobile/i.test(
+              ua
             );
-            if (
-              (handoff === "to-desktop" && isDesktopHost) ||
-              (handoff === "to-mobile" && isMobileHost)
-            ) {
-              return;
-            }
-          }
 
-          var isDesktopViewport = !isStandalone && window.innerWidth >= 900;
+          // Tablet (layar fisik >= 600px / iPad / Android non-Mobile) atau PC -> selalu Desktop
+          var isTabletOrDesktopDevice = !isPhoneScreen && !hasMobileUa;
 
-          if (isMobileHost && isDesktopViewport) {
-            url.searchParams.set("moku-handoff", "to-desktop");
+          // Pada HP: Situs Desktop aktif jika UA berubah ke Desktop UA (tidak ada "Mobile") ATAU viewport >= 900px
+          var isPhoneDesktopSiteChecked =
+            isPhoneScreen && (!hasMobileUa || window.innerWidth >= 900);
+
+          var shouldUseDesktop =
+            isTabletOrDesktopDevice || isPhoneDesktopSiteChecked;
+
+          // 1. Jika di moku-mobile.vercel.app tapi seharusnya Desktop (Tablet/PC atau Situs Desktop dicentang)
+          if (isMobileHost && shouldUseDesktop) {
+            url.searchParams.set("moku-from", "mobile");
             document.documentElement.style.visibility = "hidden";
             window.location.replace(
               "https://moku-id.vercel.app" +
@@ -81,16 +96,57 @@
             return;
           }
 
-          if (isDesktopHost && !isDesktopViewport) {
-            url.searchParams.set("moku-handoff", "to-mobile");
-            document.documentElement.style.visibility = "hidden";
-            window.location.replace(
-              "https://moku-mobile.vercel.app" +
-                url.pathname +
-                "?" +
-                url.searchParams.toString() +
-                url.hash
-            );
+          // 2. Di moku-id.vercel.app:
+          if (isDesktopHost) {
+            var cameFromMobile = url.searchParams.get("moku-from") === "mobile";
+            if (cameFromMobile) {
+              url.searchParams.delete("moku-from");
+              var cleanQs = url.searchParams.toString();
+              window.history.replaceState(
+                {},
+                "",
+                url.pathname + (cleanQs ? "?" + cleanQs : "") + url.hash
+              );
+              try {
+                window.sessionStorage.setItem("moku:id:was-desktop", "1");
+              } catch (e) {}
+            }
+
+            if (shouldUseDesktop) {
+              try {
+                window.sessionStorage.setItem("moku:id:was-desktop", "1");
+              } catch (e) {}
+              if (vp && window.innerWidth < 900) {
+                vp.setAttribute("content", "width=1280");
+              }
+              return;
+            }
+
+            // Jika sebelumnya dicentang lalu di HP pengguna MELEPAS centang Situs Desktop -> kembali ke moku-mobile
+            var wasDesktop = false;
+            try {
+              wasDesktop =
+                window.sessionStorage.getItem("moku:id:was-desktop") === "1";
+            } catch (e) {}
+
+            if (wasDesktop && !cameFromMobile) {
+              try {
+                window.sessionStorage.removeItem("moku:id:was-desktop");
+              } catch (e) {}
+              document.documentElement.style.visibility = "hidden";
+              window.location.replace(
+                "https://moku-mobile.vercel.app" +
+                  url.pathname +
+                  url.search +
+                  url.hash
+              );
+              return;
+            }
+
+            // Jika dibuka langsung ke moku-id.vercel.app di HP tanpa centang -> tetap tampilkan Desktop (1280px)
+            if (vp) {
+              vp.setAttribute("content", "width=1280");
+            }
           }
         } catch (e) {}
       })();
