@@ -61,6 +61,7 @@ type PickerType =
   | "status"
   | null;
 type SavePhase = "idle" | "saving" | "saved";
+type ViewState = "form" | "exiting-form" | "success";
 
 interface PickerOption {
   value: string;
@@ -708,7 +709,9 @@ function OptionPickerSheet({
           willChange: "transform",
         }}
         className={`relative z-10 -mb-[100px] flex w-full max-w-[680px] flex-col rounded-t-[calc(24*var(--u))] px-[calc(18*var(--u))] pb-[calc(124px+env(safe-area-inset-bottom))] pt-[calc(10*var(--u))] ${
-          searchable ? "h-[calc(440*var(--u)+100px)] max-h-[calc(76dvh+100px)]" : ""
+          searchable
+            ? "h-[calc(440*var(--u)+100px)] max-h-[calc(76dvh+100px)]"
+            : ""
         } ${
           isDark
             ? "border-t border-[#2B2B30] bg-[#1C1C1F] shadow-[0_-8px_30px_rgba(0,0,0,0.5)]"
@@ -747,7 +750,6 @@ function OptionPickerSheet({
           </button>
         </div>
 
-        {/* Kolom Suggestion Search */}
         {searchable && (
           <div data-no-sheet-drag="true" className="shrink-0">
             <div
@@ -807,7 +809,6 @@ function OptionPickerSheet({
           </div>
         )}
 
-        {/* Daftar Opsi / Suggestion List (Tinggi terkunci agar sheet tidak turun) */}
         <div
           data-no-sheet-drag={searchable ? "true" : undefined}
           style={{ touchAction: "pan-y" }}
@@ -1237,7 +1238,6 @@ function LocationPickerSheet({
           }`}
         />
 
-        {/* Header */}
         <div className="mb-[calc(12*var(--u))] flex shrink-0 items-center justify-between">
           <h3
             style={{ margin: 0 }}
@@ -1264,7 +1264,6 @@ function LocationPickerSheet({
           </button>
         </div>
 
-        {/* Kolom Pencarian + Tombol GPS */}
         <div data-no-sheet-drag="true" className="shrink-0">
           <div
             className={`flex h-[calc(44*var(--u))] items-center gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(12*var(--u))] transition-colors duration-[240ms] focus-within:border-[#730217] ${
@@ -1314,7 +1313,6 @@ function LocationPickerSheet({
             )}
           </div>
 
-          {/* Tombol Gunakan Lokasi Saat Ini (GPS) */}
           <button
             type="button"
             disabled={isLocatingGps}
@@ -1366,7 +1364,6 @@ function LocationPickerSheet({
           </div>
         </div>
 
-        {/* Daftar Saran Lokasi (Alamat Detail, Tersimpan Hanya Nama Tempat) */}
         <div
           data-no-sheet-drag="true"
           style={{ touchAction: "pan-y" }}
@@ -1374,7 +1371,6 @@ function LocationPickerSheet({
             isDark ? "divide-y divide-[#2A2A2F]" : "divide-y divide-[#F2F2F2]"
           }`}
         >
-          {/* Opsi langsung pakai teks manual */}
           {trimmedQuery.length > 0 && (
             <button
               type="button"
@@ -1761,7 +1757,6 @@ function DatePickerSheet({
           }`}
         />
 
-        {/* Header Sheet */}
         <div className="mb-[calc(12*var(--u))] flex items-center justify-between">
           <h3
             style={{ margin: 0 }}
@@ -1788,7 +1783,6 @@ function DatePickerSheet({
           </button>
         </div>
 
-        {/* Navigasi Bulan & Tahun */}
         <div className="mb-[calc(12*var(--u))] flex items-center justify-between px-[calc(4*var(--u))]">
           <button
             type="button"
@@ -1832,7 +1826,6 @@ function DatePickerSheet({
           </button>
         </div>
 
-        {/* Header Nama Hari */}
         <div className="mb-[calc(6*var(--u))] grid grid-cols-7 text-center">
           {WEEKDAY_LABELS.map((dayName, idx) => (
             <span
@@ -1851,7 +1844,6 @@ function DatePickerSheet({
           ))}
         </div>
 
-        {/* Grid Tanggal */}
         <div className="grid grid-cols-7 gap-y-[calc(4*var(--u))] text-center">
           {cells.map((cell) => {
             const isSelected = selectedDate === cell.iso;
@@ -1891,7 +1883,6 @@ function DatePickerSheet({
           })}
         </div>
 
-        {/* Aksi Bawah: Hari Ini & Hapus */}
         <div
           className={`mt-[calc(12*var(--u))] flex items-center justify-between border-t pt-[calc(10*var(--u))] ${
             isDark ? "border-[#2A2A2F]" : "border-[#F2F2F2]"
@@ -1964,6 +1955,7 @@ export default function CreateEquipmentPage() {
 
   const [activePicker, setActivePicker] = useState<PickerType>(null);
   const [savePhase, setSavePhase] = useState<SavePhase>("idle");
+  const [viewState, setViewState] = useState<ViewState>("form");
   const [toast, setToast] = useState<{
     id: number;
     message: string;
@@ -2036,7 +2028,7 @@ export default function CreateEquipmentPage() {
   );
 
   const triggerBack = useCallback(() => {
-    if (isBusy) return;
+    if (isBusy && viewState !== "success") return;
     if (activePicker !== null) {
       triggerHaptic(5);
       setActivePicker(null);
@@ -2050,7 +2042,7 @@ export default function CreateEquipmentPage() {
     } else {
       navigateWithTransition("/dashboard", "backward");
     }
-  }, [activePicker, ionRouter, isBusy, navigateWithTransition]);
+  }, [activePicker, ionRouter, isBusy, navigateWithTransition, viewState]);
 
   useEffect(() => {
     if (!isPageActive) return;
@@ -2064,6 +2056,24 @@ export default function CreateEquipmentPage() {
     document.addEventListener("ionBackButton", onBack);
     return () => document.removeEventListener("ionBackButton", onBack);
   }, [isPageActive, triggerBack]);
+
+  const handleResetForNewMachine = () => {
+    triggerHaptic(6);
+    setMachineNumber("");
+    setMachineModel("");
+    setCustomer("");
+    setMachineLocation(null);
+    setInstallDate("");
+    setTechnician("");
+    setStatus("Aktif");
+    setTouched({
+      machineNumber: false,
+      machineModel: false,
+      customer: false,
+    });
+    setSavePhase("idle");
+    setViewState("form");
+  };
 
   const handleSubmit = () => {
     if (isBusy) return;
@@ -2086,21 +2096,16 @@ export default function CreateEquipmentPage() {
     saveTimersRef.current.push(
       window.setTimeout(() => {
         setSavePhase("saved");
+        setViewState("exiting-form");
         triggerHaptic([8, 28, 10]);
-        triggerToast(
-          `Mesin ${machineNumber.trim().toUpperCase()} berhasil disimpan.`,
-          "success"
-        );
+
         saveTimersRef.current.push(
           window.setTimeout(() => {
-            if (ionRouter.canGoBack()) {
-              ionRouter.goBack();
-            } else {
-              navigateWithTransition("/dashboard", "backward");
-            }
-          }, 640)
+            setViewState("success");
+            setSavePhase("idle");
+          }, 280)
         );
-      }, 620)
+      }, 540)
     );
   };
 
@@ -2209,7 +2214,7 @@ export default function CreateEquipmentPage() {
           <button
             type="button"
             onClick={triggerBack}
-            disabled={isBusy}
+            disabled={isBusy && viewState !== "success"}
             aria-label="Kembali"
             className="flex h-[calc(40*var(--u))] w-[calc(40*var(--u))] shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition-[transform,background-color,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 active:bg-white/15 disabled:opacity-50"
           >
@@ -2227,460 +2232,543 @@ export default function CreateEquipmentPage() {
         </div>
       </header>
 
-      {/* Konten Form */}
-      <div
-        style={{
-          paddingBottom: "calc(32 * var(--u) + env(safe-area-inset-bottom))",
-        }}
-        className="moku-form-enter mx-auto flex w-full max-w-[680px] flex-1 flex-col px-[calc(16*var(--u))] pt-[calc(16*var(--u))]"
-      >
-        {/* Kartu Banner Data Mesin */}
+      {viewState === "success" ? (
+        /* =========================================================
+           LAYAR SUKSES: MESIN BERHASIL DISIMPAN
+        ========================================================= */
         <section
-          aria-label="Informasi Data Mesin"
-          className={`mb-[calc(20*var(--u))] flex items-center gap-[calc(14*var(--u))] rounded-[calc(14*var(--u))] px-[calc(16*var(--u))] py-[calc(14*var(--u))] ${
-            isDark ? "bg-[#1C1C1F]" : "bg-[#F2F2F2]"
-          }`}
+          aria-live="polite"
+          style={{
+            paddingBottom: "calc(36 * var(--u) + env(safe-area-inset-bottom))",
+          }}
+          className="moku-success-enter mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center justify-center px-[calc(20*var(--u))] pt-[calc(24*var(--u))] text-center"
         >
-          <span
-            className={`flex h-[calc(42*var(--u))] w-[calc(42*var(--u))] shrink-0 items-center justify-center rounded-[calc(10*var(--u))] ${
-              isDark ? "text-[#F2385A]" : "text-[#BF0B2C]"
+          <div className="mb-[calc(18*var(--u))] flex w-full max-w-[calc(270*var(--u))] items-center justify-center">
+            <img
+              src="/images/moku/illustrations/aksicepat-robot.png"
+              alt="Mesin Berhasil Disimpan"
+              width={540}
+              height={460}
+              draggable={false}
+              className="h-auto w-full object-contain"
+            />
+          </div>
+
+          <h2
+            style={{ margin: 0, fontSize: "calc(22 * var(--u))" }}
+            className={`font-display font-bold leading-tight tracking-[-0.02em] ${
+              isDark ? "text-[#F2F2F2]" : "text-[#171717]"
             }`}
           >
-            <Printer
-              weight="regular"
-              className="h-[calc(30*var(--u))] w-[calc(30*var(--u))]"
-            />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2
-              style={{ margin: 0, fontSize: "calc(15.5 * var(--u))" }}
-              className={`font-display font-bold leading-snug ${
-                isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+            Mesin Berhasil Disimpan
+          </h2>
+
+          <p
+            style={{
+              margin: "calc(10 * var(--u)) 0 0 0",
+              fontSize: "calc(14 * var(--u))",
+            }}
+            className={`max-w-[calc(310*var(--u))] leading-relaxed ${
+              isDark ? "text-[#A1A1AA]" : "text-[#4B4B55]"
+            }`}
+          >
+            Data mesin baru telah berhasil ditambahkan ke dalam sistem MOKU.
+          </p>
+
+          <div className="mt-[calc(44*var(--u))] flex w-full flex-col gap-[calc(12*var(--u))]">
+            <button
+              type="button"
+              onClick={handleResetForNewMachine}
+              style={{ fontSize: "calc(15 * var(--u))" }}
+              className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer select-none items-center justify-center gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display font-semibold text-white transition-[transform,background-color] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] ${
+                isDark
+                  ? "bg-[#BF0B2C] active:bg-[#8E0720]"
+                  : "bg-[#730217] active:bg-[#520110]"
               }`}
             >
-              Data Mesin
-            </h2>
-            <p
-              style={{
-                margin: "calc(2 * var(--u)) 0 0 0",
-                fontSize: "calc(12.5 * var(--u))",
-              }}
-              className={`leading-snug ${
-                isDark ? "text-[#A1A1AA]" : "text-[#5A5660]"
+              <Printer
+                weight="regular"
+                className="h-[calc(20*var(--u))] w-[calc(20*var(--u))] text-white"
+              />
+              <span>Tambah Mesin Lagi</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={triggerBack}
+              style={{ fontSize: "calc(15 * var(--u))" }}
+              className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer select-none items-center justify-center rounded-[calc(12*var(--u))] border-[1.3px] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display font-semibold transition-[transform,background-color] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] ${
+                isDark
+                  ? "border-[#BF0B2C] bg-transparent text-[#F2385A] active:bg-[#2A1419]"
+                  : "border-[#730217] bg-white text-[#730217] active:bg-[#FDF0F2]"
               }`}
             >
-              Lengkapi informasi mesin yang akan ditambahkan.
-            </p>
+              Kembali ke Data Mesin
+            </button>
           </div>
         </section>
-
-        {/* Daftar Input */}
-        <div className="flex flex-col gap-[calc(16*var(--u))]">
-          {/* 1. Nomor Mesin * */}
-          <div className="flex flex-col">
-            <label
-              htmlFor="machine-number"
-              style={{ fontSize: "calc(13.5 * var(--u))" }}
-              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
-            >
-              Nomor Mesin <span className="text-[#BF0B2C]">*</span>
-            </label>
-            <div
-              className={`flex h-[calc(46*var(--u))] items-center gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] transition-colors duration-[240ms] ${
-                numberError
-                  ? "border-[#BF0B2C]"
-                  : `${fieldBaseClass} focus-within:border-[#730217]`
+      ) : (
+        /* =========================================================
+           KONTEN FORM TAMBAH MESIN
+        ========================================================= */
+        <div
+          style={{
+            paddingBottom: "calc(32 * var(--u) + env(safe-area-inset-bottom))",
+          }}
+          className={`mx-auto flex w-full max-w-[680px] flex-1 flex-col px-[calc(16*var(--u))] pt-[calc(16*var(--u))] ${
+            viewState === "exiting-form"
+              ? "moku-form-exit pointer-events-none"
+              : "moku-form-enter"
+          }`}
+        >
+          {/* Kartu Banner Data Mesin */}
+          <section
+            aria-label="Informasi Data Mesin"
+            className={`mb-[calc(20*var(--u))] flex items-center gap-[calc(14*var(--u))] rounded-[calc(14*var(--u))] px-[calc(16*var(--u))] py-[calc(14*var(--u))] ${
+              isDark ? "bg-[#1C1C1F]" : "bg-[#F2F2F2]"
+            }`}
+          >
+            <span
+              className={`flex h-[calc(42*var(--u))] w-[calc(42*var(--u))] shrink-0 items-center justify-center rounded-[calc(10*var(--u))] ${
+                isDark ? "text-[#F2385A]" : "text-[#BF0B2C]"
               }`}
             >
-              <Tag
+              <Printer
                 weight="regular"
-                className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+                className="h-[calc(30*var(--u))] w-[calc(30*var(--u))]"
               />
-              <input
-                id="machine-number"
-                type="text"
-                disabled={isBusy}
-                value={machineNumber}
-                onBlur={() =>
-                  setTouched((prev) => ({ ...prev, machineNumber: true }))
-                }
-                onChange={(e) => setMachineNumber(e.target.value)}
-                placeholder="Masukkan nomor mesin"
-                style={{ fontSize: "calc(13.5 * var(--u))" }}
-                className={`moku-bare-input w-full select-text border-0 bg-transparent outline-none ring-0 shadow-none focus:outline-none focus:ring-0 focus-visible:outline-none placeholder:text-[#8E8E98] ${
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2
+                style={{ margin: 0, fontSize: "calc(15.5 * var(--u))" }}
+                className={`font-display font-bold leading-snug ${
                   isDark ? "text-[#F2F2F2]" : "text-[#171717]"
                 }`}
-              />
+              >
+                Data Mesin
+              </h2>
+              <p
+                style={{
+                  margin: "calc(2 * var(--u)) 0 0 0",
+                  fontSize: "calc(12.5 * var(--u))",
+                }}
+                className={`leading-snug ${
+                  isDark ? "text-[#A1A1AA]" : "text-[#5A5660]"
+                }`}
+              >
+                Lengkapi informasi mesin yang akan ditambahkan.
+              </p>
             </div>
-            {numberError && (
-              <p
-                role="alert"
-                style={{
-                  margin: "calc(5 * var(--u)) 0 0 0",
-                  fontSize: "calc(11.5 * var(--u))",
-                }}
-                className="font-medium text-[#BF0B2C]"
-              >
-                {numberError}
-              </p>
-            )}
-          </div>
+          </section>
 
-          {/* 2. Model Mesin * */}
-          <div className="flex flex-col">
-            <span
-              style={{ fontSize: "calc(13.5 * var(--u))" }}
-              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
-            >
-              Model Mesin <span className="text-[#BF0B2C]">*</span>
-            </span>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => {
-                triggerHaptic(5);
-                setActivePicker("model");
-              }}
-              className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${
-                modelError ? "border-[#BF0B2C]" : fieldBaseClass
-              }`}
-            >
-              <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
-                <Stack
+          {/* Daftar Input */}
+          <div className="flex flex-col gap-[calc(16*var(--u))]">
+            {/* 1. Nomor Mesin * */}
+            <div className="flex flex-col">
+              <label
+                htmlFor="machine-number"
+                style={{ fontSize: "calc(13.5 * var(--u))" }}
+                className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+              >
+                Nomor Mesin <span className="text-[#BF0B2C]">*</span>
+              </label>
+              <div
+                className={`flex h-[calc(46*var(--u))] items-center gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] transition-colors duration-[240ms] ${
+                  numberError
+                    ? "border-[#BF0B2C]"
+                    : `${fieldBaseClass} focus-within:border-[#730217]`
+                }`}
+              >
+                <Tag
                   weight="regular"
                   className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
                 />
-                <span
-                  style={{ fontSize: "calc(13.5 * var(--u))" }}
-                  className={`truncate ${
-                    machineModel ? labelClass : placeholderClass
-                  }`}
-                >
-                  {machineModel || "Pilih model mesin"}
-                </span>
-              </span>
-              <CaretDown
-                weight="bold"
-                className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
-              />
-            </button>
-            {modelError && (
-              <p
-                role="alert"
-                style={{
-                  margin: "calc(5 * var(--u)) 0 0 0",
-                  fontSize: "calc(11.5 * var(--u))",
-                }}
-                className="font-medium text-[#BF0B2C]"
-              >
-                {modelError}
-              </p>
-            )}
-          </div>
-
-          {/* 3. Pelanggan * */}
-          <div className="flex flex-col">
-            <span
-              style={{ fontSize: "calc(13.5 * var(--u))" }}
-              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
-            >
-              Pelanggan <span className="text-[#BF0B2C]">*</span>
-            </span>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => {
-                triggerHaptic(5);
-                setActivePicker("customer");
-              }}
-              className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${
-                customerError ? "border-[#BF0B2C]" : fieldBaseClass
-              }`}
-            >
-              <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
-                <Buildings
-                  weight="regular"
-                  className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
-                />
-                <span
-                  style={{ fontSize: "calc(13.5 * var(--u))" }}
-                  className={`truncate ${
-                    customer ? labelClass : placeholderClass
-                  }`}
-                >
-                  {customer || "Pilih pelanggan"}
-                </span>
-              </span>
-              <CaretDown
-                weight="bold"
-                className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
-              />
-            </button>
-            {customerError && (
-              <p
-                role="alert"
-                style={{
-                  margin: "calc(5 * var(--u)) 0 0 0",
-                  fontSize: "calc(11.5 * var(--u))",
-                }}
-                className="font-medium text-[#BF0B2C]"
-              >
-                {customerError}
-              </p>
-            )}
-          </div>
-
-          {/* 4. Lokasi (Detail di Pencarian, Tersimpan Nama Tempat/Bangunan) */}
-          <div className="flex flex-col">
-            <span
-              style={{ fontSize: "calc(13.5 * var(--u))" }}
-              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
-            >
-              Lokasi
-            </span>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => {
-                triggerHaptic(5);
-                setActivePicker("location");
-              }}
-              className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${fieldBaseClass}`}
-            >
-              <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
-                <MapPin
-                  weight="regular"
-                  className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
-                />
-                <span
-                  style={{ fontSize: "calc(13.5 * var(--u))" }}
-                  className={`truncate ${
-                    machineLocation ? labelClass : placeholderClass
-                  }`}
-                >
-                  {machineLocation?.label || "Cari nama gedung atau tempat"}
-                </span>
-              </span>
-              <CaretDown
-                weight="bold"
-                className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
-              />
-            </button>
-
-            {machineLocation && (
-              <div className="mt-[calc(6*var(--u))] flex items-center justify-between gap-[calc(8*var(--u))] px-[calc(2*var(--u))]">
-                <a
-                  href={machineLocation.mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => triggerHaptic(5)}
-                  style={{ fontSize: "calc(12 * var(--u))" }}
-                  className={`inline-flex items-center gap-[calc(5*var(--u))] font-display font-semibold ${
-                    isDark ? "text-[#F2385A]" : "text-[#730217]"
-                  }`}
-                >
-                  <ArrowSquareOut
-                    weight="bold"
-                    className="h-[calc(14*var(--u))] w-[calc(14*var(--u))]"
-                  />
-                  Buka di Google Maps
-                </a>
-
-                <button
-                  type="button"
+                <input
+                  id="machine-number"
+                  type="text"
                   disabled={isBusy}
-                  onClick={() => {
-                    triggerHaptic(5);
-                    setMachineLocation(null);
-                  }}
-                  style={{ fontSize: "calc(11.5 * var(--u))" }}
-                  className={`cursor-pointer font-medium ${
-                    isDark ? "text-[#A1A1AA]" : "text-[#6E6873]"
+                  value={machineNumber}
+                  onBlur={() =>
+                    setTouched((prev) => ({ ...prev, machineNumber: true }))
+                  }
+                  onChange={(e) => setMachineNumber(e.target.value)}
+                  placeholder="Masukkan nomor mesin"
+                  style={{ fontSize: "calc(13.5 * var(--u))" }}
+                  className={`moku-bare-input w-full select-text border-0 bg-transparent outline-none ring-0 shadow-none focus:outline-none focus:ring-0 focus-visible:outline-none placeholder:text-[#8E8E98] ${
+                    isDark ? "text-[#F2F2F2]" : "text-[#171717]"
                   }`}
-                >
-                  Hapus
-                </button>
+                />
               </div>
-            )}
-          </div>
-
-          {/* 5. Tanggal Instalasi */}
-          <div className="flex flex-col">
-            <span
-              style={{ fontSize: "calc(13.5 * var(--u))" }}
-              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
-            >
-              Tanggal Instalasi
-            </span>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => {
-                triggerHaptic(5);
-                setActivePicker("date");
-              }}
-              className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${fieldBaseClass}`}
-            >
-              <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
-                <CalendarBlank
-                  weight="regular"
-                  className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
-                />
-                <span
-                  style={{ fontSize: "calc(13.5 * var(--u))" }}
-                  className={`truncate ${
-                    installDate ? labelClass : placeholderClass
-                  }`}
+              {numberError && (
+                <p
+                  role="alert"
+                  style={{
+                    margin: "calc(5 * var(--u)) 0 0 0",
+                    fontSize: "calc(11.5 * var(--u))",
+                  }}
+                  className="font-medium text-[#BF0B2C]"
                 >
-                  {installDate
-                    ? formatDisplayDate(installDate)
-                    : "Pilih tanggal instalasi"}
-                </span>
-              </span>
-              <CaretDown
-                weight="bold"
-                className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
-              />
-            </button>
-          </div>
+                  {numberError}
+                </p>
+              )}
+            </div>
 
-          {/* 6. Teknisi */}
-          <div className="flex flex-col">
-            <span
-              style={{ fontSize: "calc(13.5 * var(--u))" }}
-              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
-            >
-              Teknisi
-            </span>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => {
-                triggerHaptic(5);
-                setActivePicker("technician");
-              }}
-              className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${fieldBaseClass}`}
-            >
-              <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
-                <User
-                  weight="regular"
-                  className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
-                />
-                <span
-                  style={{ fontSize: "calc(13.5 * var(--u))" }}
-                  className={`truncate ${
-                    technician ? labelClass : placeholderClass
-                  }`}
-                >
-                  {technician || "Pilih teknisi"}
-                </span>
+            {/* 2. Model Mesin * */}
+            <div className="flex flex-col">
+              <span
+                style={{ fontSize: "calc(13.5 * var(--u))" }}
+                className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+              >
+                Model Mesin <span className="text-[#BF0B2C]">*</span>
               </span>
-              <CaretDown
-                weight="bold"
-                className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
-              />
-            </button>
-          </div>
-
-          {/* 7. Status Mesin */}
-          <div className="flex flex-col">
-            <span
-              style={{ fontSize: "calc(13.5 * var(--u))" }}
-              className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
-            >
-              Status Mesin
-            </span>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => {
-                triggerHaptic(5);
-                setActivePicker("status");
-              }}
-              className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color,background-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${statusMeta.box}`}
-            >
-              <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
-                <span
-                  aria-hidden="true"
-                  style={{ backgroundColor: statusMeta.dot }}
-                  className="h-[calc(11*var(--u))] w-[calc(11*var(--u))] shrink-0 rounded-full"
-                />
-                <span
-                  style={{ fontSize: "calc(13.5 * var(--u))" }}
-                  className="truncate font-semibold"
-                >
-                  {status}
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => {
+                  triggerHaptic(5);
+                  setActivePicker("model");
+                }}
+                className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${
+                  modelError ? "border-[#BF0B2C]" : fieldBaseClass
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                  <Stack
+                    weight="regular"
+                    className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+                  />
+                  <span
+                    style={{ fontSize: "calc(13.5 * var(--u))" }}
+                    className={`truncate ${
+                      machineModel ? labelClass : placeholderClass
+                    }`}
+                  >
+                    {machineModel || "Pilih model mesin"}
+                  </span>
                 </span>
-              </span>
-              <CaretDown
-                weight="bold"
-                className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
-              />
-            </button>
-          </div>
-        </div>
-
-        {/* Tombol Aksi: Simpan Mesin & Batal */}
-        <div className="mt-[calc(28*var(--u))] flex flex-col gap-[calc(12*var(--u))]">
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={isBusy}
-            style={{ fontSize: "calc(15 * var(--u))" }}
-            className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer select-none items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display font-semibold text-white transition-[transform,background-color,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:cursor-not-allowed ${
-              savePhase === "saved"
-                ? "bg-[#15803D]"
-                : savePhase === "saving"
-                  ? "bg-[#5B0112]"
-                  : isDark
-                    ? "bg-[#BF0B2C] active:bg-[#8E0720]"
-                    : "bg-[#730217] active:bg-[#520110]"
-            }`}
-          >
-            {savePhase === "saving" && (
-              <>
-                <CircleNotch
+                <CaretDown
                   weight="bold"
-                  className="h-[calc(18*var(--u))] w-[calc(18*var(--u))] animate-spin text-white"
+                  className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
                 />
-                <span>Menyimpan...</span>
-              </>
-            )}
-            {savePhase === "saved" && (
-              <>
-                <CheckCircle
-                  weight="fill"
-                  className="h-[calc(19*var(--u))] w-[calc(19*var(--u))] text-white"
-                />
-                <span>Tersimpan</span>
-              </>
-            )}
-            {savePhase === "idle" && (
-              <>
-                <FloppyDisk
-                  weight="regular"
-                  className="h-[calc(19*var(--u))] w-[calc(19*var(--u))] text-white"
-                />
-                <span>Simpan Mesin</span>
-              </>
-            )}
-          </button>
+              </button>
+              {modelError && (
+                <p
+                  role="alert"
+                  style={{
+                    margin: "calc(5 * var(--u)) 0 0 0",
+                    fontSize: "calc(11.5 * var(--u))",
+                  }}
+                  className="font-medium text-[#BF0B2C]"
+                >
+                  {modelError}
+                </p>
+              )}
+            </div>
 
-          <button
-            type="button"
-            onClick={triggerBack}
-            disabled={isBusy}
-            style={{ fontSize: "calc(15 * var(--u))" }}
-            className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer select-none items-center justify-center rounded-[calc(12*var(--u))] border-[1.3px] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display font-semibold transition-[transform,background-color,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50 ${
-              isDark
-                ? "border-[#BF0B2C] bg-transparent text-[#F2385A] active:bg-[#2A1419]"
-                : "border-[#730217] bg-white text-[#730217] active:bg-[#FDF0F2]"
-            }`}
-          >
-            Batal
-          </button>
+            {/* 3. Pelanggan * */}
+            <div className="flex flex-col">
+              <span
+                style={{ fontSize: "calc(13.5 * var(--u))" }}
+                className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+              >
+                Pelanggan <span className="text-[#BF0B2C]">*</span>
+              </span>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => {
+                  triggerHaptic(5);
+                  setActivePicker("customer");
+                }}
+                className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${
+                  customerError ? "border-[#BF0B2C]" : fieldBaseClass
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                  <Buildings
+                    weight="regular"
+                    className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+                  />
+                  <span
+                    style={{ fontSize: "calc(13.5 * var(--u))" }}
+                    className={`truncate ${
+                      customer ? labelClass : placeholderClass
+                    }`}
+                  >
+                    {customer || "Pilih pelanggan"}
+                  </span>
+                </span>
+                <CaretDown
+                  weight="bold"
+                  className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
+                />
+              </button>
+              {customerError && (
+                <p
+                  role="alert"
+                  style={{
+                    margin: "calc(5 * var(--u)) 0 0 0",
+                    fontSize: "calc(11.5 * var(--u))",
+                  }}
+                  className="font-medium text-[#BF0B2C]"
+                >
+                  {customerError}
+                </p>
+              )}
+            </div>
+
+            {/* 4. Lokasi */}
+            <div className="flex flex-col">
+              <span
+                style={{ fontSize: "calc(13.5 * var(--u))" }}
+                className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+              >
+                Lokasi
+              </span>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => {
+                  triggerHaptic(5);
+                  setActivePicker("location");
+                }}
+                className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${fieldBaseClass}`}
+              >
+                <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                  <MapPin
+                    weight="regular"
+                    className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+                  />
+                  <span
+                    style={{ fontSize: "calc(13.5 * var(--u))" }}
+                    className={`truncate ${
+                      machineLocation ? labelClass : placeholderClass
+                    }`}
+                  >
+                    {machineLocation?.label || "Cari nama gedung atau tempat"}
+                  </span>
+                </span>
+                <CaretDown
+                  weight="bold"
+                  className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
+                />
+              </button>
+
+              {machineLocation && (
+                <div className="mt-[calc(6*var(--u))] flex items-center justify-between gap-[calc(8*var(--u))] px-[calc(2*var(--u))]">
+                  <a
+                    href={machineLocation.mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => triggerHaptic(5)}
+                    style={{ fontSize: "calc(12 * var(--u))" }}
+                    className={`inline-flex items-center gap-[calc(5*var(--u))] font-display font-semibold ${
+                      isDark ? "text-[#F2385A]" : "text-[#730217]"
+                    }`}
+                  >
+                    <ArrowSquareOut
+                      weight="bold"
+                      className="h-[calc(14*var(--u))] w-[calc(14*var(--u))]"
+                    />
+                    Buka di Google Maps
+                  </a>
+
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => {
+                      triggerHaptic(5);
+                      setMachineLocation(null);
+                    }}
+                    style={{ fontSize: "calc(11.5 * var(--u))" }}
+                    className={`cursor-pointer font-medium ${
+                      isDark ? "text-[#A1A1AA]" : "text-[#6E6873]"
+                    }`}
+                  >
+                    Hapus
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 5. Tanggal Instalasi */}
+            <div className="flex flex-col">
+              <span
+                style={{ fontSize: "calc(13.5 * var(--u))" }}
+                className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+              >
+                Tanggal Instalasi
+              </span>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => {
+                  triggerHaptic(5);
+                  setActivePicker("date");
+                }}
+                className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${fieldBaseClass}`}
+              >
+                <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                  <CalendarBlank
+                    weight="regular"
+                    className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+                  />
+                  <span
+                    style={{ fontSize: "calc(13.5 * var(--u))" }}
+                    className={`truncate ${
+                      installDate ? labelClass : placeholderClass
+                    }`}
+                  >
+                    {installDate
+                      ? formatDisplayDate(installDate)
+                      : "Pilih tanggal instalasi"}
+                  </span>
+                </span>
+                <CaretDown
+                  weight="bold"
+                  className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
+                />
+              </button>
+            </div>
+
+            {/* 6. Teknisi */}
+            <div className="flex flex-col">
+              <span
+                style={{ fontSize: "calc(13.5 * var(--u))" }}
+                className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+              >
+                Teknisi
+              </span>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => {
+                  triggerHaptic(5);
+                  setActivePicker("technician");
+                }}
+                className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${fieldBaseClass}`}
+              >
+                <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                  <User
+                    weight="regular"
+                    className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+                  />
+                  <span
+                    style={{ fontSize: "calc(13.5 * var(--u))" }}
+                    className={`truncate ${
+                      technician ? labelClass : placeholderClass
+                    }`}
+                  >
+                    {technician || "Pilih teknisi"}
+                  </span>
+                </span>
+                <CaretDown
+                  weight="bold"
+                  className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
+                />
+              </button>
+            </div>
+
+            {/* 7. Status Mesin */}
+            <div className="flex flex-col">
+              <span
+                style={{ fontSize: "calc(13.5 * var(--u))" }}
+                className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
+              >
+                Status Mesin
+              </span>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => {
+                  triggerHaptic(5);
+                  setActivePicker("status");
+                }}
+                className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color,background-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${statusMeta.box}`}
+              >
+                <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                  <span
+                    aria-hidden="true"
+                    style={{ backgroundColor: statusMeta.dot }}
+                    className="h-[calc(11*var(--u))] w-[calc(11*var(--u))] shrink-0 rounded-full"
+                  />
+                  <span
+                    style={{ fontSize: "calc(13.5 * var(--u))" }}
+                    className="truncate font-semibold"
+                  >
+                    {status}
+                  </span>
+                </span>
+                <CaretDown
+                  weight="bold"
+                  className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* Tombol Aksi: Simpan Mesin & Batal */}
+          <div className="mt-[calc(28*var(--u))] flex flex-col gap-[calc(12*var(--u))]">
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={isBusy}
+              style={{ fontSize: "calc(15 * var(--u))" }}
+              className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer select-none items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display font-semibold text-white transition-[transform,background-color,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:cursor-not-allowed ${
+                savePhase === "saved"
+                  ? "bg-[#15803D]"
+                  : savePhase === "saving"
+                    ? "bg-[#5B0112]"
+                    : isDark
+                      ? "bg-[#BF0B2C] active:bg-[#8E0720]"
+                      : "bg-[#730217] active:bg-[#520110]"
+              }`}
+            >
+              {savePhase === "saving" && (
+                <>
+                  <CircleNotch
+                    weight="bold"
+                    className="h-[calc(18*var(--u))] w-[calc(18*var(--u))] animate-spin text-white"
+                  />
+                  <span>Menyimpan...</span>
+                </>
+              )}
+              {savePhase === "saved" && (
+                <>
+                  <CheckCircle
+                    weight="fill"
+                    className="h-[calc(19*var(--u))] w-[calc(19*var(--u))] text-white"
+                  />
+                  <span>Tersimpan</span>
+                </>
+              )}
+              {savePhase === "idle" && (
+                <>
+                  <FloppyDisk
+                    weight="regular"
+                    className="h-[calc(19*var(--u))] w-[calc(19*var(--u))] text-white"
+                  />
+                  <span>Simpan Mesin</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={triggerBack}
+              disabled={isBusy}
+              style={{ fontSize: "calc(15 * var(--u))" }}
+              className={`flex min-h-[calc(50*var(--u))] w-full cursor-pointer select-none items-center justify-center rounded-[calc(12*var(--u))] border-[1.3px] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display font-semibold transition-[transform,background-color,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50 ${
+                isDark
+                  ? "border-[#BF0B2C] bg-transparent text-[#F2385A] active:bg-[#2A1419]"
+                  : "border-[#730217] bg-white text-[#730217] active:bg-[#FDF0F2]"
+              }`}
+            >
+              Batal
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Bottom Sheet Pemilih Opsi (Model, Pelanggan, Teknisi, Status) */}
       <OptionPickerSheet
@@ -2696,7 +2784,7 @@ export default function CreateEquipmentPage() {
         isDark={isDark}
       />
 
-      {/* Bottom Sheet Pencarian Lokasi (Detail di Pencarian, Tersimpan Nama Tempat) */}
+      {/* Bottom Sheet Pencarian Lokasi */}
       <LocationPickerSheet
         isOpen={activePicker === "location"}
         selectedLocation={machineLocation}
@@ -2761,6 +2849,12 @@ export default function CreateEquipmentPage() {
         .moku-form-enter {
           animation: moku-form-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
         }
+        .moku-form-exit {
+          animation: moku-form-out 280ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+        }
+        .moku-success-enter {
+          animation: moku-success-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
         .moku-toast-enter {
           animation: moku-toast-up 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
         }
@@ -2775,6 +2869,26 @@ export default function CreateEquipmentPage() {
           to {
             opacity: 1;
             transform: translate3d(0, 0, 0);
+          }
+        }
+        @keyframes moku-form-out {
+          from {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+          }
+          to {
+            opacity: 0;
+            transform: translate3d(0, -10px, 0);
+          }
+        }
+        @keyframes moku-success-in {
+          from {
+            opacity: 0;
+            transform: translate3d(0, 18px, 0) scale(0.97);
+          }
+          to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale(1);
           }
         }
         @keyframes moku-toast-up {
@@ -2799,6 +2913,8 @@ export default function CreateEquipmentPage() {
         }
         @media (prefers-reduced-motion: reduce) {
           .moku-form-enter,
+          .moku-form-exit,
+          .moku-success-enter,
           .moku-toast-enter,
           .moku-toast-exit {
             animation: none !important;
