@@ -1,26 +1,25 @@
 {
   "id": "/",
-  "name": "MOKU - Monitoring Operasional Kunjungan Unit",
+  "name": "MOKU Mobile App",
   "short_name": "MOKU",
-  "description": "Aplikasi monitoring operasional kunjungan dan layanan mesin.",
-  "start_url": "/",
+  "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
-  "orientation": "any",
+  "orientation": "portrait",
   "background_color": "#FFFFFF",
-  "theme_color": "#83051C",
+  "theme_color": "#730217",
   "icons": [
     {
       "src": "/images/moku/brand/icon-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "/images/moku/brand/icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
