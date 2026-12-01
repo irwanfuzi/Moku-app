@@ -89,8 +89,9 @@ const MAROON_HEX = "#730217";
 const SHEET_TRANSITION_MS = 420;
 const SHEET_UNMOUNT_MS = 460;
 
+// Skala fluid murni berbasis lebar layar mobile (390px = 1.00px) agar pas 1:1 di semua rasio tinggi HP tanpa ruang kosong di bawah
 const MOBILE_SCALE_VARS = {
-  "--u": "clamp(0.72px, min(0.2427vw, 0.1094dvh), 1.06px)",
+  "--u": "clamp(0.82px, 0.2564vw, 1.12px)",
 } as CSSProperties;
 
 const DASHBOARD_COPY = {
