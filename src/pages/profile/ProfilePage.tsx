@@ -81,7 +81,14 @@ export default function ProfilePage() {
   }, [profile.avatarUrl]);
 
   useEffect(() => {
-    setBiometricState(isBiometricEnabled());
+    const syncBiometric = () => setBiometricState(isBiometricEnabled());
+    syncBiometric();
+    window.addEventListener("focus", syncBiometric);
+    document.addEventListener("visibilitychange", syncBiometric);
+    return () => {
+      window.removeEventListener("focus", syncBiometric);
+      document.removeEventListener("visibilitychange", syncBiometric);
+    };
   }, []);
 
   useEffect(() => {
@@ -146,12 +153,16 @@ export default function ProfilePage() {
     }
 
     triggerHaptic(8);
+    setBiometricEnabled(true);
+    setBiometricState(true);
     setIsEnrollingBiometric(true);
     const result = await enrollBiometricFingerprint();
     setIsEnrollingBiometric(false);
 
     if (!result.ok) {
       triggerHaptic(12);
+      setBiometricEnabled(false);
+      setBiometricState(false);
       triggerToast(
         result.message || "Gagal mengaktifkan biometrik fingerprint."
       );
@@ -159,6 +170,7 @@ export default function ProfilePage() {
     }
 
     triggerHaptic(10);
+    setBiometricEnabled(true);
     setBiometricState(true);
     triggerToast(result.message || "Biometrik fingerprint diaktifkan.");
   };
@@ -387,7 +399,15 @@ export default function ProfilePage() {
               />
             </button>
 
-            <div className="flex min-h-[calc(48*var(--u))] items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))]">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={biometricEnabled}
+              aria-label="Biometrik"
+              disabled={isEnrollingBiometric}
+              onClick={handleToggleBiometric}
+              className={`flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
+            >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
               >
@@ -405,14 +425,9 @@ export default function ProfilePage() {
                 Biometrik
               </span>
 
-              <button
-                type="button"
-                role="switch"
-                aria-checked={biometricEnabled}
-                aria-label="Biometrik"
-                disabled={isEnrollingBiometric}
-                onClick={handleToggleBiometric}
-                className={`relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 cursor-pointer items-center rounded-full transition-[transform,background-color] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 disabled:opacity-50 ${
+              <span
+                aria-hidden="true"
+                className={`relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 items-center rounded-full transition-[transform,background-color] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   biometricEnabled ? switchOnBg : switchOffBg
                 }`}
               >
@@ -423,8 +438,8 @@ export default function ProfilePage() {
                       : "translate-x-[calc(2*var(--u))]"
                   }`}
                 />
-              </button>
-            </div>
+              </span>
+            </button>
 
             <button
               type="button"
