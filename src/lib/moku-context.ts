@@ -11,6 +11,9 @@ const PWA_SESSION_LOCK_KEY = "moku:session:pwa-lock";
 const PWA_VIEWPORT_CONTENT =
   "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover";
 
+const MOKU_MOBILE_ORIGIN = "https://moku-mobile.vercel.app";
+const MOKU_DESKTOP_ORIGIN = "https://moku-id.vercel.app";
+
 const memoryFallback = new Map<string, string>();
 
 function isPwaDisplayMode(): boolean {
@@ -107,6 +110,34 @@ export function detectMokuViewportBucket(
   return "desktop";
 }
 
+function syncMokuDomainByContext(context: MokuRuntimeContext): void {
+  if (typeof window === "undefined") return;
+
+  const { hostname, pathname, search, hash } = window.location;
+  const isMobileHost = hostname === "moku-mobile.vercel.app";
+  const isDesktopHost = hostname === "moku-id.vercel.app";
+
+  // Hanya jalankan auto-redirect pada domain produksi resmi MOKU
+  if (!isMobileHost && !isDesktopHost) return;
+
+  const params = new URLSearchParams(search);
+  const layoutOverride = params.get("moku-layout");
+  if (layoutOverride === "mobile" || layoutOverride === "desktop") return;
+
+  const suffix = `${pathname}${search}${hash}`;
+
+  // Mobile Web & PWA wajib berjalan di moku-mobile.vercel.app
+  if ((context === "pwa" || context === "mobile-web") && isDesktopHost) {
+    window.location.replace(`${MOKU_MOBILE_ORIGIN}${suffix}`);
+    return;
+  }
+
+  // Mobile Web yang mengaktifkan mode Situs Desktop otomatis pindah ke moku-id.vercel.app
+  if (context === "mobile-desktop-mode" && isMobileHost) {
+    window.location.replace(`${MOKU_DESKTOP_ORIGIN}${suffix}`);
+  }
+}
+
 export function getScopedStorageKey(
   baseKey: string,
   context: MokuRuntimeContext = detectMokuRuntimeContext()
@@ -180,6 +211,8 @@ export function applyMokuContextAttributes(): {
     root.setAttribute("data-moku-context", context);
     root.setAttribute("data-moku-viewport", viewport);
   }
+
+  syncMokuDomainByContext(context);
 
   return { context, viewport };
 }
