@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -11,6 +12,7 @@ import {
   Buildings,
   CaretRight,
   CheckCircle,
+  CircleNotch,
   Devices,
   DotsNine,
   FileText,
@@ -27,13 +29,24 @@ import {
 import { useAppLayout } from "@/components/layout/app-shell";
 import MokuModalDialog from "@/components/ui/moku-modal-dialog";
 import { DEFAULT_AVATAR_URL, useAccountProfile } from "@/lib/account-profile";
+import {
+  enrollBiometricFingerprint,
+  isBiometricEnabled,
+  setBiometricEnabled,
+} from "@/lib/biometric-auth";
 import { useAppTheme } from "@/lib/theme";
 
 const MOBILE_SCALE_VARS = {
   "--u": "clamp(0.72px, min(0.2427vw, 0.1094dvh), 1.06px)",
 } as CSSProperties;
 
-const SNACKBAR_EXIT_MS = 380;
+const SNACKBAR_VISIBLE_MS = 2800;
+const SNACKBAR_EXIT_MS = 400;
+const SNACKBAR_UNMOUNT_MS = SNACKBAR_EXIT_MS + 40;
+
+function blockContextMenu(event: MouseEvent<HTMLElement>) {
+  event.preventDefault();
+}
 
 function triggerHaptic(duration = 8) {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
@@ -47,7 +60,10 @@ export default function ProfilePage() {
   const profile = useAccountProfile();
 
   const [avatarError, setAvatarError] = useState(false);
-  const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const [biometricEnabled, setBiometricState] = useState<boolean>(() =>
+    isBiometricEnabled()
+  );
+  const [isEnrollingBiometric, setIsEnrollingBiometric] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   const [toast, setToast] = useState<{ id: number; message: string } | null>(
@@ -63,6 +79,10 @@ export default function ProfilePage() {
   useEffect(() => {
     setAvatarError(false);
   }, [profile.avatarUrl]);
+
+  useEffect(() => {
+    setBiometricState(isBiometricEnabled());
+  }, []);
 
   useEffect(() => {
     if (!isMobileView) return;
@@ -83,7 +103,7 @@ export default function ProfilePage() {
       setToast(null);
       setIsToastClosing(false);
       toastExitRef.current = null;
-    }, SNACKBAR_EXIT_MS);
+    }, SNACKBAR_UNMOUNT_MS);
   }, []);
 
   const triggerToast = useCallback(
@@ -98,7 +118,7 @@ export default function ProfilePage() {
       setToast({ id: Date.now(), message });
       toastAutoRef.current = window.setTimeout(() => {
         dismissToast();
-      }, 2800);
+      }, SNACKBAR_VISIBLE_MS);
     },
     [dismissToast]
   );
@@ -114,15 +134,33 @@ export default function ProfilePage() {
     };
   }, []);
 
-  const handleToggleBiometric = () => {
+  const handleToggleBiometric = async () => {
+    if (isEnrollingBiometric) return;
+
+    if (biometricEnabled) {
+      triggerHaptic(8);
+      setBiometricEnabled(false);
+      setBiometricState(false);
+      triggerToast("Biometrik fingerprint dinonaktifkan.");
+      return;
+    }
+
     triggerHaptic(8);
-    setBiometricEnabled((prev) => {
-      const next = !prev;
+    setIsEnrollingBiometric(true);
+    const result = await enrollBiometricFingerprint();
+    setIsEnrollingBiometric(false);
+
+    if (!result.ok) {
+      triggerHaptic(12);
       triggerToast(
-        next ? "Login Biometrik diaktifkan." : "Login Biometrik dinonaktifkan."
+        result.message || "Gagal mengaktifkan biometrik fingerprint."
       );
-      return next;
-    });
+      return;
+    }
+
+    triggerHaptic(10);
+    setBiometricState(true);
+    triggerToast(result.message || "Biometrik fingerprint diaktifkan.");
   };
 
   const handleToggleDarkMode = () => {
@@ -155,8 +193,9 @@ export default function ProfilePage() {
 
   return (
     <main
+      onContextMenu={blockContextMenu}
       style={MOBILE_SCALE_VARS}
-      className={`min-h-dvh w-full min-w-0 overflow-x-clip pb-[calc(104*var(--u)+env(safe-area-inset-bottom))] ${pageBgClass}`}
+      className={`min-h-dvh w-full min-w-0 select-none overflow-x-clip pb-[calc(104*var(--u)+env(safe-area-inset-bottom))] [-webkit-touch-callout:none] [-webkit-user-select:none] ${pageBgClass}`}
     >
       <header className="w-full bg-[#730217] text-white">
         <div
@@ -178,6 +217,7 @@ export default function ProfilePage() {
               <img
                 src={profile.avatarUrl || DEFAULT_AVATAR_URL}
                 alt={profile.fullName}
+                draggable={false}
                 onError={() => setAvatarError(true)}
                 className="h-full w-full object-cover"
               />
@@ -239,11 +279,12 @@ export default function ProfilePage() {
           >
             <button
               type="button"
+              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/account-info", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -256,17 +297,18 @@ export default function ProfilePage() {
               </span>
               <CaretRight
                 weight="regular"
-                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
 
             <button
               type="button"
+              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 triggerToast("Halaman Akun Terhubung segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -279,7 +321,7 @@ export default function ProfilePage() {
               </span>
               <CaretRight
                 weight="regular"
-                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
           </div>
@@ -299,11 +341,12 @@ export default function ProfilePage() {
           >
             <button
               type="button"
+              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/change-password", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -316,17 +359,18 @@ export default function ProfilePage() {
               </span>
               <CaretRight
                 weight="regular"
-                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
 
             <button
               type="button"
+              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/change-pin", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -339,7 +383,7 @@ export default function ProfilePage() {
               </span>
               <CaretRight
                 weight="regular"
-                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
 
@@ -347,10 +391,17 @@ export default function ProfilePage() {
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
               >
-                <Fingerprint
-                  weight="regular"
-                  className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
-                />
+                {isEnrollingBiometric ? (
+                  <CircleNotch
+                    weight="bold"
+                    className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] animate-spin ${iconClass}`}
+                  />
+                ) : (
+                  <Fingerprint
+                    weight="regular"
+                    className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
+                  />
+                )}
                 Biometrik
               </span>
 
@@ -359,13 +410,14 @@ export default function ProfilePage() {
                 role="switch"
                 aria-checked={biometricEnabled}
                 aria-label="Biometrik"
+                disabled={isEnrollingBiometric}
                 onClick={handleToggleBiometric}
-                className={`relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 cursor-pointer items-center rounded-full transition-colors duration-250 active:scale-95 ${
+                className={`relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 cursor-pointer items-center rounded-full transition-[transform,background-color] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 disabled:opacity-50 ${
                   biometricEnabled ? switchOnBg : switchOffBg
                 }`}
               >
                 <span
-                  className={`inline-block h-[calc(20*var(--u))] w-[calc(20*var(--u))] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.22)] transition-transform duration-250 ${
+                  className={`inline-block h-[calc(20*var(--u))] w-[calc(20*var(--u))] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.22)] transition-transform duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     biometricEnabled
                       ? "translate-x-[calc(22*var(--u))]"
                       : "translate-x-[calc(2*var(--u))]"
@@ -376,11 +428,12 @@ export default function ProfilePage() {
 
             <button
               type="button"
+              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 triggerToast("Halaman Kelola Perangkat segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -393,7 +446,7 @@ export default function ProfilePage() {
               </span>
               <CaretRight
                 weight="regular"
-                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
           </div>
@@ -413,11 +466,12 @@ export default function ProfilePage() {
           >
             <button
               type="button"
+              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 navigateWithTransition("/notifications", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -430,7 +484,7 @@ export default function ProfilePage() {
               </span>
               <CaretRight
                 weight="regular"
-                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
 
@@ -450,13 +504,14 @@ export default function ProfilePage() {
                 role="switch"
                 aria-checked={isDark}
                 aria-label="Mode Gelap"
+                disabled={isEnrollingBiometric}
                 onClick={handleToggleDarkMode}
-                className={`relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 cursor-pointer items-center rounded-full transition-colors duration-250 active:scale-95 ${
+                className={`relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 cursor-pointer items-center rounded-full transition-[transform,background-color] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 disabled:opacity-50 ${
                   isDark ? switchOnBg : switchOffBg
                 }`}
               >
                 <span
-                  className={`inline-block h-[calc(20*var(--u))] w-[calc(20*var(--u))] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.22)] transition-transform duration-250 ${
+                  className={`inline-block h-[calc(20*var(--u))] w-[calc(20*var(--u))] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.22)] transition-transform duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     isDark
                       ? "translate-x-[calc(22*var(--u))]"
                       : "translate-x-[calc(2*var(--u))]"
@@ -467,11 +522,12 @@ export default function ProfilePage() {
 
             <button
               type="button"
+              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 triggerToast("Bahasa aktif: Bahasa Indonesia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -491,7 +547,7 @@ export default function ProfilePage() {
                 </span>
                 <CaretRight
                   weight="regular"
-                  className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
+                  className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-[2px] ${caretClass}`}
                 />
               </span>
             </button>
@@ -512,11 +568,12 @@ export default function ProfilePage() {
           >
             <button
               type="button"
+              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 triggerToast("Halaman Kebijakan Privasi segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -529,17 +586,18 @@ export default function ProfilePage() {
               </span>
               <CaretRight
                 weight="regular"
-                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
 
             <button
               type="button"
+              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 triggerToast("Halaman Pusat Bantuan segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -552,17 +610,18 @@ export default function ProfilePage() {
               </span>
               <CaretRight
                 weight="regular"
-                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-[2px] ${caretClass}`}
               />
             </button>
 
             <button
               type="button"
+              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 triggerToast("MOKU — Monitoring Operasional Kunjungan Unit v1.4.0");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -582,18 +641,19 @@ export default function ProfilePage() {
                 </span>
                 <CaretRight
                   weight="regular"
-                  className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-220 group-active:translate-x-[2px] ${caretClass}`}
+                  className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-[2px] ${caretClass}`}
                 />
               </span>
             </button>
 
             <button
               type="button"
+              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(10);
                 setShowLogoutModal(true);
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left ${logoutActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${logoutActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-semibold ${logoutTextClass}`}
@@ -606,7 +666,7 @@ export default function ProfilePage() {
               </span>
               <CaretRight
                 weight="regular"
-                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] opacity-80 transition-transform duration-220 group-active:translate-x-[2px] ${logoutTextClass}`}
+                className={`h-[calc(16*var(--u))] w-[calc(16*var(--u))] opacity-80 transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-[2px] ${logoutTextClass}`}
               />
             </button>
           </div>
@@ -657,13 +717,13 @@ export default function ProfilePage() {
 
       <style>{`
         .moku-profile-enter {
-          animation: moku-profile-in 520ms cubic-bezier(0.25, 1, 0.5, 1) both;
+          animation: moku-profile-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
         }
         .moku-toast-enter {
-          animation: moku-toast-up 460ms cubic-bezier(0.25, 1, 0.5, 1) both;
+          animation: moku-toast-up 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
         }
         .moku-toast-exit {
-          animation: moku-toast-down 380ms cubic-bezier(0.25, 1, 0.5, 1) forwards;
+          animation: moku-toast-down 400ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
         }
         @keyframes moku-profile-in {
           from {
@@ -693,6 +753,14 @@ export default function ProfilePage() {
           to {
             opacity: 0;
             transform: translate3d(0, 16px, 0);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .moku-profile-enter,
+          .moku-toast-enter,
+          .moku-toast-exit {
+            animation: none !important;
+            transition: none !important;
           }
         }
       `}</style>
