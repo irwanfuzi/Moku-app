@@ -221,6 +221,40 @@ function formatDisplayDate(isoDate: string): string {
   return `${parsed.day} ${INDONESIAN_MONTHS[parsed.monthIndex]} ${parsed.year}`;
 }
 
+function renderHighlightedText(
+  text: string,
+  query: string,
+  isDark: boolean
+): ReactNode {
+  const trimmed = query.trim();
+  if (!trimmed) return text;
+
+  const lowerText = text.toLowerCase();
+  const lowerQuery = trimmed.toLowerCase();
+  const matchIndex = lowerText.indexOf(lowerQuery);
+  if (matchIndex === -1) return text;
+
+  const before = text.slice(0, matchIndex);
+  const match = text.slice(matchIndex, matchIndex + trimmed.length);
+  const after = text.slice(matchIndex + trimmed.length);
+
+  return (
+    <>
+      {before}
+      <span
+        className={`rounded-[calc(4*var(--u))] px-[calc(2*var(--u))] font-bold ${
+          isDark
+            ? "bg-[#381018] text-[#F2385A]"
+            : "bg-[#FDF0F2] text-[#730217]"
+        }`}
+      >
+        {match}
+      </span>
+      {after}
+    </>
+  );
+}
+
 interface CalendarCell {
   iso: string;
   day: number;
@@ -277,7 +311,7 @@ function buildCalendarGrid(year: number, monthIndex: number): CalendarCell[] {
 }
 
 /* =========================================================
-   OPTION PICKER BOTTOM SHEET (DRAG-TO-DISMISS + SEARCHABLE)
+   OPTION PICKER BOTTOM SHEET (FIXED HEIGHT + SUGGESTION SEARCH)
 ========================================================= */
 function OptionPickerSheet({
   isOpen,
@@ -548,19 +582,21 @@ function OptionPickerSheet({
               : `transform ${SHEET_TRANSITION_MS}ms cubic-bezier(0.32, 0.72, 0, 1)`,
           willChange: "transform",
         }}
-        className={`relative z-10 -mb-[100px] w-full max-w-[680px] rounded-t-[calc(24*var(--u))] px-[calc(18*var(--u))] pb-[calc(124px+env(safe-area-inset-bottom))] pt-[calc(10*var(--u))] ${
+        className={`relative z-10 -mb-[100px] flex w-full max-w-[680px] flex-col rounded-t-[calc(24*var(--u))] px-[calc(18*var(--u))] pb-[calc(124px+env(safe-area-inset-bottom))] pt-[calc(10*var(--u))] ${
+          searchable ? "h-[calc(440*var(--u)+100px)] max-h-[calc(76dvh+100px)]" : ""
+        } ${
           isDark
             ? "border-t border-[#2B2B30] bg-[#1C1C1F] shadow-[0_-8px_30px_rgba(0,0,0,0.5)]"
             : "bg-white shadow-[0_-8px_30px_rgba(23,23,23,0.18)]"
         }`}
       >
         <div
-          className={`mx-auto mb-[calc(12*var(--u))] h-[calc(4*var(--u))] w-[calc(40*var(--u))] cursor-grab rounded-full active:cursor-grabbing ${
+          className={`mx-auto mb-[calc(12*var(--u))] h-[calc(4*var(--u))] w-[calc(40*var(--u))] shrink-0 cursor-grab rounded-full active:cursor-grabbing ${
             isDark ? "bg-[#3F3F46]" : "bg-[#DCDCE2]"
           }`}
         />
 
-        <div className="mb-[calc(12*var(--u))] flex items-center justify-between">
+        <div className="mb-[calc(12*var(--u))] flex shrink-0 items-center justify-between">
           <h3
             style={{ margin: 0 }}
             className={`font-display text-[calc(16*var(--u))] font-bold tracking-[-0.02em] ${
@@ -586,58 +622,78 @@ function OptionPickerSheet({
           </button>
         </div>
 
+        {/* Kolom Suggestion Search */}
         {searchable && (
-          <div
-            data-no-sheet-drag="true"
-            className={`mb-[calc(10*var(--u))] flex h-[calc(44*var(--u))] items-center gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(12*var(--u))] transition-colors duration-[240ms] focus-within:border-[#730217] ${
-              isDark
-                ? "border-[#2F2F36] bg-[#141417]"
-                : "border-[#D8D8E0] bg-[#F2F2F2]"
-            }`}
-          >
-            <MagnifyingGlass
-              weight="regular"
-              className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${
-                isDark ? "text-[#A1A1AA]" : "text-[#5A555F]"
+          <div data-no-sheet-drag="true" className="shrink-0">
+            <div
+              className={`flex h-[calc(44*var(--u))] items-center gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(12*var(--u))] transition-colors duration-[240ms] focus-within:border-[#730217] ${
+                isDark
+                  ? "border-[#2F2F36] bg-[#141417]"
+                  : "border-[#D8D8E0] bg-[#F2F2F2]"
               }`}
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={searchPlaceholder}
-              style={{ fontSize: "calc(13.5 * var(--u))" }}
-              className={`moku-bare-input w-full select-text border-0 bg-transparent outline-none ring-0 shadow-none focus:outline-none focus:ring-0 focus-visible:outline-none placeholder:text-[#8E8E98] ${
-                isDark ? "text-[#F2F2F2]" : "text-[#171717]"
-              }`}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                aria-label="Hapus pencarian"
-                onClick={() => setSearchQuery("")}
-                className={`flex h-[calc(24*var(--u))] w-[calc(24*var(--u))] shrink-0 cursor-pointer items-center justify-center rounded-full ${
-                  isDark
-                    ? "text-[#A1A1AA] active:bg-[#2A2A2F]"
-                    : "text-[#6E6873] active:bg-[#E4E4EA]"
+            >
+              <MagnifyingGlass
+                weight="regular"
+                className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${
+                  isDark ? "text-[#A1A1AA]" : "text-[#5A555F]"
+                }`}
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={searchPlaceholder}
+                style={{ fontSize: "calc(13.5 * var(--u))" }}
+                className={`moku-bare-input w-full select-text border-0 bg-transparent outline-none ring-0 shadow-none focus:outline-none focus:ring-0 focus-visible:outline-none placeholder:text-[#8E8E98] ${
+                  isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+                }`}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Hapus pencarian"
+                  onClick={() => setSearchQuery("")}
+                  className={`flex h-[calc(24*var(--u))] w-[calc(24*var(--u))] shrink-0 cursor-pointer items-center justify-center rounded-full ${
+                    isDark
+                      ? "text-[#A1A1AA] active:bg-[#2A2A2F]"
+                      : "text-[#6E6873] active:bg-[#E4E4EA]"
+                  }`}
+                >
+                  <X
+                    weight="bold"
+                    className="h-[calc(13*var(--u))] w-[calc(13*var(--u))]"
+                  />
+                </button>
+              )}
+            </div>
+
+            <div className="mb-[calc(6*var(--u))] mt-[calc(10*var(--u))] flex items-center justify-between px-[calc(4*var(--u))]">
+              <span
+                style={{ fontSize: "calc(11.5 * var(--u))" }}
+                className={`font-display font-semibold ${
+                  isDark ? "text-[#A1A1AA]" : "text-[#6E6873]"
                 }`}
               >
-                <X
-                  weight="bold"
-                  className="h-[calc(13*var(--u))] w-[calc(13*var(--u))]"
-                />
-              </button>
-            )}
+                {searchQuery.trim()
+                  ? `Saran Pencarian (${filteredOptions.length})`
+                  : "Daftar Pilihan"}
+              </span>
+            </div>
           </div>
         )}
 
+        {/* Daftar Opsi / Suggestion List (Tinggi terkunci agar sheet tidak turun) */}
         <div
-          className={`max-h-[50dvh] overflow-y-auto ${
+          data-no-sheet-drag={searchable ? "true" : undefined}
+          style={{ touchAction: "pan-y" }}
+          className={`min-h-0 overflow-y-auto ${
             searchable
-              ? isDark
-                ? "divide-y divide-[#2A2A2F]"
-                : "divide-y divide-[#F2F2F2]"
-              : "space-y-[calc(6*var(--u))]"
+              ? `flex-1 ${
+                  isDark
+                    ? "divide-y divide-[#2A2A2F]"
+                    : "divide-y divide-[#F2F2F2]"
+                }`
+              : "max-h-[50dvh] space-y-[calc(6*var(--u))]"
           }`}
         >
           {filteredOptions.length > 0 ? (
@@ -664,7 +720,15 @@ function OptionPickerSheet({
                 >
                   <span className="flex min-w-0 items-center gap-[calc(12*var(--u))] text-[calc(14*var(--u))]">
                     {renderLeadingVisual(option, isActive)}
-                    <span className="truncate">{option.label}</span>
+                    <span className="truncate">
+                      {searchable
+                        ? renderHighlightedText(
+                            option.label,
+                            searchQuery,
+                            isDark
+                          )
+                        : option.label}
+                    </span>
                   </span>
 
                   <span
@@ -685,7 +749,13 @@ function OptionPickerSheet({
               );
             })
           ) : (
-            <div className="py-[calc(24*var(--u))] text-center">
+            <div className="flex h-full flex-col items-center justify-center py-[calc(24*var(--u))] text-center">
+              <MagnifyingGlass
+                weight="regular"
+                className={`mb-[calc(8*var(--u))] h-[calc(28*var(--u))] w-[calc(28*var(--u))] ${
+                  isDark ? "text-[#52525B]" : "text-[#A8A8B2]"
+                }`}
+              />
               <p
                 style={{ margin: 0, fontSize: "calc(13 * var(--u))" }}
                 className={isDark ? "text-[#A1A1AA]" : "text-[#6E6873]"}
