@@ -14,6 +14,7 @@ import { useLocation } from "react-router-dom";
 import { useIonRouter } from "@ionic/react";
 import {
   ArrowLeft,
+  ArrowSquareOut,
   Buildings,
   CalendarBlank,
   CaretDown,
@@ -22,6 +23,7 @@ import {
   Check,
   CheckCircle,
   CircleNotch,
+  Crosshair,
   FloppyDisk,
   MagnifyingGlass,
   MapPin,
@@ -53,6 +55,7 @@ type MachineStatus =
 type PickerType =
   | "model"
   | "customer"
+  | "location"
   | "technician"
   | "date"
   | "status"
@@ -64,6 +67,21 @@ interface PickerOption {
   label: string;
   dotColor?: string;
   icon?: "printer" | "building" | "user";
+}
+
+interface LocationValue {
+  label: string;
+  mapsUrl: string;
+  lat?: number;
+  lon?: number;
+}
+
+interface NominatimItem {
+  place_id: number;
+  display_name: string;
+  lat: string;
+  lon: string;
+  name?: string;
 }
 
 const MODEL_OPTIONS: PickerOption[] = [
@@ -182,6 +200,19 @@ function triggerHaptic(duration: number | number[] = 6) {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
     navigator.vibrate(duration);
   }
+}
+
+function buildGoogleMapsUrl(
+  queryOrLabel: string,
+  lat?: number,
+  lon?: number
+): string {
+  if (typeof lat === "number" && typeof lon === "number") {
+    return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    queryOrLabel.trim()
+  )}`;
 }
 
 function toIsoDate(year: number, monthIndex: number, day: number): string {
@@ -772,6 +803,590 @@ function OptionPickerSheet({
 }
 
 /* =========================================================
+   LOCATION PICKER BOTTOM SHEET (OSM SUGGESTION + GPS + GMAPS)
+========================================================= */
+function LocationPickerSheet({
+  isOpen,
+  selectedLocation,
+  onSelectLocation,
+  onClose,
+  isDark,
+}: {
+  isOpen: boolean;
+  selectedLocation: LocationValue | null;
+  onSelectLocation: (loc: LocationValue | null) => void;
+  onClose: () => void;
+  isDark: boolean;
+}) {
+  const [mounted, setMounted] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<NominatimItem[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [isLocatingGps, setIsLocatingGps] = useState(false);
+
+  const selectDelayRef = useRef<number | null>(null);
+  const dragRef = useRef({
+    pointerId: null as number | null,
+    startY: 0,
+    lastY: 0,
+    lastTime: 0,
+    velocity: 0,
+    hasDragged: false,
+  });
+
+  useEffect(() => {
+    if (isOpen) {
+      setMounted(true);
+      setDragY(0);
+      setIsDragging(false);
+      setQuery(selectedLocation?.label ?? "");
+      setResults([]);
+      setSearchError(null);
+
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setVisible(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
+    }
+
+    setIsDragging(false);
+    setVisible(false);
+    const timer = window.setTimeout(() => {
+      setMounted(false);
+      setDragY(0);
+    }, SHEET_UNMOUNT_MS);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, selectedLocation]);
+
+  useEffect(() => {
+    return () => {
+      if (selectDelayRef.current !== null) {
+        window.clearTimeout(selectDelayRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const trimmed = query.trim();
+    if (trimmed.length < 3) {
+      setResults([]);
+      setIsSearching(false);
+      setSearchError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsSearching(true);
+    setSearchError(null);
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=id&limit=6&q=${encodeURIComponent(
+          trimmed
+        )}`;
+        const response = await fetch(url, {
+          signal: controller.signal,
+          headers: {
+            Accept: "application/json",
+            "Accept-Language": "id",
+          },
+        });
+        if (!response.ok) {
+          throw new Error("Gagal mengambil saran lokasi.");
+        }
+        const data = (await response.json()) as NominatimItem[];
+        setResults(Array.isArray(data) ? data : []);
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setResults([]);
+          setSearchError(
+            "Tidak dapat memuat saran peta. Kamu tetap bisa pakai alamat yang diketik."
+          );
+        }
+      } finally {
+        setIsSearching(false);
+      }
+    }, 420);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOpen, query]);
+
+  const commitLocation = (loc: LocationValue | null) => {
+    triggerHaptic(6);
+    onSelectLocation(loc);
+    if (selectDelayRef.current !== null) {
+      window.clearTimeout(selectDelayRef.current);
+    }
+    selectDelayRef.current = window.setTimeout(() => {
+      onClose();
+      selectDelayRef.current = null;
+    }, 120);
+  };
+
+  const handleUseCurrentGps = () => {
+    if (isLocatingGps) return;
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setSearchError("Perangkat tidak mendukung akses GPS.");
+      return;
+    }
+
+    triggerHaptic(6);
+    setIsLocatingGps(true);
+    setSearchError(null);
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        const mapsUrl = buildGoogleMapsUrl(`${lat},${lon}`, lat, lon);
+
+        try {
+          const revUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`;
+          const res = await fetch(revUrl, {
+            headers: {
+              Accept: "application/json",
+              "Accept-Language": "id",
+            },
+          });
+          if (res.ok) {
+            const data = (await res.json()) as { display_name?: string };
+            const label =
+              data.display_name?.trim() ||
+              `Koordinat ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+            setIsLocatingGps(false);
+            commitLocation({ label, mapsUrl, lat, lon });
+            return;
+          }
+        } catch {
+          // Fallback ke koordinat bila reverse geocoding gagal
+        }
+
+        setIsLocatingGps(false);
+        commitLocation({
+          label: `Koordinat ${lat.toFixed(5)}, ${lon.toFixed(5)}`,
+          mapsUrl,
+          lat,
+          lon,
+        });
+      },
+      () => {
+        setIsLocatingGps(false);
+        setSearchError(
+          "Izin lokasi ditolak atau GPS tidak aktif. Aktifkan GPS atau ketik alamat manual."
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!visible) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("input, textarea, [data-no-sheet-drag='true']")) {
+      return;
+    }
+
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      lastY: e.clientY,
+      lastTime: performance.now(),
+      velocity: 0,
+      hasDragged: false,
+    };
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (d.pointerId !== e.pointerId) return;
+
+    const rawDelta = e.clientY - d.startY;
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastTime);
+    d.velocity = (e.clientY - d.lastY) / dt;
+    d.lastY = e.clientY;
+    d.lastTime = now;
+
+    if (!d.hasDragged) {
+      if (Math.abs(rawDelta) < 6) return;
+      d.hasDragged = true;
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Abaikan jika pointer capture tidak didukung
+      }
+    }
+
+    if (rawDelta >= 0) {
+      setDragY(rawDelta);
+    } else {
+      const pullUp = -rawDelta;
+      setDragY(-28 * (1 - Math.exp(-pullUp / 90)));
+    }
+  };
+
+  const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (d.pointerId !== e.pointerId) return;
+
+    const wasDragged = d.hasDragged;
+    const velocity = d.velocity;
+    const finalDelta = Math.max(0, e.clientY - d.startY);
+
+    if (wasDragged && e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    d.pointerId = null;
+    d.hasDragged = false;
+    if (!wasDragged) return;
+
+    setIsDragging(false);
+
+    if (finalDelta >= 80 || (finalDelta > 24 && velocity >= 0.5)) {
+      onClose();
+    } else {
+      setDragY(0);
+    }
+  };
+
+  if (!mounted || typeof document === "undefined") return null;
+
+  const backdropOpacity = visible
+    ? Math.max(0.08, (isDark ? 0.65 : 0.45) - Math.max(0, dragY) / 480)
+    : 0;
+  const trimmedQuery = query.trim();
+
+  return createPortal(
+    <div
+      style={MOBILE_SCALE_VARS}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Cari Lokasi Mesin"
+      onContextMenu={blockContextMenu}
+      className="fixed inset-0 z-[9999] flex select-none items-end justify-center [-webkit-touch-callout:none] [-webkit-user-select:none]"
+    >
+      <div
+        onClick={onClose}
+        style={{
+          opacity: backdropOpacity,
+          transition: isDragging
+            ? "none"
+            : `opacity ${SHEET_TRANSITION_MS}ms ease-out`,
+        }}
+        className="fixed inset-0 bg-black backdrop-blur-[1.5px]"
+      />
+
+      <div
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        style={{
+          touchAction: "none",
+          transform: visible
+            ? `translate3d(0, ${dragY}px, 0)`
+            : "translate3d(0, 105%, 0)",
+          transition: isDragging
+            ? "none"
+            : visible
+              ? `transform ${SHEET_TRANSITION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
+              : `transform ${SHEET_TRANSITION_MS}ms cubic-bezier(0.32, 0.72, 0, 1)`,
+          willChange: "transform",
+        }}
+        className={`relative z-10 -mb-[100px] flex h-[calc(470*var(--u)+100px)] max-h-[calc(80dvh+100px)] w-full max-w-[680px] flex-col rounded-t-[calc(24*var(--u))] px-[calc(18*var(--u))] pb-[calc(124px+env(safe-area-inset-bottom))] pt-[calc(10*var(--u))] ${
+          isDark
+            ? "border-t border-[#2B2B30] bg-[#1C1C1F] shadow-[0_-8px_30px_rgba(0,0,0,0.5)]"
+            : "bg-white shadow-[0_-8px_30px_rgba(23,23,23,0.18)]"
+        }`}
+      >
+        <div
+          className={`mx-auto mb-[calc(12*var(--u))] h-[calc(4*var(--u))] w-[calc(40*var(--u))] shrink-0 cursor-grab rounded-full active:cursor-grabbing ${
+            isDark ? "bg-[#3F3F46]" : "bg-[#DCDCE2]"
+          }`}
+        />
+
+        {/* Header */}
+        <div className="mb-[calc(12*var(--u))] flex shrink-0 items-center justify-between">
+          <h3
+            style={{ margin: 0 }}
+            className={`font-display text-[calc(16*var(--u))] font-bold tracking-[-0.02em] ${
+              isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+            }`}
+          >
+            Cari Lokasi Mesin
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup"
+            className={`flex h-[calc(32*var(--u))] w-[calc(32*var(--u))] cursor-pointer items-center justify-center rounded-full transition-colors duration-[240ms] ${
+              isDark
+                ? "text-[#A1A1AA] active:bg-[#2A2A2F]"
+                : "text-[#5A555F] active:bg-[#F2F2F2]"
+            }`}
+          >
+            <X
+              weight="bold"
+              className="h-[calc(18*var(--u))] w-[calc(18*var(--u))]"
+            />
+          </button>
+        </div>
+
+        {/* Kolom Pencarian + Tombol GPS */}
+        <div data-no-sheet-drag="true" className="shrink-0">
+          <div
+            className={`flex h-[calc(44*var(--u))] items-center gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(12*var(--u))] transition-colors duration-[240ms] focus-within:border-[#730217] ${
+              isDark
+                ? "border-[#2F2F36] bg-[#141417]"
+                : "border-[#D8D8E0] bg-[#F2F2F2]"
+            }`}
+          >
+            <MagnifyingGlass
+              weight="regular"
+              className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${
+                isDark ? "text-[#A1A1AA]" : "text-[#5A555F]"
+              }`}
+            />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cari nama gedung, jalan, atau area..."
+              style={{ fontSize: "calc(13.5 * var(--u))" }}
+              className={`moku-bare-input w-full select-text border-0 bg-transparent outline-none ring-0 shadow-none focus:outline-none focus:ring-0 focus-visible:outline-none placeholder:text-[#8E8E98] ${
+                isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+              }`}
+            />
+            {isSearching && (
+              <CircleNotch
+                weight="bold"
+                className="h-[calc(16*var(--u))] w-[calc(16*var(--u))] shrink-0 animate-spin text-[#730217]"
+              />
+            )}
+            {query && !isSearching && (
+              <button
+                type="button"
+                aria-label="Hapus pencarian"
+                onClick={() => setQuery("")}
+                className={`flex h-[calc(24*var(--u))] w-[calc(24*var(--u))] shrink-0 cursor-pointer items-center justify-center rounded-full ${
+                  isDark
+                    ? "text-[#A1A1AA] active:bg-[#2A2A2F]"
+                    : "text-[#6E6873] active:bg-[#E4E4EA]"
+                }`}
+              >
+                <X
+                  weight="bold"
+                  className="h-[calc(13*var(--u))] w-[calc(13*var(--u))]"
+                />
+              </button>
+            )}
+          </div>
+
+          {/* Tombol Gunakan Lokasi Saat Ini (GPS) */}
+          <button
+            type="button"
+            disabled={isLocatingGps}
+            onClick={handleUseCurrentGps}
+            className={`mt-[calc(10*var(--u))] flex w-full cursor-pointer items-center justify-between rounded-[calc(12*var(--u))] border px-[calc(12*var(--u))] py-[calc(10*var(--u))] text-left transition-[transform,background-color] duration-[240ms] active:scale-[0.985] disabled:opacity-60 ${
+              isDark
+                ? "border-[#381018] bg-[#281217] text-[#F2385A] active:bg-[#381018]"
+                : "border-[#F1D5DA] bg-[#FDF0F2] text-[#730217] active:bg-[#F9DDE2]"
+            }`}
+          >
+            <span className="flex items-center gap-[calc(10*var(--u))]">
+              {isLocatingGps ? (
+                <CircleNotch
+                  weight="bold"
+                  className="h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 animate-spin"
+                />
+              ) : (
+                <Crosshair
+                  weight="bold"
+                  className="h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0"
+                />
+              )}
+              <span
+                style={{ fontSize: "calc(13 * var(--u))" }}
+                className="font-display font-semibold"
+              >
+                {isLocatingGps
+                  ? "Mengambil titik GPS..."
+                  : "Gunakan Lokasi Saat Ini (GPS)"}
+              </span>
+            </span>
+            <CaretRight
+              weight="bold"
+              className="h-[calc(14*var(--u))] w-[calc(14*var(--u))] shrink-0"
+            />
+          </button>
+
+          <div className="mb-[calc(6*var(--u))] mt-[calc(10*var(--u))] flex items-center justify-between px-[calc(4*var(--u))]">
+            <span
+              style={{ fontSize: "calc(11.5 * var(--u))" }}
+              className={`font-display font-semibold ${
+                isDark ? "text-[#A1A1AA]" : "text-[#6E6873]"
+              }`}
+            >
+              {trimmedQuery.length >= 3
+                ? `Saran Lokasi (${results.length})`
+                : "Ketik minimal 3 huruf untuk saran peta"}
+            </span>
+          </div>
+        </div>
+
+        {/* Daftar Saran Lokasi (Fixed Height Container) */}
+        <div
+          data-no-sheet-drag="true"
+          style={{ touchAction: "pan-y" }}
+          className={`min-h-0 flex-1 overflow-y-auto ${
+            isDark ? "divide-y divide-[#2A2A2F]" : "divide-y divide-[#F2F2F2]"
+          }`}
+        >
+          {/* Opsi langsung pakai teks manual */}
+          {trimmedQuery.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                commitLocation({
+                  label: trimmedQuery,
+                  mapsUrl: buildGoogleMapsUrl(trimmedQuery),
+                })
+              }
+              className={`flex w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(10*var(--u))] px-[calc(10*var(--u))] py-[calc(11*var(--u))] text-left transition-transform duration-[240ms] active:scale-[0.985] ${
+                isDark
+                  ? "text-[#F2F2F2] active:bg-[#26262B]"
+                  : "text-[#171717] active:bg-[#F2F2F2]"
+              }`}
+            >
+              <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                <MapPin
+                  weight="fill"
+                  className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${
+                    isDark ? "text-[#F2385A]" : "text-[#730217]"
+                  }`}
+                />
+                <span className="min-w-0">
+                  <span
+                    style={{ fontSize: "calc(13.5 * var(--u))" }}
+                    className="block truncate font-semibold"
+                  >
+                    Gunakan &ldquo;{trimmedQuery}&rdquo;
+                  </span>
+                  <span
+                    style={{ fontSize: "calc(11 * var(--u))" }}
+                    className={`block truncate ${
+                      isDark ? "text-[#A1A1AA]" : "text-[#6E6873]"
+                    }`}
+                  >
+                    Simpan teks ini dengan tautan pencarian Google Maps
+                  </span>
+                </span>
+              </span>
+            </button>
+          )}
+
+          {searchError && (
+            <div className="px-[calc(10*var(--u))] py-[calc(12*var(--u))]">
+              <p
+                style={{ margin: 0, fontSize: "calc(12 * var(--u))" }}
+                className="text-[#EB5513]"
+              >
+                {searchError}
+              </p>
+            </div>
+          )}
+
+          {results.map((item) => {
+            const lat = Number(item.lat);
+            const lon = Number(item.lon);
+            const mapsUrl = buildGoogleMapsUrl(item.display_name, lat, lon);
+            return (
+              <button
+                key={item.place_id}
+                type="button"
+                onClick={() =>
+                  commitLocation({
+                    label: item.display_name,
+                    mapsUrl,
+                    lat,
+                    lon,
+                  })
+                }
+                className={`flex w-full cursor-pointer items-start gap-[calc(10*var(--u))] rounded-[calc(10*var(--u))] px-[calc(10*var(--u))] py-[calc(11*var(--u))] text-left transition-transform duration-[240ms] active:scale-[0.985] ${
+                  isDark
+                    ? "text-[#E4E4E7] active:bg-[#26262B]"
+                    : "text-[#29232A] active:bg-[#F2F2F2]"
+                }`}
+              >
+                <MapPin
+                  weight="regular"
+                  className={`mt-[calc(2*var(--u))] h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${
+                    isDark ? "text-[#A1A1AA]" : "text-[#5A555F]"
+                  }`}
+                />
+                <span
+                  style={{ fontSize: "calc(13 * var(--u))" }}
+                  className="line-clamp-2 leading-snug"
+                >
+                  {renderHighlightedText(item.display_name, query, isDark)}
+                </span>
+              </button>
+            );
+          })}
+
+          {!isSearching &&
+            !searchError &&
+            trimmedQuery.length >= 3 &&
+            results.length === 0 && (
+              <div className="flex flex-col items-center justify-center py-[calc(24*var(--u))] text-center">
+                <MapPin
+                  weight="regular"
+                  className={`mb-[calc(6*var(--u))] h-[calc(26*var(--u))] w-[calc(26*var(--u))] ${
+                    isDark ? "text-[#52525B]" : "text-[#A8A8B2]"
+                  }`}
+                />
+                <p
+                  style={{ margin: 0, fontSize: "calc(12.5 * var(--u))" }}
+                  className={isDark ? "text-[#A1A1AA]" : "text-[#6E6873]"}
+                >
+                  Lokasi tidak ditemukan di peta. Pilih opsi &ldquo;Gunakan&rdquo; di atas.
+                </p>
+              </div>
+            )}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+/* =========================================================
    DATE PICKER BOTTOM SHEET (CALENDAR + DRAG-TO-DISMISS)
 ========================================================= */
 function DatePickerSheet({
@@ -1211,7 +1826,9 @@ export default function CreateEquipmentPage() {
   const [machineNumber, setMachineNumber] = useState("");
   const [machineModel, setMachineModel] = useState("");
   const [customer, setCustomer] = useState("");
-  const [machineLocation, setMachineLocation] = useState("");
+  const [machineLocation, setMachineLocation] = useState<LocationValue | null>(
+    null
+  );
   const [installDate, setInstallDate] = useState("");
   const [technician, setTechnician] = useState("");
   const [status, setStatus] = useState<MachineStatus>("Aktif");
@@ -1690,35 +2307,78 @@ export default function CreateEquipmentPage() {
             )}
           </div>
 
-          {/* 4. Lokasi */}
+          {/* 4. Lokasi (Bottom Sheet OSM + GPS + Link Google Maps) */}
           <div className="flex flex-col">
-            <label
-              htmlFor="machine-location"
+            <span
               style={{ fontSize: "calc(13.5 * var(--u))" }}
               className={`mb-[calc(7*var(--u))] font-display font-semibold ${labelClass}`}
             >
               Lokasi
-            </label>
-            <div
-              className={`flex h-[calc(46*var(--u))] items-center gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] transition-colors duration-[240ms] focus-within:border-[#730217] ${fieldBaseClass}`}
+            </span>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => {
+                triggerHaptic(5);
+                setActivePicker("location");
+              }}
+              className={`flex h-[calc(46*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(10*var(--u))] rounded-[calc(12*var(--u))] border px-[calc(14*var(--u))] text-left transition-[transform,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] disabled:opacity-50 ${fieldBaseClass}`}
             >
-              <MapPin
-                weight="regular"
-                className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+              <span className="flex min-w-0 items-center gap-[calc(10*var(--u))]">
+                <MapPin
+                  weight="regular"
+                  className={`h-[calc(18*var(--u))] w-[calc(18*var(--u))] shrink-0 ${iconClass}`}
+                />
+                <span
+                  style={{ fontSize: "calc(13.5 * var(--u))" }}
+                  className={`truncate ${
+                    machineLocation ? labelClass : placeholderClass
+                  }`}
+                >
+                  {machineLocation?.label || "Cari lokasi mesin"}
+                </span>
+              </span>
+              <CaretDown
+                weight="bold"
+                className={`h-[calc(15*var(--u))] w-[calc(15*var(--u))] shrink-0 ${iconClass}`}
               />
-              <input
-                id="machine-location"
-                type="text"
-                disabled={isBusy}
-                value={machineLocation}
-                onChange={(e) => setMachineLocation(e.target.value)}
-                placeholder="Masukkan lokasi mesin"
-                style={{ fontSize: "calc(13.5 * var(--u))" }}
-                className={`moku-bare-input w-full select-text border-0 bg-transparent outline-none ring-0 shadow-none focus:outline-none focus:ring-0 focus-visible:outline-none placeholder:text-[#8E8E98] ${
-                  isDark ? "text-[#F2F2F2]" : "text-[#171717]"
-                }`}
-              />
-            </div>
+            </button>
+
+            {machineLocation && (
+              <div className="mt-[calc(6*var(--u))] flex items-center justify-between gap-[calc(8*var(--u))] px-[calc(2*var(--u))]">
+                <a
+                  href={machineLocation.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => triggerHaptic(5)}
+                  style={{ fontSize: "calc(12 * var(--u))" }}
+                  className={`inline-flex items-center gap-[calc(5*var(--u))] font-display font-semibold ${
+                    isDark ? "text-[#F2385A]" : "text-[#730217]"
+                  }`}
+                >
+                  <ArrowSquareOut
+                    weight="bold"
+                    className="h-[calc(14*var(--u))] w-[calc(14*var(--u))]"
+                  />
+                  Buka di Google Maps
+                </a>
+
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => {
+                    triggerHaptic(5);
+                    setMachineLocation(null);
+                  }}
+                  style={{ fontSize: "calc(11.5 * var(--u))" }}
+                  className={`cursor-pointer font-medium ${
+                    isDark ? "text-[#A1A1AA]" : "text-[#6E6873]"
+                  }`}
+                >
+                  Hapus
+                </button>
+              </div>
+            )}
           </div>
 
           {/* 5. Tanggal Instalasi */}
@@ -1909,6 +2569,15 @@ export default function CreateEquipmentPage() {
         searchPlaceholder={pickerConfig?.searchPlaceholder ?? "Cari..."}
         emptyMessage={pickerConfig?.emptyMessage ?? "Data tidak ditemukan."}
         onSelect={(val) => pickerConfig?.onSelect(val)}
+        onClose={() => setActivePicker(null)}
+        isDark={isDark}
+      />
+
+      {/* Bottom Sheet Pencarian Lokasi (OpenStreetMap + GPS + Google Maps) */}
+      <LocationPickerSheet
+        isOpen={activePicker === "location"}
+        selectedLocation={machineLocation}
+        onSelectLocation={(loc) => setMachineLocation(loc)}
         onClose={() => setActivePicker(null)}
         isDark={isDark}
       />
