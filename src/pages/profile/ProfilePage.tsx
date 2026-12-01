@@ -12,11 +12,9 @@ import {
   Buildings,
   CaretRight,
   CheckCircle,
-  CircleNotch,
   Devices,
   DotsNine,
   FileText,
-  Fingerprint,
   Info,
   LinkSimple,
   Lock,
@@ -29,11 +27,6 @@ import {
 import { useAppLayout } from "@/components/layout/app-shell";
 import MokuModalDialog from "@/components/ui/moku-modal-dialog";
 import { DEFAULT_AVATAR_URL, useAccountProfile } from "@/lib/account-profile";
-import {
-  enrollBiometricFingerprint,
-  isBiometricEnabled,
-  setBiometricEnabled,
-} from "@/lib/biometric-auth";
 import { useAppTheme } from "@/lib/theme";
 
 const MOBILE_SCALE_VARS = {
@@ -54,136 +47,458 @@ function triggerHaptic(duration = 8) {
   }
 }
 
-export default function ProfilePage() {
-  const { isMobile, isReady, navigateWithTransition } = useAppLayout();
+interface ProfileViewProps {
+  onOpenLogout: () => void;
+  onTriggerToast: (message: string) => void;
+}
+
+/* =========================================================
+   DESKTOP PROFILE
+========================================================= */
+function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
+  const { navigateWithTransition } = useAppLayout();
   const { isDark, toggleTheme } = useAppTheme();
   const profile = useAccountProfile();
 
   const [avatarError, setAvatarError] = useState(false);
-  const [biometricEnabled, setBiometricState] = useState<boolean>(() =>
-    isBiometricEnabled()
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [profile.avatarUrl]);
+
+  const cardClass = isDark
+    ? "border-[#2B2B30] bg-[#1C1C1F]"
+    : "border-[#ECECEF] bg-white shadow-[0_1px_4px_rgba(41,35,42,0.025)]";
+  const dividerClass = isDark ? "divide-[#2A2A2F]" : "divide-[#F2F2F2]";
+  const headingClass = isDark ? "text-[#F2F2F2]" : "text-[#171717]";
+  const subtextClass = isDark ? "text-[#A1A1AA]" : "text-[#5A5660]";
+  const rowHoverClass = isDark ? "hover:bg-[#26262B]" : "hover:bg-[#F7F7F9]";
+  const iconWrapClass = isDark
+    ? "bg-[#26262B] text-[#F2385A]"
+    : "bg-[#F2F2F2] text-[#730217]";
+  const caretClass = isDark ? "text-[#9A9AA6]" : "text-[#8A8A96]";
+  const switchOffBg = isDark ? "bg-[#52525B]" : "bg-[#C8C8CE]";
+  const switchOnBg = isDark ? "bg-[#BF0B2C]" : "bg-[#730217]";
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6">
+      {/* Header */}
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="font-display text-[clamp(26px,2.8vw,34px)] font-extrabold leading-tight tracking-[-0.03em] text-[#730217]">
+            Profil Saya
+          </h1>
+          <p className={`mt-0.5 text-sm md:text-[15px] ${subtextClass}`}>
+            Kelola informasi akun, keamanan, dan preferensi aplikasi MOKU.
+          </p>
+        </div>
+      </header>
+
+      {/* Grid 2 Kolom Desktop */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+        {/* Kolom Kiri: Ringkasan Akun */}
+        <aside
+          className={`flex flex-col items-center rounded-[18px] border p-6 text-center ${cardClass}`}
+        >
+          <div className="mb-4 flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-4 border-[#730217]/15 bg-[#F2F2F2]">
+            {!avatarError ? (
+              <img
+                src={profile.avatarUrl || DEFAULT_AVATAR_URL}
+                alt={profile.fullName}
+                draggable={false}
+                onError={() => setAvatarError(true)}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <User weight="fill" className="h-12 w-12 text-[#730217]" />
+            )}
+          </div>
+
+          <h2
+            className={`font-display text-xl font-bold leading-snug ${headingClass}`}
+          >
+            {profile.fullName}
+          </h2>
+          <p className={`mt-1 text-sm ${subtextClass}`}>{profile.email}</p>
+
+          <div
+            className={`mt-5 w-full space-y-2.5 rounded-xl border p-3.5 text-left ${
+              isDark
+                ? "border-[#2A2A2F] bg-[#161619]"
+                : "border-[#ECECEF] bg-[#F2F2F2]"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className={`inline-flex items-center gap-1.5 ${subtextClass}`}>
+                <User size={15} weight="regular" />
+                Jabatan
+              </span>
+              <span className={`font-semibold ${headingClass}`}>
+                {profile.role}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className={`inline-flex items-center gap-1.5 ${subtextClass}`}>
+                <Buildings size={15} weight="regular" />
+                Cabang
+              </span>
+              <span className={`font-semibold ${headingClass}`}>
+                {profile.branch}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-5 flex w-full flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                navigateWithTransition("/profile/account-info", "forward")
+              }
+              className="flex h-10 w-full cursor-pointer items-center justify-center rounded-xl bg-[#730217] px-4 text-sm font-semibold text-white transition-colors duration-[260ms] hover:bg-[#BF0B2C]"
+            >
+              Kelola Informasi Akun
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenLogout}
+              className={`flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors duration-[260ms] ${
+                isDark
+                  ? "border-[#BF0B2C]/40 text-[#F2385A] hover:bg-[#2A1419]"
+                  : "border-[#BF0B2C]/30 text-[#BF0B2C] hover:bg-[#FDF2F4]"
+              }`}
+            >
+              <SignOut size={17} weight="regular" />
+              Keluar Akun
+            </button>
+          </div>
+        </aside>
+
+        {/* Kolom Kanan: Daftar Menu Pengaturan */}
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+          {/* Kartu Akun */}
+          <section className={`overflow-hidden rounded-[18px] border ${cardClass}`}>
+            <div
+              className={`border-b px-5 py-3.5 ${
+                isDark ? "border-[#2A2A2F]" : "border-[#F2F2F2]"
+              }`}
+            >
+              <h3 className={`font-display text-[15px] font-bold ${headingClass}`}>
+                Akun
+              </h3>
+            </div>
+            <div className={`divide-y ${dividerClass}`}>
+              <button
+                type="button"
+                onClick={() =>
+                  navigateWithTransition("/profile/account-info", "forward")
+                }
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconWrapClass}`}
+                  >
+                    <User size={18} weight="regular" />
+                  </span>
+                  <span className={`text-sm font-medium ${headingClass}`}>
+                    Informasi Akun
+                  </span>
+                </span>
+                <CaretRight size={16} className={caretClass} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onTriggerToast("Halaman Akun Terhubung segera tersedia.")
+                }
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconWrapClass}`}
+                  >
+                    <LinkSimple size={18} weight="regular" />
+                  </span>
+                  <span className={`text-sm font-medium ${headingClass}`}>
+                    Akun Terhubung
+                  </span>
+                </span>
+                <CaretRight size={16} className={caretClass} />
+              </button>
+            </div>
+          </section>
+
+          {/* Kartu Keamanan */}
+          <section className={`overflow-hidden rounded-[18px] border ${cardClass}`}>
+            <div
+              className={`border-b px-5 py-3.5 ${
+                isDark ? "border-[#2A2A2F]" : "border-[#F2F2F2]"
+              }`}
+            >
+              <h3 className={`font-display text-[15px] font-bold ${headingClass}`}>
+                Keamanan
+              </h3>
+            </div>
+            <div className={`divide-y ${dividerClass}`}>
+              <button
+                type="button"
+                onClick={() =>
+                  navigateWithTransition("/profile/change-password", "forward")
+                }
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconWrapClass}`}
+                  >
+                    <Lock size={18} weight="regular" />
+                  </span>
+                  <span className={`text-sm font-medium ${headingClass}`}>
+                    Ubah Kata Sandi
+                  </span>
+                </span>
+                <CaretRight size={16} className={caretClass} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  navigateWithTransition("/profile/change-pin", "forward")
+                }
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconWrapClass}`}
+                  >
+                    <DotsNine size={18} weight="regular" />
+                  </span>
+                  <span className={`text-sm font-medium ${headingClass}`}>
+                    Ubah PIN
+                  </span>
+                </span>
+                <CaretRight size={16} className={caretClass} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onTriggerToast("Halaman Kelola Perangkat segera tersedia.")
+                }
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconWrapClass}`}
+                  >
+                    <Devices size={18} weight="regular" />
+                  </span>
+                  <span className={`text-sm font-medium ${headingClass}`}>
+                    Kelola Perangkat
+                  </span>
+                </span>
+                <CaretRight size={16} className={caretClass} />
+              </button>
+            </div>
+          </section>
+
+          {/* Kartu Preferensi */}
+          <section className={`overflow-hidden rounded-[18px] border ${cardClass}`}>
+            <div
+              className={`border-b px-5 py-3.5 ${
+                isDark ? "border-[#2A2A2F]" : "border-[#F2F2F2]"
+              }`}
+            >
+              <h3 className={`font-display text-[15px] font-bold ${headingClass}`}>
+                Preferensi
+              </h3>
+            </div>
+            <div className={`divide-y ${dividerClass}`}>
+              <button
+                type="button"
+                onClick={() =>
+                  navigateWithTransition("/notifications", "forward")
+                }
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconWrapClass}`}
+                  >
+                    <Bell size={18} weight="regular" />
+                  </span>
+                  <span className={`text-sm font-medium ${headingClass}`}>
+                    Notifikasi
+                  </span>
+                </span>
+                <CaretRight size={16} className={caretClass} />
+              </button>
+
+              <div className="flex items-center justify-between gap-3 px-5 py-3.5">
+                <span className="flex items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconWrapClass}`}
+                  >
+                    <Moon size={18} weight="regular" />
+                  </span>
+                  <span className={`text-sm font-medium ${headingClass}`}>
+                    Mode Gelap
+                  </span>
+                </span>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isDark}
+                  aria-label="Mode Gelap"
+                  onClick={toggleTheme}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isDark ? switchOnBg : switchOffBg
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.22)] transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isDark ? "translate-x-[22px]" : "translate-x-[2px]"
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onTriggerToast("Bahasa aktif: Bahasa Indonesia.")
+                }
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconWrapClass}`}
+                  >
+                    <Translate size={18} weight="regular" />
+                  </span>
+                  <span className={`text-sm font-medium ${headingClass}`}>
+                    Bahasa
+                  </span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className={`text-xs ${subtextClass}`}>
+                    Bahasa Indonesia
+                  </span>
+                  <CaretRight size={16} className={caretClass} />
+                </span>
+              </button>
+            </div>
+          </section>
+
+          {/* Kartu Lainnya */}
+          <section className={`overflow-hidden rounded-[18px] border ${cardClass}`}>
+            <div
+              className={`border-b px-5 py-3.5 ${
+                isDark ? "border-[#2A2A2F]" : "border-[#F2F2F2]"
+              }`}
+            >
+              <h3 className={`font-display text-[15px] font-bold ${headingClass}`}>
+                Lainnya
+              </h3>
+            </div>
+            <div className={`divide-y ${dividerClass}`}>
+              <button
+                type="button"
+                onClick={() =>
+                  onTriggerToast("Halaman Kebijakan Privasi segera tersedia.")
+                }
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconWrapClass}`}
+                  >
+                    <FileText size={18} weight="regular" />
+                  </span>
+                  <span className={`text-sm font-medium ${headingClass}`}>
+                    Kebijakan Privasi
+                  </span>
+                </span>
+                <CaretRight size={16} className={caretClass} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onTriggerToast("Halaman Pusat Bantuan segera tersedia.")
+                }
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconWrapClass}`}
+                  >
+                    <Question size={18} weight="regular" />
+                  </span>
+                  <span className={`text-sm font-medium ${headingClass}`}>
+                    Pusat Bantuan
+                  </span>
+                </span>
+                <CaretRight size={16} className={caretClass} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onTriggerToast(
+                    "MOKU — Monitoring Operasional Kunjungan Unit v1.4.0"
+                  )
+                }
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconWrapClass}`}
+                  >
+                    <Info size={18} weight="regular" />
+                  </span>
+                  <span className={`text-sm font-medium ${headingClass}`}>
+                    Tentang MOKU
+                  </span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className={`text-xs ${subtextClass}`}>v1.4.0</span>
+                  <CaretRight size={16} className={caretClass} />
+                </span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
   );
-  const [isEnrollingBiometric, setIsEnrollingBiometric] = useState(false);
-  const [showLogoutModal, setShowLogoutModal] = useState(false);
+}
 
-  const [toast, setToast] = useState<{ id: number; message: string } | null>(
-    null
-  );
-  const [isToastClosing, setIsToastClosing] = useState(false);
+/* =========================================================
+   MOBILE + PWA PROFILE (TIDAK DIUBAH)
+========================================================= */
+function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
+  const { navigateWithTransition } = useAppLayout();
+  const { isDark, toggleTheme } = useAppTheme();
+  const profile = useAccountProfile();
 
-  const toastAutoRef = useRef<number | null>(null);
-  const toastExitRef = useRef<number | null>(null);
-
-  const isMobileView = !isReady || isMobile;
+  const [avatarError, setAvatarError] = useState(false);
 
   useEffect(() => {
     setAvatarError(false);
   }, [profile.avatarUrl]);
 
   useEffect(() => {
-    const syncBiometric = () => setBiometricState(isBiometricEnabled());
-    syncBiometric();
-    window.addEventListener("focus", syncBiometric);
-    document.addEventListener("visibilitychange", syncBiometric);
-    return () => {
-      window.removeEventListener("focus", syncBiometric);
-      document.removeEventListener("visibilitychange", syncBiometric);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isMobileView) return;
     const metas = document.querySelectorAll('meta[name="theme-color"]');
     metas.forEach((meta) => meta.setAttribute("content", "#730217"));
-  }, [isMobileView]);
-
-  const dismissToast = useCallback(() => {
-    if (toastAutoRef.current !== null) {
-      window.clearTimeout(toastAutoRef.current);
-      toastAutoRef.current = null;
-    }
-    setIsToastClosing(true);
-    if (toastExitRef.current !== null) {
-      window.clearTimeout(toastExitRef.current);
-    }
-    toastExitRef.current = window.setTimeout(() => {
-      setToast(null);
-      setIsToastClosing(false);
-      toastExitRef.current = null;
-    }, SNACKBAR_UNMOUNT_MS);
   }, []);
-
-  const triggerToast = useCallback(
-    (message: string) => {
-      if (toastAutoRef.current !== null) {
-        window.clearTimeout(toastAutoRef.current);
-      }
-      if (toastExitRef.current !== null) {
-        window.clearTimeout(toastExitRef.current);
-      }
-      setIsToastClosing(false);
-      setToast({ id: Date.now(), message });
-      toastAutoRef.current = window.setTimeout(() => {
-        dismissToast();
-      }, SNACKBAR_VISIBLE_MS);
-    },
-    [dismissToast]
-  );
-
-  useEffect(() => {
-    return () => {
-      if (toastAutoRef.current !== null) {
-        window.clearTimeout(toastAutoRef.current);
-      }
-      if (toastExitRef.current !== null) {
-        window.clearTimeout(toastExitRef.current);
-      }
-    };
-  }, []);
-
-  const handleToggleBiometric = async () => {
-    if (isEnrollingBiometric) return;
-
-    if (biometricEnabled) {
-      triggerHaptic(8);
-      setBiometricEnabled(false);
-      setBiometricState(false);
-      triggerToast("Biometrik fingerprint dinonaktifkan.");
-      return;
-    }
-
-    triggerHaptic(8);
-    setBiometricEnabled(true);
-    setBiometricState(true);
-    setIsEnrollingBiometric(true);
-    const result = await enrollBiometricFingerprint();
-    setIsEnrollingBiometric(false);
-
-    if (!result.ok) {
-      triggerHaptic(12);
-      setBiometricEnabled(false);
-      setBiometricState(false);
-      triggerToast(
-        result.message || "Gagal mengaktifkan biometrik fingerprint."
-      );
-      return;
-    }
-
-    triggerHaptic(10);
-    setBiometricEnabled(true);
-    setBiometricState(true);
-    triggerToast(result.message || "Biometrik fingerprint diaktifkan.");
-  };
 
   const handleToggleDarkMode = () => {
     triggerHaptic(8);
     toggleTheme();
-  };
-
-  const handleConfirmLogout = () => {
-    triggerHaptic(12);
-    setShowLogoutModal(false);
-    navigateWithTransition("/login", "back");
   };
 
   const pageBgClass = isDark ? "bg-[#121214]" : "bg-[#F2F2F2]";
@@ -291,12 +606,11 @@ export default function ProfilePage() {
           >
             <button
               type="button"
-              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/account-info", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -315,12 +629,11 @@ export default function ProfilePage() {
 
             <button
               type="button"
-              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
-                triggerToast("Halaman Akun Terhubung segera tersedia.");
+                onTriggerToast("Halaman Akun Terhubung segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -353,12 +666,11 @@ export default function ProfilePage() {
           >
             <button
               type="button"
-              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/change-password", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -377,12 +689,11 @@ export default function ProfilePage() {
 
             <button
               type="button"
-              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 navigateWithTransition("/profile/change-pin", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -401,54 +712,11 @@ export default function ProfilePage() {
 
             <button
               type="button"
-              role="switch"
-              aria-checked={biometricEnabled}
-              aria-label="Biometrik"
-              disabled={isEnrollingBiometric}
-              onClick={handleToggleBiometric}
-              className={`flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
-            >
-              <span
-                className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
-              >
-                {isEnrollingBiometric ? (
-                  <CircleNotch
-                    weight="bold"
-                    className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] animate-spin ${iconClass}`}
-                  />
-                ) : (
-                  <Fingerprint
-                    weight="regular"
-                    className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
-                  />
-                )}
-                Biometrik
-              </span>
-
-              <span
-                aria-hidden="true"
-                className={`relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 items-center rounded-full transition-[transform,background-color] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  biometricEnabled ? switchOnBg : switchOffBg
-                }`}
-              >
-                <span
-                  className={`inline-block h-[calc(20*var(--u))] w-[calc(20*var(--u))] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.22)] transition-transform duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    biometricEnabled
-                      ? "translate-x-[calc(22*var(--u))]"
-                      : "translate-x-[calc(2*var(--u))]"
-                  }`}
-                />
-              </span>
-            </button>
-
-            <button
-              type="button"
-              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
-                triggerToast("Halaman Kelola Perangkat segera tersedia.");
+                onTriggerToast("Halaman Kelola Perangkat segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -481,12 +749,11 @@ export default function ProfilePage() {
           >
             <button
               type="button"
-              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
                 navigateWithTransition("/notifications", "forward");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -519,9 +786,8 @@ export default function ProfilePage() {
                 role="switch"
                 aria-checked={isDark}
                 aria-label="Mode Gelap"
-                disabled={isEnrollingBiometric}
                 onClick={handleToggleDarkMode}
-                className={`relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 cursor-pointer items-center rounded-full transition-[transform,background-color] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 disabled:opacity-50 ${
+                className={`relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 cursor-pointer items-center rounded-full transition-[transform,background-color] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
                   isDark ? switchOnBg : switchOffBg
                 }`}
               >
@@ -537,12 +803,11 @@ export default function ProfilePage() {
 
             <button
               type="button"
-              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
-                triggerToast("Bahasa aktif: Bahasa Indonesia.");
+                onTriggerToast("Bahasa aktif: Bahasa Indonesia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -583,12 +848,11 @@ export default function ProfilePage() {
           >
             <button
               type="button"
-              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
-                triggerToast("Halaman Kebijakan Privasi segera tersedia.");
+                onTriggerToast("Halaman Kebijakan Privasi segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -607,12 +871,11 @@ export default function ProfilePage() {
 
             <button
               type="button"
-              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
-                triggerToast("Halaman Pusat Bantuan segera tersedia.");
+                onTriggerToast("Halaman Pusat Bantuan segera tersedia.");
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -631,12 +894,13 @@ export default function ProfilePage() {
 
             <button
               type="button"
-              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(6);
-                triggerToast("MOKU — Monitoring Operasional Kunjungan Unit v1.4.0");
+                onTriggerToast(
+                  "MOKU — Monitoring Operasional Kunjungan Unit v1.4.0"
+                );
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${rowActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${rowActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-normal ${rowTextClass}`}
@@ -663,12 +927,11 @@ export default function ProfilePage() {
 
             <button
               type="button"
-              disabled={isEnrollingBiometric}
               onClick={() => {
                 triggerHaptic(10);
-                setShowLogoutModal(true);
+                onOpenLogout();
               }}
-              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 disabled:opacity-50 ${logoutActiveClass}`}
+              className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-colors duration-240 ${logoutActiveClass}`}
             >
               <span
                 className={`flex items-center gap-[calc(12*var(--u))] text-[calc(14.5*var(--u))] font-semibold ${logoutTextClass}`}
@@ -687,6 +950,88 @@ export default function ProfilePage() {
           </div>
         </section>
       </div>
+    </main>
+  );
+}
+
+/* =========================================================
+   PROFILE PAGE
+========================================================= */
+export default function ProfilePage() {
+  const { isMobile, navigateWithTransition } = useAppLayout();
+
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [toast, setToast] = useState<{ id: number; message: string } | null>(
+    null
+  );
+  const [isToastClosing, setIsToastClosing] = useState(false);
+
+  const toastAutoRef = useRef<number | null>(null);
+  const toastExitRef = useRef<number | null>(null);
+
+  const dismissToast = useCallback(() => {
+    if (toastAutoRef.current !== null) {
+      window.clearTimeout(toastAutoRef.current);
+      toastAutoRef.current = null;
+    }
+    setIsToastClosing(true);
+    if (toastExitRef.current !== null) {
+      window.clearTimeout(toastExitRef.current);
+    }
+    toastExitRef.current = window.setTimeout(() => {
+      setToast(null);
+      setIsToastClosing(false);
+      toastExitRef.current = null;
+    }, SNACKBAR_UNMOUNT_MS);
+  }, []);
+
+  const triggerToast = useCallback(
+    (message: string) => {
+      if (toastAutoRef.current !== null) {
+        window.clearTimeout(toastAutoRef.current);
+      }
+      if (toastExitRef.current !== null) {
+        window.clearTimeout(toastExitRef.current);
+      }
+      setIsToastClosing(false);
+      setToast({ id: Date.now(), message });
+      toastAutoRef.current = window.setTimeout(() => {
+        dismissToast();
+      }, SNACKBAR_VISIBLE_MS);
+    },
+    [dismissToast]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastAutoRef.current !== null) {
+        window.clearTimeout(toastAutoRef.current);
+      }
+      if (toastExitRef.current !== null) {
+        window.clearTimeout(toastExitRef.current);
+      }
+    };
+  }, []);
+
+  const handleConfirmLogout = () => {
+    triggerHaptic(12);
+    setShowLogoutModal(false);
+    navigateWithTransition("/login", "backward");
+  };
+
+  return (
+    <>
+      {isMobile ? (
+        <MobileProfile
+          onOpenLogout={() => setShowLogoutModal(true)}
+          onTriggerToast={triggerToast}
+        />
+      ) : (
+        <DesktopProfile
+          onOpenLogout={() => setShowLogoutModal(true)}
+          onTriggerToast={triggerToast}
+        />
+      )}
 
       <MokuModalDialog
         isOpen={showLogoutModal}
@@ -779,6 +1124,6 @@ export default function ProfilePage() {
           }
         }
       `}</style>
-    </main>
+    </>
   );
 }
