@@ -13,6 +13,7 @@ import { IonReactRouter } from "@ionic/react-router";
 import AppShell from "@/components/layout/app-shell";
 import DashboardPage from "@/pages/dashboard/DashboardPage";
 import NotificationsPage from "@/pages/notifications/NotificationsPage";
+import CreateEquipmentPage from "@/pages/equipment/CreateEquipmentPage";
 import CreateVisitPage from "@/pages/visits/CreateVisitPage";
 import VisitDetailPage from "@/pages/visits/VisitDetailPage";
 import EditVisitPage from "@/pages/visits/EditVisitPage";
@@ -33,6 +34,7 @@ import {
   isAnyBottomSheetOpen,
   subscribeBottomSheetLock,
 } from "@/lib/bottom-sheet-lock";
+import { applyMokuContextAttributes } from "@/lib/moku-context";
 
 const seamlessSlideAnimation = (_baseEl: HTMLElement, opts?: any) => {
   const duration = 400;
@@ -44,6 +46,7 @@ const seamlessSlideAnimation = (_baseEl: HTMLElement, opts?: any) => {
   const rootAnimation = createAnimation().duration(duration).easing(easing);
 
   if (enteringEl) {
+    enteringEl.classList.remove("ion-page-invisible");
     const enterAnim = createAnimation()
       .addElement(enteringEl)
       .beforeRemoveClass("ion-page-invisible")
@@ -114,6 +117,18 @@ function NotificationsRoute() {
       <IonContent fullscreen scrollEvents={true}>
         <AppShell>
           <NotificationsPage />
+        </AppShell>
+      </IonContent>
+    </IonPage>
+  );
+}
+
+function CreateEquipmentRoute() {
+  return (
+    <IonPage>
+      <IonContent fullscreen scrollEvents={true}>
+        <AppShell>
+          <CreateEquipmentPage />
         </AppShell>
       </IonContent>
     </IonPage>
@@ -257,6 +272,19 @@ export default function App() {
   const unlockTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    applyMokuContextAttributes();
+    const handleContextChange = () => {
+      applyMokuContextAttributes();
+    };
+    window.addEventListener("resize", handleContextChange);
+    window.addEventListener("orientationchange", handleContextChange);
+    return () => {
+      window.removeEventListener("resize", handleContextChange);
+      window.removeEventListener("orientationchange", handleContextChange);
+    };
+  }, []);
+
+  useEffect(() => {
     enforceLatestBuildCache().catch(() => {});
     return bindAutoUpdateOnResume();
   }, []);
@@ -326,6 +354,8 @@ export default function App() {
           <Route exact path="/" component={DashboardRoute} />
           <Route exact path="/dashboard" component={DashboardRoute} />
           <Route exact path="/notifications" component={NotificationsRoute} />
+          <Route exact path="/equipment/new" component={CreateEquipmentRoute} />
+          <Route exact path="/equipment/add" component={CreateEquipmentRoute} />
           <Route exact path="/visits" component={CreateVisitRoute} />
           <Route exact path="/visits/new" component={CreateVisitRoute} />
           <Route
