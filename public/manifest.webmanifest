@@ -2,10 +2,10 @@
   "id": "/",
   "name": "MOKU Mobile App",
   "short_name": "MOKU",
-  "start_url": "/?source=pwa",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#FFFFFF",
   "theme_color": "#730217",
   "icons": [
