@@ -216,8 +216,6 @@ function getPageInformation(
    SUBPAGE & CONTEXT DETECTION
 ========================================================= */
 
-// Daftar halaman tab utama yang menampilkan bottom navbar.
-// Semua route di luar daftar ini otomatis dianggap subpage (bottom navbar disembunyikan).
 const MOBILE_ROOT_TAB_PATHS = new Set([
   "/",
   "/dashboard",
@@ -244,7 +242,7 @@ function detectLayoutMode(): {
   mode: AppLayoutMode;
   runtimeContext: MokuRuntimeContext;
   isPWA: boolean;
-  source: "query-override" | "storage-override" | "device";
+  source: "pwa-lock" | "query-override" | "storage-override" | "device";
 } {
   if (typeof window === "undefined") {
     return {
@@ -258,6 +256,16 @@ function detectLayoutMode(): {
   const runtimeContext = detectMokuRuntimeContext();
   const isPWA = runtimeContext === "pwa";
 
+  // Kunci mutlak: PWA terinstal SELALU mode mobile dan kebal terhadap Situs Desktop / override
+  if (isPWA) {
+    return {
+      mode: "mobile",
+      runtimeContext: "pwa",
+      isPWA: true,
+      source: "pwa-lock",
+    };
+  }
+
   const params = new URLSearchParams(window.location.search);
   const queryOverride = params.get("moku-layout");
 
@@ -265,7 +273,7 @@ function detectLayoutMode(): {
     return {
       mode: queryOverride,
       runtimeContext,
-      isPWA,
+      isPWA: false,
       source: "query-override",
     };
   }
@@ -277,7 +285,7 @@ function detectLayoutMode(): {
       return {
         mode: storedOverride,
         runtimeContext,
-        isPWA,
+        isPWA: false,
         source: "storage-override",
       };
     }
@@ -290,7 +298,7 @@ function detectLayoutMode(): {
   return {
     mode,
     runtimeContext,
-    isPWA,
+    isPWA: false,
     source: "device",
   };
 }
@@ -435,36 +443,26 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
     installLayoutOverrideHelper();
     updateLayout();
 
-    let resizeTimer: number | undefined;
-
-    const handleResize = () => {
-      if (resizeTimer !== undefined) {
-        window.clearTimeout(resizeTimer);
-      }
-
-      resizeTimer = window.setTimeout(() => {
-        updateLayout();
-      }, 100);
+    const handleInstantChange = () => {
+      updateLayout();
     };
 
-    window.addEventListener("resize", handleResize);
-    window.addEventListener("orientationchange", handleResize);
+    window.addEventListener("resize", handleInstantChange, { passive: true });
+    window.addEventListener("orientationchange", handleInstantChange);
+    window.addEventListener("pageshow", handleInstantChange);
 
     const displayMode = window.matchMedia("(display-mode: standalone)");
-    displayMode.addEventListener("change", updateLayout);
+    displayMode.addEventListener("change", handleInstantChange);
 
     const screenOrientation = window.screen.orientation;
-    screenOrientation?.addEventListener("change", handleResize);
+    screenOrientation?.addEventListener("change", handleInstantChange);
 
     return () => {
-      if (resizeTimer !== undefined) {
-        window.clearTimeout(resizeTimer);
-      }
-
-      window.removeEventListener("resize", handleResize);
-      window.removeEventListener("orientationchange", handleResize);
-      displayMode.removeEventListener("change", updateLayout);
-      screenOrientation?.removeEventListener("change", handleResize);
+      window.removeEventListener("resize", handleInstantChange);
+      window.removeEventListener("orientationchange", handleInstantChange);
+      window.removeEventListener("pageshow", handleInstantChange);
+      displayMode.removeEventListener("change", handleInstantChange);
+      screenOrientation?.removeEventListener("change", handleInstantChange);
     };
   }, [updateLayout]);
 
@@ -491,10 +489,12 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
           isMobileMode ? mobileSurfaceBg : "bg-background"
         }`}
       >
-        <AppSidebar
-          collapsed={sidebarCollapsed}
-          onToggleCollapse={handleToggleSidebar}
-        />
+        {!layoutMeta.isPWA && layoutMeta.mode === "desktop" && (
+          <AppSidebar
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={handleToggleSidebar}
+          />
+        )}
 
         <div className="moku-main-layout flex min-h-dvh min-w-0 flex-col">
           <AppHeader
@@ -516,17 +516,19 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
             {children}
           </main>
 
-          <footer className="moku-desktop-footer hidden shrink-0 border-t border-border bg-surface px-6 py-4">
-            <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-3">
-              <p className="text-[11px] text-muted">
-                © {new Date().getFullYear()} MOKU. All rights reserved.
-              </p>
+          {!layoutMeta.isPWA && layoutMeta.mode === "desktop" && (
+            <footer className="moku-desktop-footer hidden shrink-0 border-t border-border bg-surface px-6 py-4">
+              <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-3">
+                <p className="text-[11px] text-muted">
+                  © {new Date().getFullYear()} MOKU. All rights reserved.
+                </p>
 
-              <p className="text-[11px] text-muted">
-                Track Precisely, Deliver Quality.
-              </p>
-            </div>
-          </footer>
+                <p className="text-[11px] text-muted">
+                  Track Precisely, Deliver Quality.
+                </p>
+              </div>
+            </footer>
+          )}
         </div>
 
         {!hideMobileBottomNav && (
