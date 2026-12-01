@@ -12,6 +12,12 @@ import { useIonRouter } from "@ionic/react";
 import AppSidebar from "@/components/layout/app-sidebar";
 import AppHeader from "@/components/layout/app-header";
 import BottomNavigation from "@/components/layout/bottom-navigation";
+import {
+  applyMokuContextAttributes,
+  detectMokuRuntimeContext,
+  detectMokuViewportBucket,
+  type MokuRuntimeContext,
+} from "@/lib/moku-context";
 import { useAppTheme } from "@/lib/theme";
 
 /* =========================================================
@@ -31,6 +37,7 @@ export type AppLayoutMode = "mobile" | "desktop";
 
 interface AppLayoutContextValue {
   mode: AppLayoutMode;
+  runtimeContext: MokuRuntimeContext;
   isMobile: boolean;
   isDesktop: boolean;
   isPWA: boolean;
@@ -47,9 +54,10 @@ interface AppLayoutContextValue {
 ========================================================= */
 
 const AppLayoutContext = createContext<AppLayoutContextValue>({
-  mode: "mobile",
-  isMobile: true,
-  isDesktop: false,
+  mode: "desktop",
+  runtimeContext: "desktop-web",
+  isMobile: false,
+  isDesktop: true,
   isPWA: false,
   isReady: false,
   navigateWithTransition: () => {},
@@ -113,6 +121,10 @@ const pageInformation: Record<string, PageInformation> = {
     title: "Profil Saya",
     description: "Kelola informasi akun pengguna.",
   },
+  "/profil": {
+    title: "Profil Saya",
+    description: "Kelola informasi akun pengguna.",
+  },
 };
 
 function getPageInformation(pathname: string): PageInformation {
@@ -136,7 +148,7 @@ function getPageInformation(pathname: string): PageInformation {
 }
 
 /* =========================================================
-   SUBPAGE & DEVICE DETECTION
+   SUBPAGE & CONTEXT DETECTION
 ========================================================= */
 
 // Daftar halaman tab utama yang menampilkan bottom navbar.
@@ -163,46 +175,23 @@ function isMobileSubpage(pathname: string): boolean {
   return !MOBILE_ROOT_TAB_PATHS.has(normalizePathname(pathname));
 }
 
-function detectPWA(): boolean {
-  const standalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    window.matchMedia("(display-mode: fullscreen)").matches ||
-    window.matchMedia("(display-mode: minimal-ui)").matches;
-
-  const iosStandalone =
-    (
-      window.navigator as Navigator & {
-        standalone?: boolean;
-      }
-    ).standalone === true;
-
-  return standalone || iosStandalone;
-}
-
-function detectMobileBrowserMode(): boolean {
-  const userAgentData = (
-    navigator as Navigator & {
-      userAgentData?: { mobile?: boolean };
-    }
-  ).userAgentData;
-
-  if (typeof userAgentData?.mobile === "boolean") {
-    return userAgentData.mobile;
-  }
-
-  const userAgent = navigator.userAgent;
-
-  return /iPhone|iPod|Android.*Mobile|Windows Phone|IEMobile|Opera Mini|Mobile/i.test(
-    userAgent
-  );
-}
-
 function detectLayoutMode(): {
   mode: AppLayoutMode;
+  runtimeContext: MokuRuntimeContext;
   isPWA: boolean;
   source: "query-override" | "storage-override" | "device";
 } {
-  const isPWA = detectPWA();
+  if (typeof window === "undefined") {
+    return {
+      mode: "desktop",
+      runtimeContext: "desktop-web",
+      isPWA: false,
+      source: "device",
+    };
+  }
+
+  const runtimeContext = detectMokuRuntimeContext();
+  const isPWA = runtimeContext === "pwa";
 
   const params = new URLSearchParams(window.location.search);
   const queryOverride = params.get("moku-layout");
@@ -210,6 +199,7 @@ function detectLayoutMode(): {
   if (queryOverride === "mobile" || queryOverride === "desktop") {
     return {
       mode: queryOverride,
+      runtimeContext,
       isPWA,
       source: "query-override",
     };
@@ -221,22 +211,53 @@ function detectLayoutMode(): {
     if (storedOverride === "mobile" || storedOverride === "desktop") {
       return {
         mode: storedOverride,
+        runtimeContext,
         isPWA,
         source: "storage-override",
       };
     }
   } catch {
-    // Continue with browser & viewport detection.
+    // Lanjutkan deteksi otomatis dari moku-context.
   }
 
-  const shortestSide = Math.min(window.innerWidth, window.innerHeight);
-  const isPhoneSize = shortestSide <= 600;
-  const isMobileBrowser = detectMobileBrowserMode();
+  const mode = detectMokuViewportBucket(runtimeContext);
 
   return {
-    mode: isPhoneSize && isMobileBrowser ? "mobile" : "desktop",
+    mode,
+    runtimeContext,
     isPWA,
     source: "device",
+  };
+}
+
+function getInitialLayoutMeta(): {
+  mode: AppLayoutMode;
+  runtimeContext: MokuRuntimeContext;
+  isMobile: boolean;
+  isDesktop: boolean;
+  isPWA: boolean;
+  isReady: boolean;
+} {
+  if (typeof window === "undefined") {
+    return {
+      mode: "desktop",
+      runtimeContext: "desktop-web",
+      isMobile: false,
+      isDesktop: true,
+      isPWA: false,
+      isReady: false,
+    };
+  }
+
+  const detected = detectLayoutMode();
+
+  return {
+    mode: detected.mode,
+    runtimeContext: detected.runtimeContext,
+    isMobile: detected.mode === "mobile",
+    isDesktop: detected.mode === "desktop",
+    isPWA: detected.isPWA,
+    isReady: true,
   };
 }
 
@@ -272,22 +293,11 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
   const ionRouter = useIonRouter();
   const { isDark } = useAppTheme();
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [layoutMeta, setLayoutMeta] = useState(getInitialLayoutMeta);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 1024 : false
+  );
   const userToggledSidebarRef = useRef(false);
-
-  const [layoutMeta, setLayoutMeta] = useState<{
-    mode: AppLayoutMode;
-    isMobile: boolean;
-    isDesktop: boolean;
-    isPWA: boolean;
-    isReady: boolean;
-  }>({
-    mode: "mobile",
-    isMobile: true,
-    isDesktop: false,
-    isPWA: false,
-    isReady: false,
-  });
 
   const currentPage = getPageInformation(pathname);
 
@@ -320,7 +330,15 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
   }, []);
 
   const updateLayout = useCallback(() => {
+    applyMokuContextAttributes();
     const detected = detectLayoutMode();
+
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute(
+        "data-moku-viewport",
+        detected.mode
+      );
+    }
 
     if (detected.mode === "desktop" && !userToggledSidebarRef.current) {
       setSidebarCollapsed(window.innerWidth < 1024);
@@ -329,6 +347,7 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
     setLayoutMeta((previous) => {
       if (
         previous.mode === detected.mode &&
+        previous.runtimeContext === detected.runtimeContext &&
         previous.isPWA === detected.isPWA &&
         previous.isReady
       ) {
@@ -337,6 +356,7 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
 
       return {
         mode: detected.mode,
+        runtimeContext: detected.runtimeContext,
         isMobile: detected.mode === "mobile",
         isDesktop: detected.mode === "desktop",
         isPWA: detected.isPWA,
@@ -396,6 +416,7 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
     <AppLayoutContext.Provider value={contextValue}>
       <div
         data-layout-mode={layoutMeta.mode}
+        data-moku-context={layoutMeta.runtimeContext}
         data-dashboard={pathname === "/" || pathname === "/dashboard"}
         data-layout-ready={layoutMeta.isReady}
         data-pwa={layoutMeta.isPWA}
@@ -458,8 +479,8 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
                   ? "bg-[#121214]"
                   : "bg-[#1C1C1F]"
                 : hideMobileBottomNav
-                ? "bg-[#F2F2F2]"
-                : "bg-white"
+                  ? "bg-[#F2F2F2]"
+                  : "bg-white"
             }`}
           />
         )}
