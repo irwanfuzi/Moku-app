@@ -1208,4 +1208,4 @@ export default function CreateEquipmentPage() {
     </main>
   );
 }
-maga
+
