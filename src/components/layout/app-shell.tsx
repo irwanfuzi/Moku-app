@@ -12,6 +12,7 @@ import { useIonRouter } from "@ionic/react";
 import AppSidebar from "@/components/layout/app-sidebar";
 import AppHeader from "@/components/layout/app-header";
 import BottomNavigation from "@/components/layout/bottom-navigation";
+import { useAppLanguage, type AppLanguage } from "@/lib/language";
 import {
   applyMokuContextAttributes,
   detectMokuRuntimeContext,
@@ -69,81 +70,145 @@ export function useAppLayout() {
 }
 
 /* =========================================================
-   PAGE INFORMATION
+   PAGE INFORMATION (ID & EN)
 ========================================================= */
 
-const pageInformation: Record<string, PageInformation> = {
-  "/": {
-    title: "Dashboard",
-    description: "Ringkasan aktivitas dan monitoring kunjungan mesin.",
+const PAGE_INFORMATION: Record<AppLanguage, Record<string, PageInformation>> = {
+  id: {
+    "/": {
+      title: "Dashboard",
+      description: "Ringkasan aktivitas dan monitoring kunjungan mesin.",
+    },
+    "/dashboard": {
+      title: "Dashboard",
+      description: "Ringkasan aktivitas dan monitoring kunjungan mesin.",
+    },
+    "/monitoring": {
+      title: "Monitoring",
+      description: "Pantau status kunjungan seluruh unit mesin.",
+    },
+    "/visits": {
+      title: "Kunjungan",
+      description: "Catat dan kelola aktivitas kunjungan mesin.",
+    },
+    "/equipment": {
+      title: "Data Mesin",
+      description: "Kelola informasi dan data unit mesin.",
+    },
+    "/customers": {
+      title: "Pelanggan",
+      description: "Kelola data pelanggan dan informasi terkait.",
+    },
+    "/visit-history": {
+      title: "Riwayat Kunjungan",
+      description: "Lihat catatan dan histori kunjungan mesin.",
+    },
+    "/reports": {
+      title: "Laporan",
+      description: "Analisis dan laporan aktivitas kunjungan.",
+    },
+    "/users": {
+      title: "Pengguna",
+      description: "Informasi pengguna aplikasi MOKU.",
+    },
+    "/notifications": {
+      title: "Notifikasi",
+      description: "Informasi dan pemberitahuan aktivitas aplikasi.",
+    },
+    "/settings": {
+      title: "Pengaturan",
+      description: "Atur preferensi penggunaan aplikasi.",
+    },
+    "/profile": {
+      title: "Profil Saya",
+      description: "Kelola informasi akun pengguna.",
+    },
+    "/profil": {
+      title: "Profil Saya",
+      description: "Kelola informasi akun pengguna.",
+    },
   },
-  "/dashboard": {
-    title: "Dashboard",
-    description: "Ringkasan aktivitas dan monitoring kunjungan mesin.",
-  },
-  "/monitoring": {
-    title: "Monitoring",
-    description: "Pantau status kunjungan seluruh unit mesin.",
-  },
-  "/visits": {
-    title: "Kunjungan",
-    description: "Catat dan kelola aktivitas kunjungan mesin.",
-  },
-  "/equipment": {
-    title: "Data Mesin",
-    description: "Kelola informasi dan data unit mesin.",
-  },
-  "/customers": {
-    title: "Pelanggan",
-    description: "Kelola data pelanggan dan informasi terkait.",
-  },
-  "/visit-history": {
-    title: "Riwayat Kunjungan",
-    description: "Lihat catatan dan histori kunjungan mesin.",
-  },
-  "/reports": {
-    title: "Laporan",
-    description: "Analisis dan laporan aktivitas kunjungan.",
-  },
-  "/users": {
-    title: "Pengguna",
-    description: "Informasi pengguna aplikasi MOKU.",
-  },
-  "/notifications": {
-    title: "Notifikasi",
-    description: "Informasi dan pemberitahuan aktivitas aplikasi.",
-  },
-  "/settings": {
-    title: "Pengaturan",
-    description: "Atur preferensi penggunaan aplikasi.",
-  },
-  "/profile": {
-    title: "Profil Saya",
-    description: "Kelola informasi akun pengguna.",
-  },
-  "/profil": {
-    title: "Profil Saya",
-    description: "Kelola informasi akun pengguna.",
+  en: {
+    "/": {
+      title: "Dashboard",
+      description: "Summary of machine visit activities and monitoring.",
+    },
+    "/dashboard": {
+      title: "Dashboard",
+      description: "Summary of machine visit activities and monitoring.",
+    },
+    "/monitoring": {
+      title: "Monitoring",
+      description: "Monitor visit status across all machine units.",
+    },
+    "/visits": {
+      title: "Visits",
+      description: "Record and manage machine visit activities.",
+    },
+    "/equipment": {
+      title: "Equipment",
+      description: "Manage machine unit data and information.",
+    },
+    "/customers": {
+      title: "Customers",
+      description: "Manage customer data and related information.",
+    },
+    "/visit-history": {
+      title: "Visit History",
+      description: "View machine visit logs and history.",
+    },
+    "/reports": {
+      title: "Reports",
+      description: "Visit activity analytics and reports.",
+    },
+    "/users": {
+      title: "Users",
+      description: "MOKU application user information.",
+    },
+    "/notifications": {
+      title: "Notifications",
+      description: "Application activity alerts and updates.",
+    },
+    "/settings": {
+      title: "Settings",
+      description: "Configure application preferences.",
+    },
+    "/profile": {
+      title: "My Profile",
+      description: "Manage user account information.",
+    },
+    "/profil": {
+      title: "My Profile",
+      description: "Manage user account information.",
+    },
   },
 };
 
-function getPageInformation(pathname: string): PageInformation {
-  if (pageInformation[pathname]) {
-    return pageInformation[pathname];
+function getPageInformation(
+  pathname: string,
+  language: AppLanguage
+): PageInformation {
+  const dictionary = PAGE_INFORMATION[language];
+
+  if (dictionary[pathname]) {
+    return dictionary[pathname];
   }
 
-  const matchingRoute = Object.keys(pageInformation)
+  const matchingRoute = Object.keys(dictionary)
     .filter((route) => route !== "/")
     .sort((a, b) => b.length - a.length)
     .find((route) => pathname.startsWith(`${route}/`));
 
   if (matchingRoute) {
-    return pageInformation[matchingRoute];
+    return dictionary[matchingRoute];
   }
 
   return {
     title: "MOKU",
-    description: "Monitoring Operasional Kunjungan Unit.",
+    description:
+      language === "en"
+        ? "Unit Visit Operational Monitoring."
+        : "Monitoring Operasional Kunjungan Unit.",
   };
 }
 
@@ -292,6 +357,7 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
   const pathname = location.pathname;
   const ionRouter = useIonRouter();
   const { isDark } = useAppTheme();
+  const { language } = useAppLanguage();
 
   const [layoutMeta, setLayoutMeta] = useState(getInitialLayoutMeta);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
@@ -299,7 +365,7 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
   );
   const userToggledSidebarRef = useRef(false);
 
-  const currentPage = getPageInformation(pathname);
+  const currentPage = getPageInformation(pathname, language);
 
   const navigateWithTransition = useCallback(
     (href: string, direction: "forward" | "backward" = "forward") => {
