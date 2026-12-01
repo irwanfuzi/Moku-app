@@ -9,7 +9,6 @@ export type MokuViewportBucket = "mobile" | "desktop";
 const MOBILE_BREAKPOINT_PX = 900;
 const TABLET_MIN_SCREEN_PX = 600;
 const PWA_SESSION_LOCK_KEY = "moku:session:pwa-lock";
-const ID_WAS_DESKTOP_KEY = "moku:id:was-desktop";
 const PWA_VIEWPORT_CONTENT =
   "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover";
 const DESKTOP_HOST_VIEWPORT_CONTENT = "width=1280";
@@ -113,7 +112,8 @@ function getDeviceClassification(): {
     );
   const isTouchDevice =
     hasMobileUa ||
-    /Android|iPad|Macintosh/i.test(ua) && (window.navigator?.maxTouchPoints ?? 0) > 1;
+    (/Android|iPad|Macintosh/i.test(ua) &&
+      (window.navigator?.maxTouchPoints ?? 0) > 1);
 
   // Tablet (layar fisik >= 600px, iPad, atau Android non-Mobile) maupun PC otomatis Desktop
   const isTabletOrDesktopDevice = !isPhoneScreen && !hasMobileUa;
@@ -146,33 +146,17 @@ export function detectMokuRuntimeContext(): MokuRuntimeContext {
     isPhoneDesktopSiteChecked,
   } = getDeviceClassification();
 
-  const isDesktopHost = window.location.hostname === "moku-id.vercel.app";
-
-  // 2. Di moku-id.vercel.app:
-  if (isDesktopHost) {
-    if (isTabletOrDesktopDevice || isPhoneDesktopSiteChecked) {
-      writeSessionFlag(ID_WAS_DESKTOP_KEY, true);
-      return isTouchDevice ? "mobile-desktop-mode" : "desktop-web";
-    }
-
-    // Jika sebelumnya sedang memakai Situs Desktop di HP lalu pengguna MELEPAS centangnya -> pindah ke mobile-web
-    if (readSessionFlag(ID_WAS_DESKTOP_KEY)) {
-      return "mobile-web";
-    }
-
-    // Jika dibuka langsung ke moku-id.vercel.app tanpa centang -> tetap tampilkan Desktop
-    return isTouchDevice ? "mobile-desktop-mode" : "desktop-web";
-  }
-
-  // 3. Di moku-mobile.vercel.app / localhost:
+  // 2. Tablet atau PC otomatis masuk mode Desktop
   if (isTabletOrDesktopDevice) {
     return isTouchDevice ? "mobile-desktop-mode" : "desktop-web";
   }
 
+  // 3. HP yang mencentang Situs Desktop masuk mobile-desktop-mode
   if (isPhoneDesktopSiteChecked) {
     return "mobile-desktop-mode";
   }
 
+  // 4. HP tanpa centang Situs Desktop masuk mobile-web
   return "mobile-web";
 }
 
@@ -209,22 +193,20 @@ function syncMokuDomainByContext(context: MokuRuntimeContext): void {
   const layoutOverride = url.searchParams.get("moku-layout");
   if (layoutOverride === "mobile" || layoutOverride === "desktop") return;
 
-  // Tablet / PC atau HP yang mencentang Situs Desktop -> pindah ke moku-id.vercel.app
+  const suffix = `${pathname}${search}${hash}`;
+
+  // Tablet / PC atau HP yang mencentang Situs Desktop -> wajib di moku-id.vercel.app
   if (
     isMobileHost &&
     (context === "mobile-desktop-mode" || context === "desktop-web")
   ) {
-    url.searchParams.set("moku-from", "mobile");
-    triggerInstantDomainSwitch(
-      `${MOKU_DESKTOP_ORIGIN}${pathname}?${url.searchParams.toString()}${hash}`
-    );
+    triggerInstantDomainSwitch(`${MOKU_DESKTOP_ORIGIN}${suffix}`);
     return;
   }
 
-  // HP yang melepas centang Situs Desktop (atau PWA) di moku-id.vercel.app -> kembali ke moku-mobile.vercel.app
+  // HP tanpa centang Situs Desktop (atau PWA) -> wajib di moku-mobile.vercel.app
   if (isDesktopHost && (context === "mobile-web" || context === "pwa")) {
-    writeSessionFlag(ID_WAS_DESKTOP_KEY, false);
-    triggerInstantDomainSwitch(`${MOKU_MOBILE_ORIGIN}${pathname}${search}${hash}`);
+    triggerInstantDomainSwitch(`${MOKU_MOBILE_ORIGIN}${suffix}`);
   }
 }
 
