@@ -256,7 +256,6 @@ function detectLayoutMode(): {
   const runtimeContext = detectMokuRuntimeContext();
   const isPWA = runtimeContext === "pwa";
 
-  // Kunci mutlak: PWA terinstal SELALU mode mobile dan kebal terhadap Situs Desktop / override
   if (isPWA) {
     return {
       mode: "mobile",
@@ -537,7 +536,6 @@ export default function AppShell({ children }: Readonly<AppShellProps>) {
           </div>
         )}
 
-        {/* Penutup area safe-area bawah agar warna marun manifest tidak tembus di Android edge-to-edge */}
         {isMobileMode && (
           <div
             aria-hidden="true"
