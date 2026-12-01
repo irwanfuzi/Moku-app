@@ -16,10 +16,12 @@ import {
   CheckCircle,
   CircleNotch,
   DotsNine,
+  Fingerprint,
   WarningCircle,
 } from "@phosphor-icons/react";
 import { useAppLayout } from "@/components/layout/app-shell";
 import { useAppTheme } from "@/lib/theme";
+import { verifyBiometricFingerprint } from "@/lib/biometric-auth";
 
 const MOBILE_SCALE_VARS = {
   "--u": "clamp(0.72px, min(0.2427vw, 0.1094dvh), 1.06px)",
@@ -111,6 +113,7 @@ export default function ChangePinPage({ mode }: ChangePinPageProps) {
   const [newPinValue, setNewPinValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isShaking, setIsShaking] = useState(false);
+  const [isBiometricLoading, setIsBiometricLoading] = useState(false);
   const [savePhase, setSavePhase] = useState<SavePhase>("idle");
   const [dragX, setDragX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -135,7 +138,7 @@ export default function ChangePinPage({ mode }: ChangePinPageProps) {
   const actionTimersRef = useRef<number[]>([]);
 
   const isMobileView = !isReady || isMobile;
-  const isBusy = savePhase !== "idle";
+  const isBusy = savePhase !== "idle" || isBiometricLoading;
   const hasInternalPrevStep =
     step === "confirm" || (step === "new" && !isResetMode);
 
@@ -244,7 +247,6 @@ export default function ChangePinPage({ mode }: ChangePinPageProps) {
     navigateBackOneLevel();
   }, [hasInternalPrevStep, isBusy, navigateBackOneLevel, stepBackInternal]);
 
-  // Cegat browser/Android system back (POP) saat masih di langkah internal
   useEffect(() => {
     if (!isPageActive || !hasInternalPrevStep) return;
 
@@ -261,7 +263,6 @@ export default function ChangePinPage({ mode }: ChangePinPageProps) {
     };
   }, [hasInternalPrevStep, history, isPageActive, stepBackInternal]);
 
-  // Cegat swipe-back bawaan IonRouterOutlet saat masih di langkah internal
   useEffect(() => {
     if (!isPageActive || !hasInternalPrevStep) return;
 
@@ -276,7 +277,6 @@ export default function ChangePinPage({ mode }: ChangePinPageProps) {
     };
   }, [hasInternalPrevStep, isPageActive]);
 
-  // Sinkronkan hardware back button Capacitor/Ionic
   useEffect(() => {
     if (!isPageActive) return;
 
@@ -324,6 +324,31 @@ export default function ChangePinPage({ mode }: ChangePinPageProps) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleKeyPress, isBusy, isPageActive]);
+
+  const handleBiometricVerify = async () => {
+    if (isBusy || step !== "current") return;
+    triggerHaptic(7);
+    setError(null);
+    setIsBiometricLoading(true);
+
+    const result = await verifyBiometricFingerprint();
+    setIsBiometricLoading(false);
+
+    if (!result.ok) {
+      triggerErrorShake(
+        result.message || "Verifikasi fingerprint gagal. Masukkan PIN MOKU."
+      );
+      return;
+    }
+
+    triggerHaptic([8, 24, 8]);
+    setCurrentPinValue(DEMO_CURRENT_PIN);
+    setPin("");
+    setError(null);
+    setStepDir("forward");
+    setStep("new");
+    triggerToast("Fingerprint terverifikasi.", "success");
+  };
 
   const handleContinue = () => {
     if (isBusy || pin.length < PIN_LENGTH) return;
@@ -386,8 +411,6 @@ export default function ChangePinPage({ mode }: ChangePinPageProps) {
     }
   };
 
-  // Gestur swipe-back manual aktif HANYA saat mundur antar-langkah internal
-  // Pada langkah awal, swipe-back ditangani native oleh IonRouterOutlet agar tidak double-pop
   const onTouchStart = (e: TouchEvent<HTMLElement>) => {
     if (!hasInternalPrevStep || isBusy || e.touches.length !== 1) return;
     const t = e.touches[0];
@@ -507,11 +530,11 @@ export default function ChangePinPage({ mode }: ChangePinPageProps) {
         key={step}
         className={`${
           stepDir === "backward" ? "moku-step-back" : "moku-step-enter"
-        } mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(20*var(--u))] pb-[calc(16*var(--u))] pt-[calc(34*var(--u))] text-center`}
+        } mx-auto flex w-full max-w-[680px] flex-1 flex-col items-center px-[calc(20*var(--u))] pb-[calc(16*var(--u))] pt-[calc(30*var(--u))] text-center`}
       >
-        {/* Ikon PIN (sama dengan menu Ubah PIN di Profil) */}
+        {/* Ikon PIN */}
         <div
-          className={`mb-[calc(24*var(--u))] flex h-[calc(76*var(--u))] w-[calc(76*var(--u))] items-center justify-center rounded-[calc(20*var(--u))] ${
+          className={`mb-[calc(20*var(--u))] flex h-[calc(72*var(--u))] w-[calc(72*var(--u))] items-center justify-center rounded-[calc(20*var(--u))] ${
             isDark
               ? "bg-[#1C1C1F] text-[#F2385A]"
               : "bg-[#F2F2F2] text-[#730217]"
@@ -519,13 +542,13 @@ export default function ChangePinPage({ mode }: ChangePinPageProps) {
         >
           <DotsNine
             weight="regular"
-            className="h-[calc(40*var(--u))] w-[calc(40*var(--u))]"
+            className="h-[calc(38*var(--u))] w-[calc(38*var(--u))]"
           />
         </div>
 
         <h2
           style={{
-            margin: "0 0 calc(12 * var(--u)) 0",
+            margin: "0 0 calc(10 * var(--u)) 0",
             fontSize: "calc(20 * var(--u))",
           }}
           className={`font-display font-bold leading-tight ${
@@ -536,7 +559,7 @@ export default function ChangePinPage({ mode }: ChangePinPageProps) {
         </h2>
         <p
           style={{
-            margin: "0 0 calc(38 * var(--u)) 0",
+            margin: "0 0 calc(32 * var(--u)) 0",
             fontSize: "calc(14 * var(--u))",
           }}
           className={`max-w-[84%] text-balance leading-[1.6] ${
@@ -548,7 +571,7 @@ export default function ChangePinPage({ mode }: ChangePinPageProps) {
 
         {/* Single Wide PIN Container */}
         <div
-          className={`flex h-[calc(56*var(--u))] w-full items-center justify-center rounded-[calc(14*var(--u))] border-[1.2px] px-[calc(20*var(--u))] ${
+          className={`flex h-[calc(54*var(--u))] w-full items-center justify-center rounded-[calc(14*var(--u))] border-[1.2px] px-[calc(20*var(--u))] ${
             isShaking ? "moku-pin-shake" : ""
           } ${
             error
@@ -616,22 +639,54 @@ export default function ChangePinPage({ mode }: ChangePinPageProps) {
         )}
 
         {/* Area Bawah menempel di atas Keypad */}
-        <div className="mt-auto flex w-full flex-col items-center pt-[calc(24*var(--u))]">
+        <div className="mt-auto flex w-full flex-col items-center pt-[calc(20*var(--u))]">
           {step === "current" && !isResetMode && (
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => {
-                triggerHaptic(6);
-                navigateWithTransition("/profile/forgot-pin", "forward");
-              }}
-              style={{ fontSize: "calc(14 * var(--u))" }}
-              className={`mb-[calc(16*var(--u))] cursor-pointer font-semibold transition-[transform,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 active:opacity-70 disabled:opacity-50 ${
-                isDark ? "text-[#F2385A]" : "text-[#BF0B2C]"
-              }`}
-            >
-              Lupa PIN?
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleBiometricVerify}
+                style={{ fontSize: "calc(13.5 * var(--u))" }}
+                className={`mb-[calc(12*var(--u))] flex min-h-[calc(42*var(--u))] w-full cursor-pointer select-none items-center justify-center gap-[calc(8*var(--u))] rounded-[calc(12*var(--u))] border-[1.2px] px-[calc(14*var(--u))] py-[calc(8*var(--u))] font-display font-semibold transition-[transform,background-color,border-color,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 ${
+                  isDark
+                    ? "border-[#BF0B2C]/60 bg-[#1C1C1F] text-[#F2F2F2] active:bg-[#26262B]"
+                    : "border-[#730217]/30 bg-[#F2F2F2] text-[#730217] active:bg-[#EAEAEF]"
+                }`}
+              >
+                {isBiometricLoading ? (
+                  <>
+                    <CircleNotch
+                      weight="bold"
+                      className="h-[calc(18*var(--u))] w-[calc(18*var(--u))] animate-spin"
+                    />
+                    <span>Memindai fingerprint...</span>
+                  </>
+                ) : (
+                  <>
+                    <Fingerprint
+                      weight="regular"
+                      className="h-[calc(20*var(--u))] w-[calc(20*var(--u))]"
+                    />
+                    <span>Verifikasi dengan Fingerprint</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => {
+                  triggerHaptic(6);
+                  navigateWithTransition("/profile/forgot-pin", "forward");
+                }}
+                style={{ fontSize: "calc(14 * var(--u))" }}
+                className={`mb-[calc(14*var(--u))] cursor-pointer font-semibold transition-[transform,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 active:opacity-70 disabled:opacity-50 ${
+                  isDark ? "text-[#F2385A]" : "text-[#BF0B2C]"
+                }`}
+              >
+                Lupa PIN?
+              </button>
+            </>
           )}
 
           <button
