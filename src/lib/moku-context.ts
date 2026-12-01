@@ -8,7 +8,6 @@ export type MokuViewportBucket = "mobile" | "desktop";
 
 const MOBILE_BREAKPOINT_PX = 900;
 const PWA_SESSION_LOCK_KEY = "moku:session:pwa-lock";
-const REDIRECT_GUARD_KEY = "moku:session:domain-redirect-ts";
 const PWA_VIEWPORT_CONTENT =
   "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover";
 
@@ -16,6 +15,8 @@ const MOKU_MOBILE_ORIGIN = "https://moku-mobile.vercel.app";
 const MOKU_DESKTOP_ORIGIN = "https://moku-id.vercel.app";
 
 const memoryFallback = new Map<string, string>();
+let isRedirectingDomain = false;
+let isViewportListenerAttached = false;
 
 function isPwaDisplayMode(): boolean {
   if (typeof window === "undefined") return false;
@@ -77,17 +78,18 @@ function enforcePwaViewportLock(): void {
 export function detectMokuRuntimeContext(): MokuRuntimeContext {
   if (typeof window === "undefined") return "mobile-web";
 
-  // Kunci mutlak konteks PWA agar kebal terhadap mode Situs Desktop Chrome Android
+  // 1. Kunci mutlak konteks PWA agar kebal terhadap mode Situs Desktop Chrome Android
   if (isPwaDisplayMode() || readPwaSessionLock()) {
     writePwaSessionLock();
     return "pwa";
   }
 
-  // Lebar layar < 900px selalu masuk mobile-web (akurat di HP asli maupun simulator PC)
+  // 2. Lebar layar < 900px = tidak centang Situs Desktop (mobile-web)
   if (window.innerWidth < MOBILE_BREAKPOINT_PX) {
     return "mobile-web";
   }
 
+  // 3. Lebar layar >= 900px pada perangkat sentuh/mobile = Situs Desktop dicentang
   const ua = window.navigator?.userAgent || "";
   const isMobileDevice =
     /Android|iPhone|iPad|iPod|Mobile|BlackBerry|IEMobile|Opera Mini/i.test(
@@ -111,25 +113,19 @@ export function detectMokuViewportBucket(
   return "desktop";
 }
 
-function canPerformDomainRedirect(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    const lastTs = Number(
-      window.sessionStorage.getItem(REDIRECT_GUARD_KEY) || "0"
-    );
-    const now = Date.now();
-    if (now - lastTs < 3000) {
-      return false;
-    }
-    window.sessionStorage.setItem(REDIRECT_GUARD_KEY, String(now));
-    return true;
-  } catch {
-    return true;
+function triggerInstantDomainSwitch(targetUrl: string): void {
+  if (typeof window === "undefined" || isRedirectingDomain) return;
+  isRedirectingDomain = true;
+
+  if (typeof document !== "undefined") {
+    document.documentElement.style.visibility = "hidden";
   }
+
+  window.location.replace(targetUrl);
 }
 
 function syncMokuDomainByContext(context: MokuRuntimeContext): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || isRedirectingDomain) return;
 
   const { hostname, pathname, search, hash } = window.location;
   const isMobileHost = hostname === "moku-mobile.vercel.app";
@@ -137,30 +133,71 @@ function syncMokuDomainByContext(context: MokuRuntimeContext): void {
 
   if (!isMobileHost && !isDesktopHost) return;
 
-  const params = new URLSearchParams(search);
-  const layoutOverride = params.get("moku-layout");
+  const url = new URL(window.location.href);
+  const layoutOverride = url.searchParams.get("moku-layout");
   if (layoutOverride === "mobile" || layoutOverride === "desktop") return;
 
-  const suffix = `${pathname}${search}${hash}`;
+  // Tangkap dan langsung bersihkan tanda handoff sekali jalan (tanpa cooldown/delay)
+  const handoff = url.searchParams.get("moku-handoff");
+  if (handoff === "to-desktop" || handoff === "to-mobile") {
+    url.searchParams.delete("moku-handoff");
+    const cleanQuery = url.searchParams.toString();
+    window.history.replaceState(
+      {},
+      "",
+      `${pathname}${cleanQuery ? `?${cleanQuery}` : ""}${hash}`
+    );
 
-  // Redirect satu arah: jika di moku-mobile.vercel.app menyalakan mode desktop,
-  // pindahkan ke moku-id.vercel.app agar setelan Situs Desktop Chrome moku-mobile tidak merusak PWA.
+    if (
+      (handoff === "to-desktop" && isDesktopHost) ||
+      (handoff === "to-mobile" && isMobileHost)
+    ) {
+      return;
+    }
+  }
+
+  const buildTargetUrl = (
+    origin: string,
+    nextHandoff: "to-desktop" | "to-mobile"
+  ) => {
+    const nextParams = new URLSearchParams(search);
+    nextParams.set("moku-handoff", nextHandoff);
+    const qs = nextParams.toString();
+    return `${origin}${pathname}${qs ? `?${qs}` : ""}${hash}`;
+  };
+
+  // Centang Situs Desktop (atau buka dari PC) -> langsung pindah ke moku-id.vercel.app
   if (
     isMobileHost &&
     (context === "mobile-desktop-mode" || context === "desktop-web")
   ) {
-    if (canPerformDomainRedirect()) {
-      window.location.replace(`${MOKU_DESKTOP_ORIGIN}${suffix}`);
-    }
+    triggerInstantDomainSwitch(
+      buildTargetUrl(MOKU_DESKTOP_ORIGIN, "to-desktop")
+    );
     return;
   }
 
-  // Jika aplikasi terinstal sebagai PWA tapi terbuka di moku-id.vercel.app, arahkan ke moku-mobile.vercel.app
-  if (isDesktopHost && context === "pwa") {
-    if (canPerformDomainRedirect()) {
-      window.location.replace(`${MOKU_MOBILE_ORIGIN}${suffix}`);
-    }
+  // Tidak centang Situs Desktop (atau PWA) -> langsung pindah ke moku-mobile.vercel.app
+  if (isDesktopHost && (context === "mobile-web" || context === "pwa")) {
+    triggerInstantDomainSwitch(
+      buildTargetUrl(MOKU_MOBILE_ORIGIN, "to-mobile")
+    );
   }
+}
+
+function ensureInstantViewportWatcher(): void {
+  if (typeof window === "undefined" || isViewportListenerAttached) return;
+  isViewportListenerAttached = true;
+
+  const handleInstantSync = () => {
+    applyMokuContextAttributes();
+  };
+
+  window.addEventListener("resize", handleInstantSync, { passive: true });
+  window.addEventListener("pageshow", handleInstantSync);
+
+  const mq = window.matchMedia?.(`(min-width: ${MOBILE_BREAKPOINT_PX}px)`);
+  mq?.addEventListener?.("change", handleInstantSync);
 }
 
 export function getScopedStorageKey(
@@ -224,6 +261,8 @@ export function applyMokuContextAttributes(): {
   context: MokuRuntimeContext;
   viewport: MokuViewportBucket;
 } {
+  ensureInstantViewportWatcher();
+
   const context = detectMokuRuntimeContext();
   const viewport = detectMokuViewportBucket(context);
 
