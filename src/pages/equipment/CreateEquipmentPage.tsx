@@ -71,6 +71,7 @@ interface PickerOption {
 
 interface LocationValue {
   label: string;
+  fullAddress: string;
   mapsUrl: string;
   lat?: number;
   lon?: number;
@@ -223,19 +224,6 @@ function triggerHaptic(duration: number | number[] = 6) {
   }
 }
 
-function buildGoogleMapsUrl(
-  queryOrLabel: string,
-  lat?: number,
-  lon?: number
-): string {
-  if (typeof lat === "number" && typeof lon === "number") {
-    return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
-  }
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    queryOrLabel.trim()
-  )}`;
-}
-
 function extractShortPlaceName(item: {
   name?: string;
   display_name?: string;
@@ -266,6 +254,59 @@ function extractShortPlaceName(item: {
 
   const firstSegment = item.display_name?.split(",")[0]?.trim();
   return firstSegment || item.display_name?.trim() || "Lokasi Terpilih";
+}
+
+function buildCleanGoogleMapsAddress(
+  item: {
+    name?: string;
+    display_name?: string;
+    address?: NominatimAddress;
+  },
+  shortName: string
+): string {
+  const addr = item.address;
+  if (addr) {
+    const rawParts = [
+      shortName,
+      addr.road,
+      addr.suburb || addr.city_district || addr.village,
+      addr.city || addr.town || addr.county,
+      addr.state,
+    ];
+
+    const uniqueParts: string[] = [];
+    for (const part of rawParts) {
+      const clean = part?.trim();
+      if (!clean) continue;
+      const exists = uniqueParts.some(
+        (existing) => existing.toLowerCase() === clean.toLowerCase()
+      );
+      if (!exists) uniqueParts.push(clean);
+    }
+
+    if (uniqueParts.length > 0) {
+      return uniqueParts.join(", ");
+    }
+  }
+
+  return item.display_name?.trim() || shortName;
+}
+
+function buildGoogleMapsUrl(
+  searchAddress: string,
+  lat?: number,
+  lon?: number
+): string {
+  const cleaned = searchAddress.trim();
+  if (cleaned) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+      cleaned
+    )}`;
+  }
+  if (typeof lat === "number" && typeof lon === "number") {
+    return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
+  }
+  return "https://www.google.com/maps";
 }
 
 function toIsoDate(year: number, monthIndex: number, day: number): string {
@@ -1013,7 +1054,6 @@ function LocationPickerSheet({
       async (pos) => {
         const lat = pos.coords.latitude;
         const lon = pos.coords.longitude;
-        const mapsUrl = buildGoogleMapsUrl(`${lat},${lon}`, lat, lon);
 
         try {
           const revUrl = `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${lat}&lon=${lon}`;
@@ -1030,18 +1070,29 @@ function LocationPickerSheet({
               address?: NominatimAddress;
             };
             const shortLabel = extractShortPlaceName(data);
+            const cleanAddress = buildCleanGoogleMapsAddress(data, shortLabel);
+            const mapsUrl = buildGoogleMapsUrl(cleanAddress, lat, lon);
             setIsLocatingGps(false);
-            commitLocation({ label: shortLabel, mapsUrl, lat, lon });
+            commitLocation({
+              label: shortLabel,
+              fullAddress: cleanAddress,
+              mapsUrl,
+              lat,
+              lon,
+            });
             return;
           }
         } catch {
           // Fallback ke koordinat bila reverse geocoding gagal
         }
 
+        const fallbackMapsUrl = buildGoogleMapsUrl("", lat, lon);
+        const fallbackLabel = `Lokasi GPS (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
         setIsLocatingGps(false);
         commitLocation({
-          label: `Lokasi GPS (${lat.toFixed(4)}, ${lon.toFixed(4)})`,
-          mapsUrl,
+          label: fallbackLabel,
+          fullAddress: fallbackLabel,
+          mapsUrl: fallbackMapsUrl,
           lat,
           lon,
         });
@@ -1330,6 +1381,7 @@ function LocationPickerSheet({
               onClick={() =>
                 commitLocation({
                   label: trimmedQuery,
+                  fullAddress: trimmedQuery,
                   mapsUrl: buildGoogleMapsUrl(trimmedQuery),
                 })
               }
@@ -1381,7 +1433,8 @@ function LocationPickerSheet({
             const lat = Number(item.lat);
             const lon = Number(item.lon);
             const shortName = extractShortPlaceName(item);
-            const mapsUrl = buildGoogleMapsUrl(shortName, lat, lon);
+            const cleanAddress = buildCleanGoogleMapsAddress(item, shortName);
+            const mapsUrl = buildGoogleMapsUrl(cleanAddress, lat, lon);
 
             return (
               <button
@@ -1390,6 +1443,7 @@ function LocationPickerSheet({
                 onClick={() =>
                   commitLocation({
                     label: shortName,
+                    fullAddress: cleanAddress,
                     mapsUrl,
                     lat,
                     lon,
