@@ -7,18 +7,75 @@ export type MokuRuntimeContext =
 export type MokuViewportBucket = "mobile" | "desktop";
 
 const MOBILE_BREAKPOINT_PX = 900;
+const PWA_SESSION_LOCK_KEY = "moku:session:pwa-lock";
+const PWA_VIEWPORT_CONTENT =
+  "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover";
+
 const memoryFallback = new Map<string, string>();
+
+function isPwaDisplayMode(): boolean {
+  if (typeof window === "undefined") return false;
+
+  const matchesDisplayMode =
+    window.matchMedia?.("(display-mode: standalone)").matches === true ||
+    window.matchMedia?.("(display-mode: fullscreen)").matches === true ||
+    window.matchMedia?.("(display-mode: minimal-ui)").matches === true ||
+    window.matchMedia?.("(display-mode: window-controls-overlay)").matches ===
+      true;
+
+  const isIosStandalone =
+    (window.navigator as Navigator & { standalone?: boolean }).standalone ===
+    true;
+
+  const isAndroidTwaOrWebApk =
+    typeof document !== "undefined" &&
+    document.referrer.startsWith("android-app://");
+
+  return matchesDisplayMode || isIosStandalone || isAndroidTwaOrWebApk;
+}
+
+function readPwaSessionLock(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.sessionStorage.getItem(PWA_SESSION_LOCK_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writePwaSessionLock(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(PWA_SESSION_LOCK_KEY, "1");
+  } catch {
+    // Abaikan jika sessionStorage tidak tersedia
+  }
+}
+
+function enforcePwaViewportLock(): void {
+  if (typeof document === "undefined") return;
+
+  let viewportMeta = document.querySelector<HTMLMetaElement>(
+    'meta[name="viewport"]'
+  );
+
+  if (!viewportMeta) {
+    viewportMeta = document.createElement("meta");
+    viewportMeta.name = "viewport";
+    document.head.appendChild(viewportMeta);
+  }
+
+  if (viewportMeta.getAttribute("content") !== PWA_VIEWPORT_CONTENT) {
+    viewportMeta.setAttribute("content", PWA_VIEWPORT_CONTENT);
+  }
+}
 
 export function detectMokuRuntimeContext(): MokuRuntimeContext {
   if (typeof window === "undefined") return "mobile-web";
 
-  const isStandalone =
-    window.matchMedia?.("(display-mode: standalone)").matches === true ||
-    window.matchMedia?.("(display-mode: fullscreen)").matches === true ||
-    (window.navigator as Navigator & { standalone?: boolean }).standalone ===
-      true;
-
-  if (isStandalone) {
+  // Kunci mutlak konteks PWA agar kebal terhadap mode Situs Desktop Chrome Android
+  if (isPwaDisplayMode() || readPwaSessionLock()) {
+    writePwaSessionLock();
     return "pwa";
   }
 
@@ -113,6 +170,10 @@ export function applyMokuContextAttributes(): {
 } {
   const context = detectMokuRuntimeContext();
   const viewport = detectMokuViewportBucket(context);
+
+  if (context === "pwa") {
+    enforcePwaViewportLock();
+  }
 
   if (typeof document !== "undefined") {
     const root = document.documentElement;
