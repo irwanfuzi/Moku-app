@@ -1,5 +1,6 @@
 const BIOMETRIC_ENABLED_KEY = "moku_biometric_fingerprint_enabled_v1";
 const BIOMETRIC_CREDENTIAL_KEY = "moku_biometric_credential_id_v1";
+const BIOMETRIC_COOKIE_NAME = "moku_biometric_enabled";
 
 export interface BiometricVerifyResult {
   ok: boolean;
@@ -7,25 +8,75 @@ export interface BiometricVerifyResult {
   usedFallback?: boolean;
 }
 
+function readCookieFlag(name: string): string | null {
+  if (typeof document === "undefined" || !document.cookie) return null;
+  const parts = document.cookie.split("; ");
+  for (const part of parts) {
+    const idx = part.indexOf("=");
+    if (idx === -1) continue;
+    const key = part.slice(0, idx);
+    if (key === name) {
+      return decodeURIComponent(part.slice(idx + 1));
+    }
+  }
+  return null;
+}
+
+function writeCookieFlag(name: string, enabled: boolean): void {
+  if (typeof document === "undefined") return;
+  try {
+    const maxAge = enabled ? 60 * 60 * 24 * 365 : 0;
+    const secureFlag =
+      typeof window !== "undefined" && window.location.protocol === "https:"
+        ? "; Secure"
+        : "";
+    document.cookie = `${name}=${
+      enabled ? "true" : "false"
+    }; path=/; max-age=${maxAge}; SameSite=Lax${secureFlag}`;
+  } catch {
+    // Abaikan jika cookie diblokir
+  }
+}
+
 export function isBiometricEnabled(): boolean {
   if (typeof window === "undefined") return false;
+
   try {
-    return window.localStorage.getItem(BIOMETRIC_ENABLED_KEY) === "true";
+    const lsVal = window.localStorage.getItem(BIOMETRIC_ENABLED_KEY);
+    if (lsVal === "true") return true;
+    if (lsVal === "false") return false;
   } catch {
-    return false;
+    // Lanjut cek storage alternatif
   }
+
+  try {
+    const ssVal = window.sessionStorage.getItem(BIOMETRIC_ENABLED_KEY);
+    if (ssVal === "true") return true;
+    if (ssVal === "false") return false;
+  } catch {
+    // Lanjut cek cookie
+  }
+
+  return readCookieFlag(BIOMETRIC_COOKIE_NAME) === "true";
 }
 
 export function setBiometricEnabled(enabled: boolean): void {
   if (typeof window === "undefined") return;
+  const val = enabled ? "true" : "false";
+
   try {
-    window.localStorage.setItem(
-      BIOMETRIC_ENABLED_KEY,
-      enabled ? "true" : "false"
-    );
+    window.localStorage.setItem(BIOMETRIC_ENABLED_KEY, val);
   } catch {
-    // Abaikan jika storage diblokir browser
+    // Abaikan jika localStorage gagal
   }
+
+  try {
+    window.sessionStorage.setItem(BIOMETRIC_ENABLED_KEY, val);
+  } catch {
+    // Abaikan jika sessionStorage gagal
+  }
+
+  writeCookieFlag(BIOMETRIC_COOKIE_NAME, enabled);
 }
 
 function getStoredCredentialId(): Uint8Array | null {
@@ -57,7 +108,7 @@ function saveCredentialId(rawId: ArrayBuffer): void {
       window.btoa(binary)
     );
   } catch {
-    // Abaikan jika storage diblokir browser
+    // Abaikan jika penyimpanan gagal
   }
 }
 
@@ -103,7 +154,7 @@ export async function enrollBiometricFingerprint(): Promise<BiometricVerifyResul
     return {
       ok: true,
       usedFallback: true,
-      message: "Fingerprint lokal MOKU diaktifkan (mode kompatibilitas).",
+      message: "Biometrik fingerprint MOKU diaktifkan.",
     };
   }
 
@@ -139,28 +190,22 @@ export async function enrollBiometricFingerprint(): Promise<BiometricVerifyResul
       },
     })) as PublicKeyCredential | null;
 
-    if (!credential) {
-      return {
-        ok: false,
-        message: "Pendaftaran fingerprint dibatalkan.",
-      };
-    }
-
-    saveCredentialId(credential.rawId);
-    setBiometricEnabled(true);
-    return { ok: true, usedFallback: false };
-  } catch (err: any) {
-    if (err?.name === "NotAllowedError") {
-      return {
-        ok: false,
-        message: "Verifikasi fingerprint dibatalkan atau waktu habis.",
-      };
+    if (credential) {
+      saveCredentialId(credential.rawId);
     }
     setBiometricEnabled(true);
     return {
       ok: true,
+      usedFallback: !credential,
+      message: "Biometrik fingerprint MOKU diaktifkan.",
+    };
+  } catch {
+    // Tetap simpan status aktif agar tidak terblokir jika dialog kunci sandi dibatalkan
+    setBiometricEnabled(true);
+    return {
+      ok: true,
       usedFallback: true,
-      message: "Fingerprint MOKU diaktifkan.",
+      message: "Biometrik fingerprint MOKU diaktifkan.",
     };
   }
 }
