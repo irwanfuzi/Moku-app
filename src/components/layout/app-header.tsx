@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { useAppLayout } from "@/components/layout/app-shell";
+import { useAppLanguage, type AppLanguage } from "@/lib/language";
 
 import {
   ArrowLeft,
@@ -49,6 +50,84 @@ interface AppHeaderProps {
 }
 
 /* =========================================================
+   COPY (ID & EN)
+========================================================= */
+
+const HEADER_COPY: Record<
+  AppLanguage,
+  {
+    defaultUserName: string;
+    defaultUserEmail: string;
+    backToDashboardAria: string;
+    searchPlaceholder: string;
+    searchAria: string;
+    openSearchAria: string;
+    mobileSearchAria: string;
+    searchResultsTitle: string;
+    searchResultsSubtitle: string;
+    noResultsTitle: string;
+    noResultsSubtitle: string;
+    notificationsTitle: string;
+    unreadLabel: (count: number) => string;
+    unreadAria: (count: number) => string;
+    markAllRead: string;
+    noNotificationsTitle: string;
+    noNotificationsSubtitle: string;
+    viewAllNotifications: string;
+    userMenuAria: string;
+    myProfile: string;
+    accountSettings: string;
+  }
+> = {
+  id: {
+    defaultUserName: "Pengguna",
+    defaultUserEmail: "Akun MOKU",
+    backToDashboardAria: "Kembali ke dashboard",
+    searchPlaceholder: "Cari mesin, pelanggan...",
+    searchAria: "Pencarian",
+    openSearchAria: "Buka pencarian",
+    mobileSearchAria: "Pencarian mobile",
+    searchResultsTitle: "Hasil pencarian",
+    searchResultsSubtitle: "Contoh data sementara MOKU",
+    noResultsTitle: "Tidak ada hasil ditemukan",
+    noResultsSubtitle: "Coba kata kunci lainnya.",
+    notificationsTitle: "Notifikasi",
+    unreadLabel: (count) => `${count} belum dibaca`,
+    unreadAria: (count) => `${count} notifikasi belum dibaca`,
+    markAllRead: "Tandai dibaca",
+    noNotificationsTitle: "Belum ada notifikasi",
+    noNotificationsSubtitle: "Aktivitas terbaru MOKU akan muncul di sini.",
+    viewAllNotifications: "Lihat Semua Notifikasi →",
+    userMenuAria: "Menu akun pengguna",
+    myProfile: "Profil Saya",
+    accountSettings: "Pengaturan Akun",
+  },
+  en: {
+    defaultUserName: "User",
+    defaultUserEmail: "MOKU Account",
+    backToDashboardAria: "Back to dashboard",
+    searchPlaceholder: "Search equipment, customer...",
+    searchAria: "Search",
+    openSearchAria: "Open search",
+    mobileSearchAria: "Mobile search",
+    searchResultsTitle: "Search results",
+    searchResultsSubtitle: "MOKU sample data",
+    noResultsTitle: "No results found",
+    noResultsSubtitle: "Try another keyword.",
+    notificationsTitle: "Notifications",
+    unreadLabel: (count) => `${count} unread`,
+    unreadAria: (count) => `${count} unread notifications`,
+    markAllRead: "Mark as read",
+    noNotificationsTitle: "No notifications yet",
+    noNotificationsSubtitle: "Latest MOKU activities will appear here.",
+    viewAllNotifications: "View All Notifications →",
+    userMenuAria: "User account menu",
+    myProfile: "My Profile",
+    accountSettings: "Account Settings",
+  },
+};
+
+/* =========================================================
    SEARCH SUGGESTIONS
 ========================================================= */
 
@@ -57,7 +136,7 @@ const searchSuggestions = [
     id: "eq-001",
     title: "MOKU-001",
     subtitle: "Canon imageRUNNER ADVANCE · PT Maju Jaya",
-    category: "Equipment",
+    category: { id: "Mesin", en: "Equipment" },
     href: "/equipment",
     icon: Monitor,
   },
@@ -65,7 +144,7 @@ const searchSuggestions = [
     id: "eq-002",
     title: "MOKU-002",
     subtitle: "Ricoh IM 3500 · PT Sinar Abadi",
-    category: "Equipment",
+    category: { id: "Mesin", en: "Equipment" },
     href: "/equipment",
     icon: Monitor,
   },
@@ -73,7 +152,7 @@ const searchSuggestions = [
     id: "customer-001",
     title: "PT Maju Jaya",
     subtitle: "Jakarta Selatan",
-    category: "Customer",
+    category: { id: "Pelanggan", en: "Customer" },
     href: "/customers",
     icon: Users,
   },
@@ -81,7 +160,7 @@ const searchSuggestions = [
     id: "customer-002",
     title: "PT Sinar Abadi",
     subtitle: "Jakarta Barat",
-    category: "Customer",
+    category: { id: "Pelanggan", en: "Customer" },
     href: "/customers",
     icon: Users,
   },
@@ -89,7 +168,7 @@ const searchSuggestions = [
     id: "visit-001",
     title: "Preventive Maintenance",
     subtitle: "MOKU-001 · 2 November 2026",
-    category: "Kunjungan",
+    category: { id: "Kunjungan", en: "Visit" },
     href: "/visits",
     icon: Wrench,
   },
@@ -97,7 +176,7 @@ const searchSuggestions = [
     id: "visit-002",
     title: "Unscheduled Maintenance",
     subtitle: "MOKU-002 · 1 November 2026",
-    category: "Kunjungan",
+    category: { id: "Kunjungan", en: "Visit" },
     href: "/visits",
     icon: ClipboardText,
   },
@@ -105,7 +184,7 @@ const searchSuggestions = [
     id: "user-001",
     title: "Andi Pratama",
     subtitle: "Teknisi",
-    category: "Teknisi",
+    category: { id: "Teknisi", en: "Technician" },
     href: "/users",
     icon: User,
   },
@@ -113,7 +192,7 @@ const searchSuggestions = [
     id: "monitor-001",
     title: "Belum Dikunjungi",
     subtitle: "Monitoring periode November 2026",
-    category: "Monitoring",
+    category: { id: "Monitoring", en: "Monitoring" },
     href: "/monitoring",
     icon: MapPin,
   },
@@ -147,11 +226,15 @@ const notificationStyles = {
 
 function SearchSuggestionList({
   query,
+  language,
   onClose,
 }: {
   query: string;
+  language: AppLanguage;
   onClose: () => void;
 }) {
+  const copy = HEADER_COPY[language];
+
   const results = useMemo(() => {
     const normalized = query.trim().toLowerCase();
 
@@ -159,7 +242,7 @@ function SearchSuggestionList({
 
     return searchSuggestions
       .filter((item) =>
-        `${item.title} ${item.subtitle} ${item.category}`
+        `${item.title} ${item.subtitle} ${item.category.id} ${item.category.en}`
           .toLowerCase()
           .includes(normalized)
       )
@@ -171,9 +254,11 @@ function SearchSuggestionList({
   return (
     <div className="absolute left-0 right-0 top-full z-[100] mt-2 overflow-hidden rounded-xl border border-border bg-white shadow-[0_5px_18px_rgba(0,0,0,0.055)]">
       <div className="border-b border-border px-4 py-3">
-        <p className="text-xs font-semibold text-foreground">Hasil pencarian</p>
+        <p className="text-xs font-semibold text-foreground">
+          {copy.searchResultsTitle}
+        </p>
         <p className="mt-0.5 text-[10px] text-muted">
-          Contoh data sementara MOKU
+          {copy.searchResultsSubtitle}
         </p>
       </div>
 
@@ -204,7 +289,7 @@ function SearchSuggestionList({
                 </div>
 
                 <span className="shrink-0 text-[9px] text-muted">
-                  {item.category}
+                  {item.category[language]}
                 </span>
               </Link>
             );
@@ -219,11 +304,11 @@ function SearchSuggestionList({
           />
 
           <p className="mt-2 text-xs font-medium text-foreground">
-            Tidak ada hasil ditemukan
+            {copy.noResultsTitle}
           </p>
 
           <p className="mt-1 text-[10px] text-muted">
-            Coba kata kunci lainnya.
+            {copy.noResultsSubtitle}
           </p>
         </div>
       )}
@@ -242,11 +327,16 @@ export default function AppHeader({
   notificationCount = 0,
   notifications: _initialNotifications,
   onMarkAllNotificationsRead,
-  userName = "Pengguna",
-  userEmail = "Akun MOKU",
+  userName,
+  userEmail,
 }: AppHeaderProps) {
   const { pathname } = useLocation();
   const { isMobile, isDesktop, isReady, backWithTransition } = useAppLayout();
+  const { language } = useAppLanguage();
+  const copy = HEADER_COPY[language];
+
+  const resolvedUserName = userName ?? copy.defaultUserName;
+  const resolvedUserEmail = userEmail ?? copy.defaultUserEmail;
 
   const isNotificationsPage = pathname === "/notifications";
   const isNotificationDetail = pathname.startsWith("/notifications/");
@@ -394,7 +484,7 @@ export default function AppHeader({
             <button
               type="button"
               onClick={() => backWithTransition("/")}
-              aria-label="Kembali ke dashboard"
+              aria-label={copy.backToDashboardAria}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-[#F1F2F5] active:scale-95"
             >
               <ArrowLeft size={21} weight="regular" />
@@ -429,14 +519,15 @@ export default function AppHeader({
                 value={searchValue}
                 onChange={handleSearch}
                 onFocus={() => setSearchOpen(true)}
-                placeholder="Cari equipment, customer..."
-                aria-label="Pencarian"
+                placeholder={copy.searchPlaceholder}
+                aria-label={copy.searchAria}
                 className="h-10 w-full rounded-control border border-transparent bg-[#F1F2F5] pl-10 pr-3 text-xs text-foreground outline-none transition-all duration-200 placeholder:text-[#777777] focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
               />
 
               {searchOpen && (
                 <SearchSuggestionList
                   query={searchValue}
+                  language={language}
                   onClose={closeSearch}
                 />
               )}
@@ -451,11 +542,15 @@ export default function AppHeader({
                 setMobileSearchOpen((previous) => !previous);
                 setSearchOpen(false);
               }}
-              aria-label="Buka pencarian"
+              aria-label={copy.openSearchAria}
               aria-expanded={mobileSearchOpen}
               className="flex h-10 w-10 items-center justify-center rounded-control text-muted transition-all hover:bg-primary-light hover:text-primary active:scale-95"
             >
-              {mobileSearchOpen ? <X size={21} /> : <MagnifyingGlass size={21} />}
+              {mobileSearchOpen ? (
+                <X size={21} />
+              ) : (
+                <MagnifyingGlass size={21} />
+              )}
             </button>
           )}
 
@@ -463,7 +558,7 @@ export default function AppHeader({
           {isReady && isMobile && !isNotificationSection && (
             <Link
               to="/notifications"
-              aria-label={`${displayedNotificationCount} notifikasi belum dibaca`}
+              aria-label={copy.unreadAria(displayedNotificationCount)}
               className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-muted transition-all hover:bg-primary-light hover:text-primary active:scale-95"
             >
               <Bell size={21} />
@@ -484,7 +579,7 @@ export default function AppHeader({
               <button
                 type="button"
                 onClick={toggleNotificationMenu}
-                aria-label="Notifikasi"
+                aria-label={copy.notificationsTitle}
                 aria-expanded={notificationMenuOpen}
                 className="relative flex h-10 w-10 items-center justify-center rounded-control text-muted transition-all hover:bg-primary-light hover:text-primary"
               >
@@ -513,11 +608,11 @@ export default function AppHeader({
                 <div className="flex items-center justify-between border-b border-border px-4 py-3">
                   <div>
                     <h2 className="text-sm font-semibold text-foreground">
-                      Notifikasi
+                      {copy.notificationsTitle}
                     </h2>
 
                     <p className="mt-0.5 text-[11px] text-muted">
-                      {unreadCount} belum dibaca
+                      {copy.unreadLabel(unreadCount)}
                     </p>
                   </div>
 
@@ -528,7 +623,7 @@ export default function AppHeader({
                       className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium text-primary hover:bg-primary-light"
                     >
                       <Check size={15} />
-                      Tandai dibaca
+                      {copy.markAllRead}
                     </button>
                   )}
                 </div>
@@ -580,11 +675,11 @@ export default function AppHeader({
                       <Bell size={28} className="mx-auto text-muted" />
 
                       <p className="mt-3 text-sm font-semibold text-foreground">
-                        Belum ada notifikasi
+                        {copy.noNotificationsTitle}
                       </p>
 
                       <p className="mt-1 text-xs text-muted">
-                        Aktivitas terbaru MOKU akan muncul di sini.
+                        {copy.noNotificationsSubtitle}
                       </p>
                     </div>
                   )}
@@ -596,7 +691,7 @@ export default function AppHeader({
                     onClick={() => setNotificationMenuOpen(false)}
                     className="flex items-center justify-center rounded-lg px-3 py-2.5 text-xs font-semibold text-primary hover:bg-primary-light"
                   >
-                    Lihat Semua Notifikasi →
+                    {copy.viewAllNotifications}
                   </Link>
                 </div>
               </div>
@@ -612,7 +707,7 @@ export default function AppHeader({
               <button
                 type="button"
                 onClick={toggleProfileMenu}
-                aria-label="Menu akun pengguna"
+                aria-label={copy.userMenuAria}
                 aria-expanded={profileMenuOpen}
                 className="flex items-center gap-2 rounded-control p-1.5 transition-colors hover:bg-primary-light sm:gap-3 sm:px-2"
               >
@@ -622,11 +717,11 @@ export default function AppHeader({
 
                 <div className="min-w-0 text-left">
                   <p className="max-w-[120px] truncate text-xs font-semibold text-foreground">
-                    {userName}
+                    {resolvedUserName}
                   </p>
 
                   <p className="max-w-[120px] truncate text-[10px] text-muted">
-                    {userEmail}
+                    {resolvedUserEmail}
                   </p>
                 </div>
 
@@ -649,11 +744,11 @@ export default function AppHeader({
               >
                 <div className="border-b border-border px-4 py-3">
                   <p className="truncate text-sm font-semibold text-foreground">
-                    {userName}
+                    {resolvedUserName}
                   </p>
 
                   <p className="mt-0.5 truncate text-xs text-muted">
-                    {userEmail}
+                    {resolvedUserEmail}
                   </p>
                 </div>
 
@@ -664,7 +759,7 @@ export default function AppHeader({
                     className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-foreground hover:bg-primary-light hover:text-primary"
                   >
                     <User size={19} />
-                    Profil Saya
+                    {copy.myProfile}
                   </Link>
 
                   <Link
@@ -673,7 +768,7 @@ export default function AppHeader({
                     className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-foreground hover:bg-primary-light hover:text-primary"
                   >
                     <Gear size={19} />
-                    Pengaturan Akun
+                    {copy.accountSettings}
                   </Link>
                 </div>
               </div>
@@ -706,8 +801,8 @@ export default function AppHeader({
                   value={searchValue}
                   onChange={handleSearch}
                   onFocus={() => setSearchOpen(true)}
-                  placeholder="Cari equipment, customer..."
-                  aria-label="Pencarian mobile"
+                  placeholder={copy.searchPlaceholder}
+                  aria-label={copy.mobileSearchAria}
                   tabIndex={mobileSearchOpen ? 0 : -1}
                   className="h-11 w-full rounded-control border border-transparent bg-[#F1F2F5] pl-10 pr-3 text-sm text-foreground outline-none transition-all placeholder:text-[#777777] focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                 />
@@ -715,6 +810,7 @@ export default function AppHeader({
                 {searchOpen && mobileSearchOpen && (
                   <SearchSuggestionList
                     query={searchValue}
+                    language={language}
                     onClose={closeSearch}
                   />
                 )}
