@@ -5,7 +5,7 @@
     <meta
       id="moku-viewport"
       name="viewport"
-      content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <script>
       (function () {
@@ -14,8 +14,21 @@
           var isMobileHost = host === "moku-mobile.vercel.app";
           var isDesktopHost = host === "moku-id.vercel.app";
           var vp = document.getElementById("moku-viewport");
+          var url = new URL(window.location.href);
+
+          var isPwaParam = url.searchParams.get("source") === "pwa";
+          if (isPwaParam) {
+            url.searchParams.delete("source");
+            var cleanQs = url.searchParams.toString();
+            window.history.replaceState(
+              {},
+              "",
+              url.pathname + (cleanQs ? "?" + cleanQs : "") + url.hash
+            );
+          }
 
           var isStandalone =
+            isPwaParam ||
             (window.matchMedia &&
               (window.matchMedia("(display-mode: standalone)").matches ||
                 window.matchMedia("(display-mode: fullscreen)").matches ||
@@ -39,25 +52,26 @@
           }
 
           if (isStandalone) {
+            document.documentElement.setAttribute("data-moku-context", "pwa");
+            document.documentElement.setAttribute("data-moku-viewport", "mobile");
             if (vp) {
               vp.setAttribute(
                 "content",
-                "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover"
+                "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
               );
             }
             if (isDesktopHost) {
               document.documentElement.style.visibility = "hidden";
               window.location.replace(
                 "https://moku-mobile.vercel.app" +
-                  window.location.pathname +
-                  window.location.search +
-                  window.location.hash
+                  url.pathname +
+                  url.search +
+                  url.hash
               );
             }
             return;
           }
 
-          var url = new URL(window.location.href);
           var layoutOverride = url.searchParams.get("moku-layout");
           if (layoutOverride === "mobile" || layoutOverride === "desktop") return;
 
@@ -72,17 +86,12 @@
               ua
             );
 
-          // Tablet (layar fisik >= 600px / iPad / Android non-Mobile) atau PC -> selalu Desktop
           var isTabletOrDesktopDevice = !isPhoneScreen && !hasMobileUa;
-
-          // Pada HP: Situs Desktop aktif jika UA berubah ke Desktop UA (tidak ada "Mobile") ATAU viewport >= 900px
           var isPhoneDesktopSiteChecked =
             isPhoneScreen && (!hasMobileUa || window.innerWidth >= 900);
-
           var shouldUseDesktop =
             isTabletOrDesktopDevice || isPhoneDesktopSiteChecked;
 
-          // 1. Jika seharusnya Desktop (Tablet/PC atau HP centang Situs Desktop) tapi masih di moku-mobile -> pindah ke moku-id
           if (isMobileHost && shouldUseDesktop) {
             document.documentElement.style.visibility = "hidden";
             window.location.replace(
@@ -94,7 +103,6 @@
             return;
           }
 
-          // 2. Jika di moku-id tapi HP melepas centang Situs Desktop (!shouldUseDesktop) -> langsung pindah balik ke moku-mobile
           if (isDesktopHost && !shouldUseDesktop) {
             document.documentElement.style.visibility = "hidden";
             window.location.replace(
@@ -106,7 +114,6 @@
             return;
           }
 
-          // 3. Jika tetap di moku-id (Situs Desktop dicentang, tapi Chrome di domain moku-id belum melebar ke 900px) -> kunci skala 1280px
           if (isDesktopHost && shouldUseDesktop && vp && window.innerWidth < 900) {
             vp.setAttribute("content", "width=1280");
           }
