@@ -5,6 +5,7 @@ import {
   useState,
   type CSSProperties,
   type MouseEvent,
+  type PointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -33,9 +34,52 @@ const MOBILE_SCALE_VARS = {
   "--u": "clamp(0.72px, min(0.2427vw, 0.1094dvh), 1.06px)",
 } as CSSProperties;
 
+const SHEET_TRANSITION_MS = 420;
+const SHEET_UNMOUNT_MS = SHEET_TRANSITION_MS + 40;
 const SNACKBAR_VISIBLE_MS = 2800;
 const SNACKBAR_EXIT_MS = 400;
 const SNACKBAR_UNMOUNT_MS = SNACKBAR_EXIT_MS + 40;
+const MOBILE_LANG_STORAGE_KEY = "moku_ui_language_mobile_pwa";
+
+type AppLanguage = "id" | "en";
+
+interface LanguageOption {
+  code: AppLanguage;
+  label: string;
+  flagSrc: string;
+}
+
+const LANGUAGE_OPTIONS: LanguageOption[] = [
+  {
+    code: "id",
+    label: "Bahasa Indonesia",
+    flagSrc: "/images/moku/bahasa/bahasa-indonesia.png",
+  },
+  {
+    code: "en",
+    label: "English",
+    flagSrc: "/images/moku/bahasa/bahasa-inggris.png",
+  },
+];
+
+function readSavedMobileLanguage(): AppLanguage {
+  if (typeof window === "undefined") return "id";
+  try {
+    const saved = window.localStorage.getItem(MOBILE_LANG_STORAGE_KEY);
+    return saved === "en" ? "en" : "id";
+  } catch {
+    return "id";
+  }
+}
+
+function saveMobileLanguage(lang: AppLanguage) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(MOBILE_LANG_STORAGE_KEY, lang);
+  } catch {
+    // Abaikan jika storage tidak tersedia
+  }
+}
 
 function blockContextMenu(event: MouseEvent<HTMLElement>) {
   event.preventDefault();
@@ -50,6 +94,342 @@ function triggerHaptic(duration = 8) {
 interface ProfileViewProps {
   onOpenLogout: () => void;
   onTriggerToast: (message: string) => void;
+}
+
+/* =========================================================
+   LANGUAGE PICKER BOTTOM SHEET (KHUSUS MOBILE + PWA)
+========================================================= */
+function LanguagePickerSheet({
+  isOpen,
+  selectedLanguage,
+  onSave,
+  onClose,
+  isDark,
+}: {
+  isOpen: boolean;
+  selectedLanguage: AppLanguage;
+  onSave: (lang: AppLanguage) => void;
+  onClose: () => void;
+  isDark: boolean;
+}) {
+  const [mounted, setMounted] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [draftLanguage, setDraftLanguage] =
+    useState<AppLanguage>(selectedLanguage);
+
+  const dragRef = useRef({
+    pointerId: null as number | null,
+    startY: 0,
+    lastY: 0,
+    lastTime: 0,
+    velocity: 0,
+    hasDragged: false,
+  });
+
+  useEffect(() => {
+    if (isOpen) {
+      setDraftLanguage(selectedLanguage);
+      setMounted(true);
+      setDragY(0);
+      setIsDragging(false);
+
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setVisible(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
+    }
+
+    setIsDragging(false);
+    setVisible(false);
+    const timer = window.setTimeout(() => {
+      setMounted(false);
+      setDragY(0);
+    }, SHEET_UNMOUNT_MS);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, selectedLanguage]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    const onBack = (ev: Event) => {
+      const detail = (
+        ev as CustomEvent<{ register?: (p: number, fn: () => void) => void }>
+      ).detail;
+      detail?.register?.(110, () => {
+        triggerHaptic(5);
+        onClose();
+      });
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("ionBackButton", onBack);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("ionBackButton", onBack);
+    };
+  }, [isOpen, onClose]);
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!visible) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      lastY: e.clientY,
+      lastTime: performance.now(),
+      velocity: 0,
+      hasDragged: false,
+    };
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (d.pointerId !== e.pointerId) return;
+
+    const rawDelta = e.clientY - d.startY;
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastTime);
+    d.velocity = (e.clientY - d.lastY) / dt;
+    d.lastY = e.clientY;
+    d.lastTime = now;
+
+    if (!d.hasDragged) {
+      if (Math.abs(rawDelta) < 6) return;
+      d.hasDragged = true;
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Abaikan jika pointer capture tidak didukung
+      }
+    }
+
+    if (rawDelta >= 0) {
+      setDragY(rawDelta);
+    } else {
+      const pullUp = -rawDelta;
+      setDragY(-28 * (1 - Math.exp(-pullUp / 90)));
+    }
+  };
+
+  const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (d.pointerId !== e.pointerId) return;
+
+    const wasDragged = d.hasDragged;
+    const velocity = d.velocity;
+    const finalDelta = Math.max(0, e.clientY - d.startY);
+
+    if (wasDragged && e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    d.pointerId = null;
+    d.hasDragged = false;
+    if (!wasDragged) return;
+
+    setIsDragging(false);
+
+    if (finalDelta >= 80 || (finalDelta > 24 && velocity >= 0.5)) {
+      onClose();
+    } else {
+      setDragY(0);
+    }
+  };
+
+  const handleSave = () => {
+    triggerHaptic(8);
+    onSave(draftLanguage);
+    onClose();
+  };
+
+  if (!mounted || typeof document === "undefined") return null;
+
+  const backdropOpacity = visible
+    ? Math.max(0.08, (isDark ? 0.68 : 0.48) - Math.max(0, dragY) / 480)
+    : 0;
+
+  return createPortal(
+    <div
+      style={MOBILE_SCALE_VARS}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pilih Bahasa"
+      onContextMenu={blockContextMenu}
+      className="fixed inset-0 z-[9999] flex select-none items-end justify-center [-webkit-touch-callout:none] [-webkit-user-select:none]"
+    >
+      <div
+        onClick={onClose}
+        style={{
+          opacity: backdropOpacity,
+          transition: isDragging
+            ? "none"
+            : `opacity ${SHEET_TRANSITION_MS}ms ease-out`,
+        }}
+        className="fixed inset-0 bg-black backdrop-blur-[1.5px]"
+      />
+
+      <div
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        style={{
+          touchAction: "none",
+          transform: visible
+            ? `translate3d(0, ${dragY}px, 0)`
+            : "translate3d(0, 105%, 0)",
+          transition: isDragging
+            ? "none"
+            : visible
+              ? `transform ${SHEET_TRANSITION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
+              : `transform ${SHEET_TRANSITION_MS}ms cubic-bezier(0.32, 0.72, 0, 1)`,
+          willChange: "transform",
+        }}
+        className={`relative z-10 -mb-[100px] w-full max-w-[680px] rounded-t-[calc(24*var(--u))] px-[calc(18*var(--u))] pb-[calc(124px+env(safe-area-inset-bottom))] pt-[calc(10*var(--u))] ${
+          isDark
+            ? "border-t border-[#2B2B30] bg-[#1C1C1F] shadow-[0_-8px_30px_rgba(0,0,0,0.5)]"
+            : "bg-white shadow-[0_-8px_30px_rgba(23,23,23,0.18)]"
+        }`}
+      >
+        {/* Drag Handle */}
+        <div
+          className={`mx-auto mb-[calc(16*var(--u))] h-[calc(4*var(--u))] w-[calc(40*var(--u))] cursor-grab rounded-full active:cursor-grabbing ${
+            isDark ? "bg-[#3F3F46]" : "bg-[#D4D4DC]"
+          }`}
+        />
+
+        {/* Judul & Subteks */}
+        <div className="mb-[calc(18*var(--u))]">
+          <h3
+            style={{ margin: 0, fontSize: "calc(20 * var(--u))" }}
+            className={`font-display font-bold leading-tight tracking-[-0.02em] ${
+              isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+            }`}
+          >
+            Pilih Bahasa
+          </h3>
+          <p
+            style={{
+              margin: "calc(6 * var(--u)) 0 0 0",
+              fontSize: "calc(13.5 * var(--u))",
+            }}
+            className={`leading-snug ${
+              isDark ? "text-[#A1A1AA]" : "text-[#5A5660]"
+            }`}
+          >
+            Tentukan bahasa yang digunakan di aplikasi MOKU.
+          </p>
+        </div>
+
+        {/* Kartu Pilihan Bahasa */}
+        <div
+          role="radiogroup"
+          aria-label="Pilihan Bahasa"
+          className="flex flex-col gap-[calc(10*var(--u))]"
+        >
+          {LANGUAGE_OPTIONS.map((option) => {
+            const isSelected = draftLanguage === option.code;
+            return (
+              <button
+                key={option.code}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                onClick={() => {
+                  triggerHaptic(6);
+                  setDraftLanguage(option.code);
+                }}
+                className={`flex min-h-[calc(58*var(--u))] w-full cursor-pointer items-center justify-between gap-[calc(12*var(--u))] rounded-[calc(14*var(--u))] border-[1.5px] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[transform,background-color,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] ${
+                  isSelected
+                    ? isDark
+                      ? "border-[#BF0B2C] bg-[#2A1419]"
+                      : "border-[#730217] bg-[#FDF0F2]"
+                    : isDark
+                      ? "border-[#2F2F36] bg-[#161619] active:bg-[#222227]"
+                      : "border-[#E4E4EA] bg-[#FAFAFC] active:bg-[#F2F2F2]"
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-[calc(14*var(--u))]">
+                  <span
+                    className={`flex h-[calc(24*var(--u))] w-[calc(34*var(--u))] shrink-0 items-center justify-center overflow-hidden rounded-[calc(6*var(--u))] border ${
+                      isDark
+                        ? "border-white/10 bg-[#26262B]"
+                        : "border-black/10 bg-white"
+                    }`}
+                  >
+                    <img
+                      src={option.flagSrc}
+                      alt={option.label}
+                      draggable={false}
+                      className="h-full w-full object-cover"
+                    />
+                  </span>
+                  <span
+                    style={{ fontSize: "calc(15 * var(--u))" }}
+                    className={`truncate font-display font-semibold ${
+                      isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+                    }`}
+                  >
+                    {option.label}
+                  </span>
+                </span>
+
+                {/* Radio Indicator */}
+                <span
+                  aria-hidden="true"
+                  className={`flex h-[calc(22*var(--u))] w-[calc(22*var(--u))] shrink-0 items-center justify-center rounded-full border-[2px] transition-colors duration-[240ms] ${
+                    isSelected
+                      ? isDark
+                        ? "border-[#BF0B2C]"
+                        : "border-[#730217]"
+                      : isDark
+                        ? "border-[#52525B]"
+                        : "border-[#9A9AA6]"
+                  }`}
+                >
+                  <span
+                    className={`h-[calc(11*var(--u))] w-[calc(11*var(--u))] rounded-full transition-[transform,opacity] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isDark ? "bg-[#BF0B2C]" : "bg-[#730217]"
+                    } ${
+                      isSelected
+                        ? "scale-100 opacity-100"
+                        : "scale-0 opacity-0"
+                    }`}
+                  />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tombol Simpan */}
+        <button
+          type="button"
+          onClick={handleSave}
+          style={{ fontSize: "calc(15.5 * var(--u))" }}
+          className={`mt-[calc(24*var(--u))] flex min-h-[calc(50*var(--u))] w-full cursor-pointer select-none items-center justify-center rounded-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] font-display font-semibold text-white transition-[transform,background-color] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] ${
+            isDark
+              ? "bg-[#BF0B2C] active:bg-[#8E0720]"
+              : "bg-[#730217] active:bg-[#520110]"
+          }`}
+        >
+          Simpan
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
 }
 
 /* =========================================================
@@ -478,7 +858,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
 }
 
 /* =========================================================
-   MOBILE + PWA PROFILE (BEBAS FLICKER GARIS PEMISAH)
+   MOBILE + PWA PROFILE (BEBAS FLICKER + BOTTOM SHEET BAHASA)
 ========================================================= */
 function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
   const { navigateWithTransition } = useAppLayout();
@@ -486,6 +866,10 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
   const profile = useAccountProfile();
 
   const [avatarError, setAvatarError] = useState(false);
+  const [language, setLanguage] = useState<AppLanguage>(() =>
+    readSavedMobileLanguage()
+  );
+  const [showLanguageSheet, setShowLanguageSheet] = useState(false);
 
   useEffect(() => {
     setAvatarError(false);
@@ -500,6 +884,19 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
     triggerHaptic(8);
     toggleTheme();
   };
+
+  const handleSaveLanguage = (nextLang: AppLanguage) => {
+    setLanguage(nextLang);
+    saveMobileLanguage(nextLang);
+    const label =
+      LANGUAGE_OPTIONS.find((item) => item.code === nextLang)?.label ??
+      "Bahasa Indonesia";
+    onTriggerToast(`Bahasa diubah ke ${label}.`);
+  };
+
+  const activeLanguageLabel =
+    LANGUAGE_OPTIONS.find((item) => item.code === language)?.label ??
+    "Bahasa Indonesia";
 
   const pageBgClass = isDark ? "bg-[#121214]" : "bg-[#F2F2F2]";
   const sectionTitleClass = isDark ? "text-[#F2F2F2]" : "text-[#171717]";
@@ -816,7 +1213,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               type="button"
               onClick={() => {
                 triggerHaptic(6);
-                onTriggerToast("Bahasa aktif: Bahasa Indonesia.");
+                setShowLanguageSheet(true);
               }}
               className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
@@ -834,7 +1231,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                 <span
                   className={`text-[calc(13.5*var(--u))] font-normal ${mutedTextClass}`}
                 >
-                  Bahasa Indonesia
+                  {activeLanguageLabel}
                 </span>
                 <CaretRight
                   weight="regular"
@@ -967,6 +1364,15 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
           </div>
         </section>
       </div>
+
+      {/* Bottom Sheet Pilih Bahasa */}
+      <LanguagePickerSheet
+        isOpen={showLanguageSheet}
+        selectedLanguage={language}
+        onSave={handleSaveLanguage}
+        onClose={() => setShowLanguageSheet(false)}
+        isDark={isDark}
+      />
     </main>
   );
 }
