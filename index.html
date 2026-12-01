@@ -6,7 +6,96 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#83051C" />
+    <script>
+      (function () {
+        try {
+          var host = window.location.hostname;
+          var isMobileHost = host === "moku-mobile.vercel.app";
+          var isDesktopHost = host === "moku-id.vercel.app";
+
+          var isStandalone =
+            (window.matchMedia &&
+              (window.matchMedia("(display-mode: standalone)").matches ||
+                window.matchMedia("(display-mode: fullscreen)").matches ||
+                window.matchMedia("(display-mode: minimal-ui)").matches ||
+                window.matchMedia("(display-mode: window-controls-overlay)")
+                  .matches)) ||
+            window.navigator.standalone === true ||
+            (document.referrer &&
+              document.referrer.indexOf("android-app://") === 0);
+
+          if (isStandalone) {
+            try {
+              window.sessionStorage.setItem("moku:session:pwa-lock", "1");
+            } catch (e) {}
+            var vp = document.querySelector('meta[name="viewport"]');
+            if (vp) {
+              vp.setAttribute(
+                "content",
+                "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover"
+              );
+            }
+          } else {
+            try {
+              if (window.sessionStorage.getItem("moku:session:pwa-lock") === "1") {
+                isStandalone = true;
+              }
+            } catch (e) {}
+          }
+
+          if (!isMobileHost && !isDesktopHost) return;
+
+          var url = new URL(window.location.href);
+          var layoutOverride = url.searchParams.get("moku-layout");
+          if (layoutOverride === "mobile" || layoutOverride === "desktop") return;
+
+          var handoff = url.searchParams.get("moku-handoff");
+          if (handoff === "to-desktop" || handoff === "to-mobile") {
+            url.searchParams.delete("moku-handoff");
+            var cleanQs = url.searchParams.toString();
+            window.history.replaceState(
+              {},
+              "",
+              url.pathname + (cleanQs ? "?" + cleanQs : "") + url.hash
+            );
+            if (
+              (handoff === "to-desktop" && isDesktopHost) ||
+              (handoff === "to-mobile" && isMobileHost)
+            ) {
+              return;
+            }
+          }
+
+          var isDesktopViewport = !isStandalone && window.innerWidth >= 900;
+
+          if (isMobileHost && isDesktopViewport) {
+            url.searchParams.set("moku-handoff", "to-desktop");
+            document.documentElement.style.visibility = "hidden";
+            window.location.replace(
+              "https://moku-id.vercel.app" +
+                url.pathname +
+                "?" +
+                url.searchParams.toString() +
+                url.hash
+            );
+            return;
+          }
+
+          if (isDesktopHost && !isDesktopViewport) {
+            url.searchParams.set("moku-handoff", "to-mobile");
+            document.documentElement.style.visibility = "hidden";
+            window.location.replace(
+              "https://moku-mobile.vercel.app" +
+                url.pathname +
+                "?" +
+                url.searchParams.toString() +
+                url.hash
+            );
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <meta name="theme-color" content="#730217" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta
       name="apple-mobile-web-app-status-bar-style"
