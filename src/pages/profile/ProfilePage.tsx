@@ -24,10 +24,16 @@ import {
   SignOut,
   Translate,
   User,
+  X,
 } from "@phosphor-icons/react";
 import { useAppLayout } from "@/components/layout/app-shell";
 import MokuModalDialog from "@/components/ui/moku-modal-dialog";
 import { DEFAULT_AVATAR_URL, useAccountProfile } from "@/lib/account-profile";
+import {
+  LANGUAGE_OPTIONS,
+  useAppLanguage,
+  type AppLanguage,
+} from "@/lib/language";
 import { useAppTheme } from "@/lib/theme";
 
 const MOBILE_SCALE_VARS = {
@@ -39,47 +45,85 @@ const SHEET_UNMOUNT_MS = SHEET_TRANSITION_MS + 40;
 const SNACKBAR_VISIBLE_MS = 2800;
 const SNACKBAR_EXIT_MS = 400;
 const SNACKBAR_UNMOUNT_MS = SNACKBAR_EXIT_MS + 40;
-const MOBILE_LANG_STORAGE_KEY = "moku_ui_language_mobile_pwa";
 
-type AppLanguage = "id" | "en";
-
-interface LanguageOption {
-  code: AppLanguage;
-  label: string;
-  flagSrc: string;
-}
-
-const LANGUAGE_OPTIONS: LanguageOption[] = [
-  {
-    code: "id",
-    label: "Bahasa Indonesia",
-    flagSrc: "/images/moku/bahasa/bahasa-indonesia.png",
+const PROFILE_COPY = {
+  id: {
+    pageTitle: "Profil Saya",
+    pageSubtitle:
+      "Kelola informasi akun, keamanan, dan preferensi aplikasi MOKU.",
+    roleLabel: "Jabatan",
+    branchLabel: "Cabang",
+    manageAccountInfo: "Kelola Informasi Akun",
+    sectionAccount: "Akun",
+    accountInfo: "Informasi Akun",
+    connectedAccounts: "Akun Terhubung",
+    sectionSecurity: "Keamanan",
+    changePassword: "Ubah Kata Sandi",
+    changePin: "Ubah PIN",
+    manageDevices: "Kelola Perangkat",
+    sectionPreferences: "Preferensi",
+    notifications: "Notifikasi",
+    darkMode: "Mode Gelap",
+    language: "Bahasa",
+    sectionMore: "Lainnya",
+    privacyPolicy: "Kebijakan Privasi",
+    helpCenter: "Pusat Bantuan",
+    aboutMoku: "Tentang MOKU",
+    signOut: "Keluar Akun",
+    sheetTitle: "Pilih Bahasa",
+    sheetSubtitle: "Tentukan bahasa yang digunakan di aplikasi MOKU.",
+    sheetSave: "Simpan",
+    closeLabel: "Tutup",
+    logoutTitle: "Keluar dari Akun?",
+    logoutDescription:
+      "Anda perlu masuk kembali untuk mengakses data kunjungan MOKU.",
+    logoutConfirm: "Ya, Keluar",
+    logoutCancel: "Batal",
+    toastConnectedAccounts: "Halaman Akun Terhubung segera tersedia.",
+    toastManageDevices: "Halaman Kelola Perangkat segera tersedia.",
+    toastPrivacyPolicy: "Halaman Kebijakan Privasi segera tersedia.",
+    toastHelpCenter: "Halaman Pusat Bantuan segera tersedia.",
+    toastAboutMoku: "MOKU — Monitoring Operasional Kunjungan Unit v1.4.0",
   },
-  {
-    code: "en",
-    label: "English",
-    flagSrc: "/images/moku/bahasa/bahasa-inggris.png",
+  en: {
+    pageTitle: "My Profile",
+    pageSubtitle:
+      "Manage your account information, security, and MOKU app preferences.",
+    roleLabel: "Role",
+    branchLabel: "Branch",
+    manageAccountInfo: "Manage Account Info",
+    sectionAccount: "Account",
+    accountInfo: "Account Information",
+    connectedAccounts: "Connected Accounts",
+    sectionSecurity: "Security",
+    changePassword: "Change Password",
+    changePin: "Change PIN",
+    manageDevices: "Manage Devices",
+    sectionPreferences: "Preferences",
+    notifications: "Notifications",
+    darkMode: "Dark Mode",
+    language: "Language",
+    sectionMore: "More",
+    privacyPolicy: "Privacy Policy",
+    helpCenter: "Help Center",
+    aboutMoku: "About MOKU",
+    signOut: "Sign Out",
+    sheetTitle: "Select Language",
+    sheetSubtitle: "Choose the language used in the MOKU app.",
+    sheetSave: "Save",
+    closeLabel: "Close",
+    logoutTitle: "Sign Out of Account?",
+    logoutDescription:
+      "You will need to sign in again to access MOKU visit data.",
+    logoutConfirm: "Yes, Sign Out",
+    logoutCancel: "Cancel",
+    toastConnectedAccounts: "Connected Accounts page coming soon.",
+    toastManageDevices: "Manage Devices page coming soon.",
+    toastPrivacyPolicy: "Privacy Policy page coming soon.",
+    toastHelpCenter: "Help Center page coming soon.",
+    toastAboutMoku: "MOKU — Unit Visit Operational Monitoring v1.4.0",
   },
-];
-
-function readSavedMobileLanguage(): AppLanguage {
-  if (typeof window === "undefined") return "id";
-  try {
-    const saved = window.localStorage.getItem(MOBILE_LANG_STORAGE_KEY);
-    return saved === "en" ? "en" : "id";
-  } catch {
-    return "id";
-  }
-}
-
-function saveMobileLanguage(lang: AppLanguage) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(MOBILE_LANG_STORAGE_KEY, lang);
-  } catch {
-    // Abaikan jika storage tidak tersedia
-  }
-}
+} as const;
 
 function blockContextMenu(event: MouseEvent<HTMLElement>) {
   event.preventDefault();
@@ -94,6 +138,222 @@ function triggerHaptic(duration = 8) {
 interface ProfileViewProps {
   onOpenLogout: () => void;
   onTriggerToast: (message: string) => void;
+}
+
+/* =========================================================
+   DESKTOP LANGUAGE MODAL (KHUSUS DESKTOP)
+========================================================= */
+function DesktopLanguageModal({
+  isOpen,
+  selectedLanguage,
+  onSave,
+  onClose,
+  isDark,
+}: {
+  isOpen: boolean;
+  selectedLanguage: AppLanguage;
+  onSave: (lang: AppLanguage) => void;
+  onClose: () => void;
+  isDark: boolean;
+}) {
+  const [mounted, setMounted] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [draftLanguage, setDraftLanguage] =
+    useState<AppLanguage>(selectedLanguage);
+
+  const copy = PROFILE_COPY[selectedLanguage];
+
+  useEffect(() => {
+    if (isOpen) {
+      setDraftLanguage(selectedLanguage);
+      setMounted(true);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setVisible(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
+    }
+
+    setVisible(false);
+    const timer = window.setTimeout(() => {
+      setMounted(false);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, selectedLanguage]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
+  const handleSave = () => {
+    onSave(draftLanguage);
+    onClose();
+  };
+
+  if (!mounted || typeof document === "undefined") return null;
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={copy.sheetTitle}
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+    >
+      <div
+        onClick={onClose}
+        style={{
+          opacity: visible ? (isDark ? 0.65 : 0.45) : 0,
+          transition: "opacity 260ms ease-out",
+        }}
+        className="fixed inset-0 bg-black backdrop-blur-[1.5px]"
+      />
+
+      <div
+        style={{
+          opacity: visible ? 1 : 0,
+          transform: visible
+            ? "translate3d(0, 0, 0) scale(1)"
+            : "translate3d(0, 10px, 0) scale(0.97)",
+          transition:
+            "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease-out",
+          willChange: "transform, opacity",
+        }}
+        className={`relative z-10 w-full max-w-[420px] rounded-[20px] border p-6 ${
+          isDark
+            ? "border-[#2B2B30] bg-[#1C1C1F] shadow-[0_18px_50px_rgba(0,0,0,0.55)]"
+            : "border-[#ECECEF] bg-white shadow-[0_18px_50px_rgba(23,23,23,0.16)]"
+        }`}
+      >
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div>
+            <h3
+              className={`font-display text-lg font-bold tracking-[-0.02em] ${
+                isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+              }`}
+            >
+              {copy.sheetTitle}
+            </h3>
+            <p
+              className={`mt-1 text-sm ${
+                isDark ? "text-[#A1A1AA]" : "text-[#5A5660]"
+              }`}
+            >
+              {copy.sheetSubtitle}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={copy.closeLabel}
+            className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-[240ms] ${
+              isDark
+                ? "text-[#A1A1AA] hover:bg-[#2A2A2F]"
+                : "text-[#5A555F] hover:bg-[#F2F2F2]"
+            }`}
+          >
+            <X size={18} weight="bold" />
+          </button>
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-label={copy.sheetTitle}
+          className="flex flex-col gap-2.5"
+        >
+          {LANGUAGE_OPTIONS.map((option) => {
+            const isSelected = draftLanguage === option.code;
+            return (
+              <button
+                key={option.code}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                onClick={() => setDraftLanguage(option.code)}
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border-[1.5px] px-4 py-3 text-left transition-colors duration-[240ms] ${
+                  isSelected
+                    ? isDark
+                      ? "border-[#BF0B2C] bg-[#2A1419]"
+                      : "border-[#730217] bg-[#FDF0F2]"
+                    : isDark
+                      ? "border-[#2F2F36] bg-[#161619] hover:bg-[#222227]"
+                      : "border-[#E4E4EA] bg-[#FAFAFC] hover:bg-[#F2F2F2]"
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <span
+                    className={`flex h-6 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border ${
+                      isDark
+                        ? "border-white/10 bg-[#26262B]"
+                        : "border-black/10 bg-white"
+                    }`}
+                  >
+                    <img
+                      src={option.flagSrc}
+                      alt={option.label}
+                      draggable={false}
+                      className="h-full w-full object-cover"
+                    />
+                  </span>
+                  <span
+                    className={`truncate font-display text-sm font-semibold ${
+                      isDark ? "text-[#F2F2F2]" : "text-[#171717]"
+                    }`}
+                  >
+                    {option.label}
+                  </span>
+                </span>
+
+                <span
+                  aria-hidden="true"
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-[240ms] ${
+                    isSelected
+                      ? isDark
+                        ? "border-[#BF0B2C]"
+                        : "border-[#730217]"
+                      : isDark
+                        ? "border-[#52525B]"
+                        : "border-[#9A9AA6]"
+                  }`}
+                >
+                  <span
+                    className={`h-2.5 w-2.5 rounded-full transition-[transform,opacity] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isDark ? "bg-[#BF0B2C]" : "bg-[#730217]"
+                    } ${
+                      isSelected
+                        ? "scale-100 opacity-100"
+                        : "scale-0 opacity-0"
+                    }`}
+                  />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleSave}
+          className={`mt-5 flex h-11 w-full cursor-pointer items-center justify-center rounded-xl px-4 font-display text-sm font-semibold text-white transition-colors duration-[260ms] ${
+            isDark
+              ? "bg-[#BF0B2C] hover:bg-[#9E0824]"
+              : "bg-[#730217] hover:bg-[#BF0B2C]"
+          }`}
+        >
+          {copy.sheetSave}
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
 }
 
 /* =========================================================
@@ -118,6 +378,8 @@ function LanguagePickerSheet({
   const [isDragging, setIsDragging] = useState(false);
   const [draftLanguage, setDraftLanguage] =
     useState<AppLanguage>(selectedLanguage);
+
+  const copy = PROFILE_COPY[selectedLanguage];
 
   const dragRef = useRef({
     pointerId: null as number | null,
@@ -264,7 +526,7 @@ function LanguagePickerSheet({
       style={MOBILE_SCALE_VARS}
       role="dialog"
       aria-modal="true"
-      aria-label="Pilih Bahasa"
+      aria-label={copy.sheetTitle}
       onContextMenu={blockContextMenu}
       className="fixed inset-0 z-[9999] flex select-none items-end justify-center [-webkit-touch-callout:none] [-webkit-user-select:none]"
     >
@@ -302,14 +564,12 @@ function LanguagePickerSheet({
             : "bg-white shadow-[0_-8px_30px_rgba(23,23,23,0.18)]"
         }`}
       >
-        {/* Drag Handle */}
         <div
           className={`mx-auto mb-[calc(16*var(--u))] h-[calc(4*var(--u))] w-[calc(40*var(--u))] cursor-grab rounded-full active:cursor-grabbing ${
             isDark ? "bg-[#3F3F46]" : "bg-[#D4D4DC]"
           }`}
         />
 
-        {/* Judul & Subteks */}
         <div className="mb-[calc(18*var(--u))]">
           <h3
             style={{ margin: 0, fontSize: "calc(20 * var(--u))" }}
@@ -317,7 +577,7 @@ function LanguagePickerSheet({
               isDark ? "text-[#F2F2F2]" : "text-[#171717]"
             }`}
           >
-            Pilih Bahasa
+            {copy.sheetTitle}
           </h3>
           <p
             style={{
@@ -328,14 +588,13 @@ function LanguagePickerSheet({
               isDark ? "text-[#A1A1AA]" : "text-[#5A5660]"
             }`}
           >
-            Tentukan bahasa yang digunakan di aplikasi MOKU.
+            {copy.sheetSubtitle}
           </p>
         </div>
 
-        {/* Kartu Pilihan Bahasa */}
         <div
           role="radiogroup"
-          aria-label="Pilihan Bahasa"
+          aria-label={copy.sheetTitle}
           className="flex flex-col gap-[calc(10*var(--u))]"
         >
           {LANGUAGE_OPTIONS.map((option) => {
@@ -385,7 +644,6 @@ function LanguagePickerSheet({
                   </span>
                 </span>
 
-                {/* Radio Indicator */}
                 <span
                   aria-hidden="true"
                   className={`flex h-[calc(22*var(--u))] w-[calc(22*var(--u))] shrink-0 items-center justify-center rounded-full border-[2px] transition-colors duration-[240ms] ${
@@ -413,7 +671,6 @@ function LanguagePickerSheet({
           })}
         </div>
 
-        {/* Tombol Simpan */}
         <button
           type="button"
           onClick={handleSave}
@@ -424,7 +681,7 @@ function LanguagePickerSheet({
               : "bg-[#730217] active:bg-[#520110]"
           }`}
         >
-          Simpan
+          {copy.sheetSave}
         </button>
       </div>
     </div>,
@@ -433,14 +690,21 @@ function LanguagePickerSheet({
 }
 
 /* =========================================================
-   DESKTOP PROFILE (TIDAK DIUBAH)
+   DESKTOP PROFILE (BAHASA DINAMIS + MODAL PILIH BAHASA)
 ========================================================= */
 function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
   const { navigateWithTransition } = useAppLayout();
   const { isDark, toggleTheme } = useAppTheme();
+  const { language, setLanguage } = useAppLanguage();
   const profile = useAccountProfile();
 
   const [avatarError, setAvatarError] = useState(false);
+  const [showLanguageModal, setShowLanguageModal] = useState(false);
+
+  const copy = PROFILE_COPY[language];
+  const activeLanguageLabel =
+    LANGUAGE_OPTIONS.find((item) => item.code === language)?.label ??
+    "Bahasa Indonesia";
 
   useEffect(() => {
     setAvatarError(false);
@@ -466,10 +730,10 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="font-display text-[clamp(26px,2.8vw,34px)] font-extrabold leading-tight tracking-[-0.03em] text-[#730217]">
-            Profil Saya
+            {copy.pageTitle}
           </h1>
           <p className={`mt-0.5 text-sm md:text-[15px] ${subtextClass}`}>
-            Kelola informasi akun, keamanan, dan preferensi aplikasi MOKU.
+            {copy.pageSubtitle}
           </p>
         </div>
       </header>
@@ -511,7 +775,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className={`inline-flex items-center gap-1.5 ${subtextClass}`}>
                 <User size={15} weight="regular" />
-                Jabatan
+                {copy.roleLabel}
               </span>
               <span className={`font-semibold ${headingClass}`}>
                 {profile.role}
@@ -520,7 +784,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className={`inline-flex items-center gap-1.5 ${subtextClass}`}>
                 <Buildings size={15} weight="regular" />
-                Cabang
+                {copy.branchLabel}
               </span>
               <span className={`font-semibold ${headingClass}`}>
                 {profile.branch}
@@ -536,7 +800,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               }
               className="flex h-10 w-full cursor-pointer items-center justify-center rounded-xl bg-[#730217] px-4 text-sm font-semibold text-white transition-colors duration-[260ms] hover:bg-[#BF0B2C]"
             >
-              Kelola Informasi Akun
+              {copy.manageAccountInfo}
             </button>
 
             <button
@@ -549,7 +813,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               }`}
             >
               <SignOut size={17} weight="regular" />
-              Keluar Akun
+              {copy.signOut}
             </button>
           </div>
         </aside>
@@ -564,7 +828,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               }`}
             >
               <h3 className={`font-display text-[15px] font-bold ${headingClass}`}>
-                Akun
+                {copy.sectionAccount}
               </h3>
             </div>
             <div className={`divide-y ${dividerClass}`}>
@@ -582,7 +846,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                     <User size={18} weight="regular" />
                   </span>
                   <span className={`text-sm font-medium ${headingClass}`}>
-                    Informasi Akun
+                    {copy.accountInfo}
                   </span>
                 </span>
                 <CaretRight size={16} className={caretClass} />
@@ -590,9 +854,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
 
               <button
                 type="button"
-                onClick={() =>
-                  onTriggerToast("Halaman Akun Terhubung segera tersedia.")
-                }
+                onClick={() => onTriggerToast(copy.toastConnectedAccounts)}
                 className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
               >
                 <span className="flex items-center gap-3">
@@ -602,7 +864,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                     <LinkSimple size={18} weight="regular" />
                   </span>
                   <span className={`text-sm font-medium ${headingClass}`}>
-                    Akun Terhubung
+                    {copy.connectedAccounts}
                   </span>
                 </span>
                 <CaretRight size={16} className={caretClass} />
@@ -618,7 +880,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               }`}
             >
               <h3 className={`font-display text-[15px] font-bold ${headingClass}`}>
-                Keamanan
+                {copy.sectionSecurity}
               </h3>
             </div>
             <div className={`divide-y ${dividerClass}`}>
@@ -636,7 +898,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                     <Lock size={18} weight="regular" />
                   </span>
                   <span className={`text-sm font-medium ${headingClass}`}>
-                    Ubah Kata Sandi
+                    {copy.changePassword}
                   </span>
                 </span>
                 <CaretRight size={16} className={caretClass} />
@@ -656,7 +918,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                     <DotsNine size={18} weight="regular" />
                   </span>
                   <span className={`text-sm font-medium ${headingClass}`}>
-                    Ubah PIN
+                    {copy.changePin}
                   </span>
                 </span>
                 <CaretRight size={16} className={caretClass} />
@@ -664,9 +926,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
 
               <button
                 type="button"
-                onClick={() =>
-                  onTriggerToast("Halaman Kelola Perangkat segera tersedia.")
-                }
+                onClick={() => onTriggerToast(copy.toastManageDevices)}
                 className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
               >
                 <span className="flex items-center gap-3">
@@ -676,7 +936,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                     <Devices size={18} weight="regular" />
                   </span>
                   <span className={`text-sm font-medium ${headingClass}`}>
-                    Kelola Perangkat
+                    {copy.manageDevices}
                   </span>
                 </span>
                 <CaretRight size={16} className={caretClass} />
@@ -692,7 +952,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               }`}
             >
               <h3 className={`font-display text-[15px] font-bold ${headingClass}`}>
-                Preferensi
+                {copy.sectionPreferences}
               </h3>
             </div>
             <div className={`divide-y ${dividerClass}`}>
@@ -710,7 +970,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                     <Bell size={18} weight="regular" />
                   </span>
                   <span className={`text-sm font-medium ${headingClass}`}>
-                    Notifikasi
+                    {copy.notifications}
                   </span>
                 </span>
                 <CaretRight size={16} className={caretClass} />
@@ -724,7 +984,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                     <Moon size={18} weight="regular" />
                   </span>
                   <span className={`text-sm font-medium ${headingClass}`}>
-                    Mode Gelap
+                    {copy.darkMode}
                   </span>
                 </span>
 
@@ -732,7 +992,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   type="button"
                   role="switch"
                   aria-checked={isDark}
-                  aria-label="Mode Gelap"
+                  aria-label={copy.darkMode}
                   onClick={toggleTheme}
                   className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     isDark ? switchOnBg : switchOffBg
@@ -748,9 +1008,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
 
               <button
                 type="button"
-                onClick={() =>
-                  onTriggerToast("Bahasa aktif: Bahasa Indonesia.")
-                }
+                onClick={() => setShowLanguageModal(true)}
                 className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
               >
                 <span className="flex items-center gap-3">
@@ -760,12 +1018,12 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                     <Translate size={18} weight="regular" />
                   </span>
                   <span className={`text-sm font-medium ${headingClass}`}>
-                    Bahasa
+                    {copy.language}
                   </span>
                 </span>
                 <span className="flex items-center gap-2">
                   <span className={`text-xs ${subtextClass}`}>
-                    Bahasa Indonesia
+                    {activeLanguageLabel}
                   </span>
                   <CaretRight size={16} className={caretClass} />
                 </span>
@@ -781,15 +1039,13 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               }`}
             >
               <h3 className={`font-display text-[15px] font-bold ${headingClass}`}>
-                Lainnya
+                {copy.sectionMore}
               </h3>
             </div>
             <div className={`divide-y ${dividerClass}`}>
               <button
                 type="button"
-                onClick={() =>
-                  onTriggerToast("Halaman Kebijakan Privasi segera tersedia.")
-                }
+                onClick={() => onTriggerToast(copy.toastPrivacyPolicy)}
                 className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
               >
                 <span className="flex items-center gap-3">
@@ -799,7 +1055,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                     <FileText size={18} weight="regular" />
                   </span>
                   <span className={`text-sm font-medium ${headingClass}`}>
-                    Kebijakan Privasi
+                    {copy.privacyPolicy}
                   </span>
                 </span>
                 <CaretRight size={16} className={caretClass} />
@@ -807,9 +1063,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
 
               <button
                 type="button"
-                onClick={() =>
-                  onTriggerToast("Halaman Pusat Bantuan segera tersedia.")
-                }
+                onClick={() => onTriggerToast(copy.toastHelpCenter)}
                 className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
               >
                 <span className="flex items-center gap-3">
@@ -819,7 +1073,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                     <Question size={18} weight="regular" />
                   </span>
                   <span className={`text-sm font-medium ${headingClass}`}>
-                    Pusat Bantuan
+                    {copy.helpCenter}
                   </span>
                 </span>
                 <CaretRight size={16} className={caretClass} />
@@ -827,11 +1081,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
 
               <button
                 type="button"
-                onClick={() =>
-                  onTriggerToast(
-                    "MOKU — Monitoring Operasional Kunjungan Unit v1.4.0"
-                  )
-                }
+                onClick={() => onTriggerToast(copy.toastAboutMoku)}
                 className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-[240ms] ${rowHoverClass}`}
               >
                 <span className="flex items-center gap-3">
@@ -841,7 +1091,7 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                     <Info size={18} weight="regular" />
                   </span>
                   <span className={`text-sm font-medium ${headingClass}`}>
-                    Tentang MOKU
+                    {copy.aboutMoku}
                   </span>
                 </span>
                 <span className="flex items-center gap-2">
@@ -853,23 +1103,32 @@ function DesktopProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
           </section>
         </div>
       </div>
+
+      {/* Modal Pilih Bahasa Desktop */}
+      <DesktopLanguageModal
+        isOpen={showLanguageModal}
+        selectedLanguage={language}
+        onSave={setLanguage}
+        onClose={() => setShowLanguageModal(false)}
+        isDark={isDark}
+      />
     </div>
   );
 }
 
 /* =========================================================
-   MOBILE + PWA PROFILE (BEBAS FLICKER + BOTTOM SHEET BAHASA)
+   MOBILE + PWA PROFILE (BEBAS FLICKER + BAHASA GLOBAL)
 ========================================================= */
 function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
   const { navigateWithTransition } = useAppLayout();
   const { isDark, toggleTheme } = useAppTheme();
+  const { language, setLanguage } = useAppLanguage();
   const profile = useAccountProfile();
 
   const [avatarError, setAvatarError] = useState(false);
-  const [language, setLanguage] = useState<AppLanguage>(() =>
-    readSavedMobileLanguage()
-  );
   const [showLanguageSheet, setShowLanguageSheet] = useState(false);
+
+  const copy = PROFILE_COPY[language];
 
   useEffect(() => {
     setAvatarError(false);
@@ -883,15 +1142,6 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
   const handleToggleDarkMode = () => {
     triggerHaptic(8);
     toggleTheme();
-  };
-
-  const handleSaveLanguage = (nextLang: AppLanguage) => {
-    setLanguage(nextLang);
-    saveMobileLanguage(nextLang);
-    const label =
-      LANGUAGE_OPTIONS.find((item) => item.code === nextLang)?.label ??
-      "Bahasa Indonesia";
-    onTriggerToast(`Bahasa diubah ke ${label}.`);
   };
 
   const activeLanguageLabel =
@@ -996,7 +1246,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
             className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold ${sectionTitleClass}`}
           >
-            Akun
+            {copy.sectionAccount}
           </h2>
 
           <div
@@ -1017,7 +1267,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   weight="regular"
                   className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
-                Informasi Akun
+                {copy.accountInfo}
               </span>
               <CaretRight
                 weight="regular"
@@ -1031,7 +1281,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               type="button"
               onClick={() => {
                 triggerHaptic(6);
-                onTriggerToast("Halaman Akun Terhubung segera tersedia.");
+                onTriggerToast(copy.toastConnectedAccounts);
               }}
               className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
@@ -1042,7 +1292,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   weight="regular"
                   className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
-                Akun Terhubung
+                {copy.connectedAccounts}
               </span>
               <CaretRight
                 weight="regular"
@@ -1058,7 +1308,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
             className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold ${sectionTitleClass}`}
           >
-            Keamanan
+            {copy.sectionSecurity}
           </h2>
 
           <div
@@ -1079,7 +1329,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   weight="regular"
                   className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
-                Ubah Kata Sandi
+                {copy.changePassword}
               </span>
               <CaretRight
                 weight="regular"
@@ -1104,7 +1354,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   weight="regular"
                   className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
-                Ubah PIN
+                {copy.changePin}
               </span>
               <CaretRight
                 weight="regular"
@@ -1118,7 +1368,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               type="button"
               onClick={() => {
                 triggerHaptic(6);
-                onTriggerToast("Halaman Kelola Perangkat segera tersedia.");
+                onTriggerToast(copy.toastManageDevices);
               }}
               className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
@@ -1129,7 +1379,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   weight="regular"
                   className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
-                Kelola Perangkat
+                {copy.manageDevices}
               </span>
               <CaretRight
                 weight="regular"
@@ -1145,7 +1395,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
             className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold ${sectionTitleClass}`}
           >
-            Preferensi
+            {copy.sectionPreferences}
           </h2>
 
           <div
@@ -1166,7 +1416,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   weight="regular"
                   className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
-                Notifikasi
+                {copy.notifications}
               </span>
               <CaretRight
                 weight="regular"
@@ -1184,14 +1434,14 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   weight="regular"
                   className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
-                Mode Gelap
+                {copy.darkMode}
               </span>
 
               <button
                 type="button"
                 role="switch"
                 aria-checked={isDark}
-                aria-label="Mode Gelap"
+                aria-label={copy.darkMode}
                 onClick={handleToggleDarkMode}
                 className={`moku-theme-switch relative inline-flex h-[calc(24*var(--u))] w-[calc(44*var(--u))] shrink-0 cursor-pointer items-center rounded-full transition-[transform,background-color] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
                   isDark ? switchOnBg : switchOffBg
@@ -1224,7 +1474,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   weight="regular"
                   className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
-                Bahasa
+                {copy.language}
               </span>
 
               <span className="flex items-center gap-[calc(8*var(--u))]">
@@ -1248,7 +1498,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
             style={{ margin: 0, marginBottom: "calc(8 * var(--u))" }}
             className={`px-[calc(4*var(--u))] font-display text-[calc(15*var(--u))] font-bold ${sectionTitleClass}`}
           >
-            Lainnya
+            {copy.sectionMore}
           </h2>
 
           <div
@@ -1258,7 +1508,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               type="button"
               onClick={() => {
                 triggerHaptic(6);
-                onTriggerToast("Halaman Kebijakan Privasi segera tersedia.");
+                onTriggerToast(copy.toastPrivacyPolicy);
               }}
               className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
@@ -1269,7 +1519,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   weight="regular"
                   className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
-                Kebijakan Privasi
+                {copy.privacyPolicy}
               </span>
               <CaretRight
                 weight="regular"
@@ -1283,7 +1533,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               type="button"
               onClick={() => {
                 triggerHaptic(6);
-                onTriggerToast("Halaman Pusat Bantuan segera tersedia.");
+                onTriggerToast(copy.toastHelpCenter);
               }}
               className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
@@ -1294,7 +1544,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   weight="regular"
                   className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
-                Pusat Bantuan
+                {copy.helpCenter}
               </span>
               <CaretRight
                 weight="regular"
@@ -1308,9 +1558,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
               type="button"
               onClick={() => {
                 triggerHaptic(6);
-                onTriggerToast(
-                  "MOKU — Monitoring Operasional Kunjungan Unit v1.4.0"
-                );
+                onTriggerToast(copy.toastAboutMoku);
               }}
               className={`group flex min-h-[calc(48*var(--u))] w-full cursor-pointer select-none items-center justify-between gap-[calc(12*var(--u))] px-[calc(16*var(--u))] py-[calc(12*var(--u))] text-left transition-[background-color] duration-240 ${rowActiveClass}`}
             >
@@ -1321,7 +1569,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   weight="regular"
                   className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${iconClass}`}
                 />
-                Tentang MOKU
+                {copy.aboutMoku}
               </span>
 
               <span className="flex items-center gap-[calc(8*var(--u))]">
@@ -1354,7 +1602,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
                   weight="regular"
                   className={`h-[calc(20*var(--u))] w-[calc(20*var(--u))] ${logoutTextClass}`}
                 />
-                Keluar Akun
+                {copy.signOut}
               </span>
               <CaretRight
                 weight="regular"
@@ -1369,7 +1617,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
       <LanguagePickerSheet
         isOpen={showLanguageSheet}
         selectedLanguage={language}
-        onSave={handleSaveLanguage}
+        onSave={setLanguage}
         onClose={() => setShowLanguageSheet(false)}
         isDark={isDark}
       />
@@ -1382,6 +1630,7 @@ function MobileProfile({ onOpenLogout, onTriggerToast }: ProfileViewProps) {
 ========================================================= */
 export default function ProfilePage() {
   const { isMobile, navigateWithTransition } = useAppLayout();
+  const { language } = useAppLanguage();
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [toast, setToast] = useState<{ id: number; message: string } | null>(
@@ -1442,6 +1691,8 @@ export default function ProfilePage() {
     navigateWithTransition("/login", "backward");
   };
 
+  const modalCopy = PROFILE_COPY[language];
+
   return (
     <>
       {isMobile ? (
@@ -1458,10 +1709,10 @@ export default function ProfilePage() {
 
       <MokuModalDialog
         isOpen={showLogoutModal}
-        title="Keluar dari Akun?"
-        description="Anda perlu masuk kembali untuk mengakses data kunjungan MOKU."
-        confirmLabel="Ya, Keluar"
-        cancelLabel="Batal"
+        title={modalCopy.logoutTitle}
+        description={modalCopy.logoutDescription}
+        confirmLabel={modalCopy.logoutConfirm}
+        cancelLabel={modalCopy.logoutCancel}
         tone="danger"
         icon={
           <SignOut
